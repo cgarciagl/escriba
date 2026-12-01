@@ -186,5 +186,60 @@ with (
     launcher._on_query_change()
     launcher._on_enter()
     shot(launcher.window, "14_lanzador_ia")
+
+    # Utilidades del lanzador: calculadora, conversores, portapapeles y carpetas
+    from history import ClipboardHistory
+    app.clipboard_history = ClipboardHistory()
+    for _t in ("SELECT name, email FROM users WHERE active = 1;", "https://github.com/cgarciagl/escriba",
+               "Reunión del jueves movida al viernes a las 10:00" if args.lang == "es" else "Thursday's meeting moved to Friday 10 AM"):
+        app.clipboard_history.record(_t)
+    _fdir = os.path.join(tempfile.gettempdir(), "dev")
+    _fl = []
+    for _n in ("escriba", "proyectos", "documentos"):
+        _d = os.path.join(_fdir, _n)
+        os.makedirs(_d, exist_ok=True)
+        _fl.append({"name": _n.capitalize(), "path": _d})
+    cfg.ConfigManager._cache["launcher_folders"] = _fl
+    for _q, _name in (("200 + 15%", "15_lanzador_calculadora"), ("10 km to mi", "16_lanzador_conversor"),
+                      ("#ff5c16", "17_lanzador_color"), ("cb", "18_lanzador_portapapeles"),
+                      ("escr", "19_lanzador_carpetas"), ("uuid", "20_lanzador_utilidades")):
+        launcher.search_var.set(_q)
+        launcher._on_query_change()
+        shot(launcher.window, _name)
     launcher.hide()
+
+# Editor de imágenes y barra rápida de captura
+from PIL import Image, ImageDraw  # noqa: E402
+from ui_capture import CaptureQuickBar, ImageEditorWindow  # noqa: E402
+
+_img = Image.new("RGB", (900, 520), "#f4f6fb")
+_dr = ImageDraw.Draw(_img)
+_dr.rectangle((0, 0, 900, 52), fill="#2b3350")
+for _i in range(3):
+    _dr.ellipse((18 + _i * 24, 18, 32 + _i * 24, 32), fill=("#ff5f57", "#febc2e", "#28c840")[_i])
+_dr.rectangle((60, 110, 520, 440), fill="white", outline="#d5d9e6", width=2)
+for _i in range(7):
+    _dr.rectangle((84, 140 + _i * 40, 300 + (_i % 3) * 90, 158 + _i * 40), fill="#dfe3f0")
+_dr.rectangle((580, 110, 840, 300), fill="#e8ecf8", outline="#d5d9e6", width=2)
+ed = ImageEditorWindow(app)
+ed.show(_img)
+ed.window.geometry("+120+30")
+pump()
+_c = "#ef4444"
+ed._annotations += [
+    {"kind": "rect", "x1": 70, "y1": 120, "x2": 510, "y2": 215, "color": _c, "width": 4},
+    {"kind": "arrow", "x1": 700, "y1": 400, "x2": 530, "y2": 180, "color": _c, "width": 5},
+    {"kind": "text", "x1": 600, "y1": 405, "text": "Bug!" if args.lang == "en" else "¡Error!",
+     "color": _c, "font_size": 30, "fill_bg": False},
+    {"kind": "step", "x1": 50, "y1": 120, "color": "#f59e0b", "width": 4, "font_size": 22, "text": "1"},
+    {"kind": "step", "x1": 560, "y1": 120, "color": "#f59e0b", "width": 4, "font_size": 22, "text": "2"},
+]
+ed._refresh_canvas()
+shot(ed.window, "21_editor_imagen")
+ed.window.destroy()
+
+qb = CaptureQuickBar(app)
+qb.show(_img, 400, 300)
+shot(qb.window, "22_captura_barra")
+qb.hide()
 print("ok")

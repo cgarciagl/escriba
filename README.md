@@ -15,81 +15,156 @@
 
 ---
 
-**Escriba** runs quietly in the system tray (or menu bar on macOS) and opens from any application via a global shortcut (`Win+Alt+E` on Windows, `⌃⌘E` on macOS, `Ctrl+Alt+E` on Linux — all customizable), plus a built-in **universal quick launcher** (`Alt+Space`) for apps, portable executables, favorite folders, clipboard history, offline utilities, system commands, and instant AI queries, and a **Greenshot-style screen capture & image annotation editor** (`PrintScreen`).
+## ✨ What is Escriba?
 
-Select text to transform it with built-in actions or free-form instructions — or invoke it **without a selection** to draft from scratch — preview the response live with *streaming*, compare changes line by line, refine iteratively, and replace the original text with a single shortcut.
+**Escriba is an AI writing assistant that lives wherever you type.** Instead of copying text into a chatbot, switching tabs and pasting the answer back, you select text in *any* application, press one shortcut, pick an action, and the improved text replaces your selection in place.
 
-Bilingual (**English / Spanish**): detects your system language on first launch, lets you switch anytime in **Settings → General**, and ensures AI responses are always returned in your selected language (except explicit translation actions).
+It runs quietly in the system tray (menu bar on macOS) and works in your email client, browser, IDE, chat apps, office suite — anything with a text field. No plugins, no per-app integrations.
 
-Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`, `2.5-pro`, etc.) and any **OpenAI-compatible** server (**Ollama** locally, LM Studio, OpenAI, OpenRouter…), including automatic provider fallback.
+| 🖊️ **Transform** | 🚀 **Launch** | 📸 **Capture** |
+| :--- | :--- | :--- |
+| Rewrite, translate, summarize, fix SQL, refactor code or run your own prompts on the selected text — or draft from scratch with no selection. | A universal launcher (`Alt+Space`): apps, folders, clipboard history, calculator, converters, system commands and instant AI answers. | A Greenshot-style screen capture and annotation editor (`PrintScreen`): arrows, steps, blur, crop, copy or save. |
+
+### Why Escriba?
+
+* **Works everywhere, in place**: global shortcut + automatic *replace* in the source app.
+* **Your models, your rules**: Google Gemini or any OpenAI-compatible server (**Ollama**, LM Studio, OpenAI, OpenRouter…) with automatic fallback — run it 100% local if you prefer.
+* **Fully customizable**: unlimited custom actions with variables (`{app}`, `{clipboard}`, `{input:…}`), per-app actions, per-action model and temperature.
+* **Private by design**: API keys are encrypted (DPAPI on Windows, Keychain on macOS); nothing is sent anywhere except to the provider *you* configure.
+* **Cross-platform & bilingual**: Windows, macOS and Linux; English and Spanish UI and AI responses.
+
+### How it works
+
+```text
+ Select text ──▶ Win+Alt+E ──▶ Pick an action ──▶ Live streaming preview ──▶ Replace in place
+ (any app)       Ctrl+Alt+E     or type a prompt    diff · refine · chain       (Ctrl+Enter)
+```
 
 ---
 
 ## 📸 Screenshots
 
+### ✍️ Transform text with AI
+
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/en/menu.png" alt="Floating menu with actions grouped by section and shortcuts" width="360"><br>
-      <sub><b>Command palette</b>: opens near your cursor, with scroll, search, and shortcuts</sub>
+      <img src="docs/capturas/en/menu.png" alt="Command palette with actions grouped by section and shortcuts" width="360"><br>
+      <sub><b>Command palette</b>: opens near your cursor with sections, search and shortcuts</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/en/menu-filtered.png" alt="Filtered menu when typing trans: shows matching translation actions" width="360"><br>
-      <sub><b>Instant filtering</b>: accent- and case-insensitive</sub><br><br>
+      <img src="docs/capturas/en/menu-compose.png" alt="Compose mode menu with no selection" width="360"><br>
+      <sub><b>Compose mode</b>: no selection? Draft from scratch right at your cursor</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/menu-filtered.png" alt="Menu filtered by typing trans" width="360"><br>
+      <sub><b>Instant filtering</b>: accent- and case-insensitive</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/menu-custom.png" alt="Menu using typed text as a free-form instruction" width="360"><br>
-      <sub><b>Custom instruction</b>: any typed text runs as a prompt</sub>
+      <sub><b>Free-form instruction</b>: any typed text runs as a prompt</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/launcher.png" alt="Quick Launcher opened with Alt+Space showing frequent apps, portable apps, and system commands" width="380"><br>
-      <sub><b>Quick Launcher (<code>Alt+Space</code>)</b>: launch installed or portable apps, calculate, and run system commands</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/launcher-ai.png" alt="Quick Launcher generating a PowerShell command inline with Gemini" width="380"><br>
-      <sub><b>Inline AI in the launcher</b>: <code>?</code> quick answers, <code>cmd</code> terminal commands, <code>tr</code> translate, <code>clip</code> clipboard, <code>/</code> actions</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/result-streaming.png" alt="Result window while text is streaming, with Stop button" width="400"><br>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/result-streaming.png" alt="Result window streaming text with a Stop button" width="400"><br>
       <sub><b>Live streaming</b>: stop anytime and keep what was generated</sub>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/result.png" alt="Finished result window with Replace text as primary action" width="400"><br>
-      <sub><b>Result window</b>: replace, compare changes (diff), refine, or copy</sub>
+      <sub><b>Result window</b>: replace, copy, refine, regenerate or chain actions</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/menu-compose.png" alt="Compose mode menu with no selection, showing Draft Email and Task List" width="360"><br>
-      <sub><b>Compose mode</b>: with no selection, generate content from scratch at your cursor</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/result-diff.png" alt="Changes view showing removed lines in red and added lines in green" width="400"><br>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/result-diff.png" alt="Changes view with removed lines in red and added lines in green" width="400"><br>
       <sub><b>Changes view</b>: line-by-line diff between original and result</sub>
     </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/error.png" alt="Error notification with an Open settings button" width="360"><br>
+      <sub><b>Actionable errors</b>: jump straight to settings or retry</sub>
+    </td>
+  </tr>
+</table>
+
+### 🚀 Quick Launcher (`Alt+Space`)
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher.png" alt="Quick Launcher with frequent apps, portable apps and system commands" width="380"><br>
+      <sub><b>Apps, portables &amp; system commands</b> with fuzzy search and frequency ranking</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-ai.png" alt="Launcher generating a terminal command with AI" width="380"><br>
+      <sub><b>Inline AI</b>: <code>?</code> answers, <code>cmd</code> terminal commands, <code>tr</code> translate, <code>clip</code> clipboard</sub>
+    </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/settings.png" alt="Settings window with welcome message on first launch" width="360"><br>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-calculator.png" alt="Launcher calculator evaluating 200 + 15%" width="380"><br>
+      <sub><b>Calculator</b> with percentages and functions</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-converter.png" alt="Launcher unit converter 10 km to mi" width="380"><br>
+      <sub><b>Unit converter</b>: <code>10 km to mi</code>, <code>75 kg to lb</code>…</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-color.png" alt="Launcher color converter with swatch" width="380"><br>
+      <sub><b>Color converter</b>: HEX ↔ RGB ↔ HSL with live swatch</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-utils.png" alt="Launcher generating a UUID" width="380"><br>
+      <sub><b>Offline utilities</b>: <code>uuid</code>, <code>pass</code>, <code>b64</code>, <code>sha256</code>, <code>json</code>…</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-clipboard.png" alt="Launcher clipboard history" width="380"><br>
+      <sub><b>Clipboard history</b>: <code>cb</code> to browse, copy back or send to AI</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-folders.png" alt="Launcher favorite folders" width="380"><br>
+      <sub><b>Favorite folders</b>: open in Explorer, terminal or your editor</sub>
+    </td>
+  </tr>
+</table>
+
+### 📸 Screen capture &amp; image editor (`PrintScreen`)
+
+<div align="center">
+  <img src="docs/capturas/en/editor.png" alt="Image editor with annotation tools: arrows, rectangles, steps and text" width="720"><br>
+  <sub><b>Annotation editor</b>: arrows, shapes, highlight, text, numbered steps, blur, pen and crop — then copy or save</sub>
+  <br><br>
+  <img src="docs/capturas/en/capture-bar.png" alt="Post-capture quick bar" width="420"><br>
+  <sub><b>Quick bar</b>: every capture is already in your clipboard — edit or save in one click</sub>
+</div>
+
+### ⚙️ Settings
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/settings.png" alt="Settings window on first launch" width="360"><br>
       <sub><b>First launch</b>: guided Gemini setup</sub>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/settings-alternative.png" alt="Alternative OpenAI-compatible provider tab" width="360"><br>
-      <sub><b>Alternative provider</b>: Ollama, OpenAI, OpenRouter, LM Studio…</sub><br><br>
-      <img src="docs/capturas/en/error.png" alt="Error notification with Open settings button" width="360"><br>
-      <sub><b>Actionable errors</b>: direct button to open settings or retry</sub>
+      <sub><b>Alternative provider</b>: Ollama, OpenAI, OpenRouter, LM Studio…</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/settings-actions.png" alt="Visual action editor with list, label, shortcut, mode, apps, and prompt fields" width="360"><br>
-      <sub><b>Action editor</b>: create, reorder, import, and export actions with mode, apps, temperature, and model</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/settings-actions.png" alt="Visual action editor" width="360"><br>
+      <sub><b>Action editor</b>: create, reorder, import and export actions</sub>
     </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/en/settings-general.png" alt="General tab with language selector, shortcuts, launcher settings, streaming, rich paste, history, and updates" width="360"><br>
-      <sub><b>General settings</b>: language, shortcuts, launcher & portable apps, rich paste, persistent history, and updates</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/settings-general.png" alt="General settings tab" width="360"><br>
+      <sub><b>General</b>: language, shortcuts, launcher, rich paste, history and updates</sub>
     </td>
   </tr>
 </table>

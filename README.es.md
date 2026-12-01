@@ -15,79 +15,156 @@
 
 ---
 
-**Escriba** se ejecuta de forma silenciosa en la bandeja del sistema (o barra de menús en macOS) y se activa desde cualquier aplicación mediante un atajo global (`Win+Alt+E` en Windows, `⌃⌘E` en macOS, `Ctrl+Alt+E` en Linux, configurable), además de incluir un **lanzador rápido universal** (`Alt+Space`) para abrir programas instalados o portables, carpetas favoritas, historial de portapapeles, utilerías offline, comandos del sistema e IA al instante, y una herramienta de **captura de pantalla y editor de imágenes estilo Greenshot** (`ImprPant`).
+## ✨ ¿Qué es Escriba?
 
-Selecciona un texto para transformarlo con acciones predefinidas o instrucciones libres —o invócalo **sin selección** para redactar desde cero—, previsualiza la respuesta en *streaming*, compara los cambios línea a línea, refínala con ajustes iterativos y sustituye el texto original con un solo atajo.
+**Escriba es un asistente de escritura con IA que vive donde tú escribes.** En lugar de copiar texto a un chatbot, cambiar de pestaña y volver a pegar la respuesta, seleccionas texto en *cualquier* aplicación, pulsas un atajo, eliges una acción y el texto mejorado sustituye tu selección en el sitio.
 
-Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`, `2.5-pro`, etc.) y con cualquier servidor compatible con la API de **OpenAI** (**Ollama** en local, LM Studio, OpenAI, OpenRouter…), incluyendo respaldo automático entre proveedores.
+Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y funciona en tu cliente de correo, navegador, IDE, chats, suite ofimática… en cualquier campo de texto. Sin plugins ni integraciones por aplicación.
+
+| 🖊️ **Transformar** | 🚀 **Lanzar** | 📸 **Capturar** |
+| :--- | :--- | :--- |
+| Reescribe, traduce, resume, formatea SQL, refactoriza código o ejecuta tus propios prompts sobre el texto seleccionado, o redacta desde cero sin selección. | Un lanzador universal (`Alt+Space`): apps, carpetas, historial de portapapeles, calculadora, conversores, comandos del sistema y respuestas de IA al instante. | Captura de pantalla y editor de anotaciones estilo Greenshot (`ImprPant`): flechas, pasos, desenfoque, recorte, copiar o guardar. |
+
+### ¿Por qué Escriba?
+
+* **Funciona en cualquier lugar, en el sitio**: atajo global y *sustitución* automática en la app de origen.
+* **Tus modelos, tus reglas**: Google Gemini o cualquier servidor compatible con OpenAI (**Ollama**, LM Studio, OpenAI, OpenRouter…) con respaldo automático; puedes usarlo 100 % local.
+* **Totalmente personalizable**: acciones propias ilimitadas con variables (`{app}`, `{clipboard}`, `{input:…}`), acciones por aplicación, modelo y temperatura por acción.
+* **Privado por diseño**: las API Keys se cifran (DPAPI en Windows, Llavero en macOS); nada se envía salvo al proveedor que *tú* configures.
+* **Multiplataforma y bilingüe**: Windows, macOS y Linux; interfaz y respuestas de IA en español e inglés.
+
+### Cómo funciona
+
+```text
+ Selecciona texto ──▶ Win+Alt+E ──▶ Elige una acción ──▶ Vista previa en streaming ──▶ Sustituye en el sitio
+ (cualquier app)      Ctrl+Alt+E    o escribe un prompt    diff · ajustar · encadenar    (Ctrl+Enter)
+```
 
 ---
 
 ## 📸 Capturas
 
+### ✍️ Transforma texto con IA
+
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/menu.png" alt="Menú flotante con todas las acciones agrupadas por sección y sus atajos" width="360"><br>
-      <sub><b>Paleta de comandos</b>: aparece junto al cursor, con scroll, buscador y atajos</sub>
+      <img src="docs/capturas/menu.png" alt="Paleta de comandos con acciones agrupadas por sección y atajos" width="360"><br>
+      <sub><b>Paleta de comandos</b>: se abre junto al cursor con secciones, búsqueda y atajos</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/menu-filtrado.png" alt="Menú filtrado al escribir trad: solo aparecen las acciones de traducción" width="360"><br>
-      <sub><b>Filtrado instantáneo</b>: insensible a acentos y mayúsculas</sub><br><br>
+      <img src="docs/capturas/menu-redaccion.png" alt="Menú en modo redacción sin selección" width="360"><br>
+      <sub><b>Modo redacción</b>: ¿sin selección? Redacta desde cero en tu cursor</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/menu-filtrado.png" alt="Menú filtrado al escribir trad" width="360"><br>
+      <sub><b>Filtrado instantáneo</b>: sin importar acentos ni mayúsculas</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
       <img src="docs/capturas/menu-instruccion.png" alt="Menú usando el texto escrito como instrucción libre" width="360"><br>
       <sub><b>Instrucción libre</b>: cualquier texto se ejecuta como prompt</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/lanzador.png" alt="Lanzador rápido abierto con Alt+Space mostrando apps frecuentes, portables y comandos del sistema" width="380"><br>
-      <sub><b>Lanzador rápido (<code>Alt+Space</code>)</b>: abre programas instalados o portables, calcula y ejecuta comandos del sistema</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/resultado-streaming.png" alt="Ventana de resultado generando texto con botón Detener" width="400"><br>
+      <sub><b>Streaming en vivo</b>: detén cuando quieras y conserva lo generado</sub>
     </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/lanzador-ia.png" alt="Lanzador rápido generando un comando de PowerShell inline con Gemini" width="380"><br>
-      <sub><b>IA inline en el lanzador</b>: <code>?</code> preguntas, <code>cmd</code> comandos de terminal, <code>tr</code> traducir, <code>clip</code> portapapeles, <code>/</code> acciones</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/resultado-streaming.png" alt="Ventana de resultado mientras el texto se genera, con botón Detener" width="400"><br>
-      <sub><b>Streaming en vivo</b>: con botón para detener y conservar lo generado</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/resultado.png" alt="Ventana de resultado terminada con el botón Sustituir texto como acción principal" width="400"><br>
-      <sub><b>Ventana de resultado</b>: sustituir, comparar cambios (diff), ajustar o copiar</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/resultado.png" alt="Ventana de resultado terminada con Sustituir texto como acción principal" width="400"><br>
+      <sub><b>Ventana de resultado</b>: sustituir, copiar, ajustar, regenerar o encadenar</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/menu-redaccion.png" alt="Menú en modo redacción, sin texto seleccionado, con acciones Redactar correo y Lista de tareas" width="360"><br>
-      <sub><b>Modo redacción</b>: sin selección, genera contenido desde cero y lo pega en el cursor</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/resultado-cambios.png" alt="Vista Cambios con líneas eliminadas en rojo y añadidas en verde" width="400"><br>
+      <sub><b>Vista de cambios</b>: diff línea a línea entre original y resultado</sub>
     </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/resultado-cambios.png" alt="Vista Cambios con las líneas eliminadas en rojo y las añadidas en verde" width="400"><br>
-      <sub><b>Vista Cambios</b>: diff línea a línea entre el original y el resultado</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/error.png" alt="Aviso de error con botón Abrir configuración" width="360"><br>
+      <sub><b>Errores accionables</b>: abre la configuración o reintenta</sub>
+    </td>
+  </tr>
+</table>
+
+### 🚀 Lanzador rápido (`Alt+Space`)
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador.png" alt="Lanzador con apps frecuentes, portables y comandos del sistema" width="380"><br>
+      <sub><b>Apps, portables y comandos del sistema</b> con búsqueda difusa y ranking por uso</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-ia.png" alt="Lanzador generando un comando de terminal con IA" width="380"><br>
+      <sub><b>IA integrada</b>: <code>?</code> respuestas, <code>cmd</code> comandos, <code>tr</code> traducir, <code>clip</code> portapapeles</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/configuracion.png" alt="Ventana de configuración con mensaje de bienvenida en el primer arranque" width="360"><br>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-calculadora.png" alt="Calculadora del lanzador evaluando 200 + 15%" width="380"><br>
+      <sub><b>Calculadora</b> con porcentajes y funciones</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-conversor.png" alt="Conversor de unidades 10 km to mi" width="380"><br>
+      <sub><b>Conversor de unidades</b>: <code>10 km to mi</code>, <code>75 kg to lb</code>…</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-color.png" alt="Conversor de color con muestra" width="380"><br>
+      <sub><b>Conversor de color</b>: HEX ↔ RGB ↔ HSL con muestra en vivo</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-utilidades.png" alt="Lanzador generando un UUID" width="380"><br>
+      <sub><b>Utilerías offline</b>: <code>uuid</code>, <code>pass</code>, <code>b64</code>, <code>sha256</code>, <code>json</code>…</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-portapapeles.png" alt="Historial de portapapeles del lanzador" width="380"><br>
+      <sub><b>Historial de portapapeles</b>: <code>cb</code> para explorar, copiar o enviar a la IA</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-carpetas.png" alt="Carpetas favoritas del lanzador" width="380"><br>
+      <sub><b>Carpetas favoritas</b>: abre en Explorador, terminal o tu editor</sub>
+    </td>
+  </tr>
+</table>
+
+### 📸 Captura de pantalla y editor de imágenes (`ImprPant`)
+
+<div align="center">
+  <img src="docs/capturas/editor-imagen.png" alt="Editor de imágenes con herramientas de anotación: flechas, rectángulos, pasos y texto" width="720"><br>
+  <sub><b>Editor de anotaciones</b>: flechas, formas, resaltado, texto, pasos numerados, desenfoque, lápiz y recorte; luego copia o guarda</sub>
+  <br><br>
+  <img src="docs/capturas/captura-barra.png" alt="Barra rápida tras capturar" width="420"><br>
+  <sub><b>Barra rápida</b>: cada captura ya está en tu portapapeles; edita o guarda con un clic</sub>
+</div>
+
+### ⚙️ Configuración
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/configuracion.png" alt="Ventana de configuración en el primer arranque" width="360"><br>
       <sub><b>Primer arranque</b>: configuración guiada de Gemini</sub>
     </td>
-    <td align="center" valign="top">
+    <td align="center" valign="top" width="50%">
       <img src="docs/capturas/configuracion-alternativo.png" alt="Pestaña de proveedor alternativo compatible con OpenAI" width="360"><br>
-      <sub><b>Proveedor alternativo</b>: Ollama, OpenAI, OpenRouter, LM Studio…</sub><br><br>
-      <img src="docs/capturas/error.png" alt="Aviso de error con botón Abrir configuración" width="360"><br>
-      <sub><b>Errores accionables</b>: botón directo para configurar o reintentar</sub>
+      <sub><b>Proveedor alternativo</b>: Ollama, OpenAI, OpenRouter, LM Studio…</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top">
-      <img src="docs/capturas/configuracion-acciones.png" alt="Editor visual de acciones con lista, campos de etiqueta, atajo, modo, apps y prompt" width="360"><br>
-      <sub><b>Editor de acciones</b>: crea, reordena, importa y exporta acciones con modo, apps, temperatura y modelo</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/configuracion-acciones.png" alt="Editor visual de acciones" width="360"><br>
+      <sub><b>Editor de acciones</b>: crea, reordena, importa y exporta acciones</sub>
     </td>
-    <td align="center" valign="top">
-      <img src="docs/capturas/configuracion-general.png" alt="Pestaña General con idioma, atajos, lanzador y portables, streaming, pegado enriquecido, historial y actualizaciones" width="360"><br>
-      <sub><b>Ajustes generales</b>: idioma, atajos, lanzador y portables, pegado enriquecido, historial persistente y actualizaciones</sub>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/configuracion-general.png" alt="Pestaña General" width="360"><br>
+      <sub><b>General</b>: idioma, atajos, lanzador, pegado enriquecido, historial y actualizaciones</sub>
     </td>
   </tr>
 </table>
