@@ -900,3 +900,115 @@ def run_system_command(command_id: str) -> None:
     subprocess.Popen(cmd, start_new_session=True)
 
 
+def _find_editor_executable(editor_id: str) -> str | None:
+    """Localiza el ejecutable de editores soportados (`vscode`, `zed`)."""
+    editor_id = (editor_id or "").strip().lower()
+    if editor_id == "vscode":
+        found = shutil.which("code")
+        if found:
+            return found
+        if IS_WINDOWS:
+            candidates = [
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Microsoft VS Code", "bin", "code.cmd"),
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Microsoft VS Code", "Code.exe"),
+                os.path.join(os.environ.get("PROGRAMFILES", ""), "Microsoft VS Code", "bin", "code.cmd"),
+                os.path.join(os.environ.get("PROGRAMFILES", ""), "Microsoft VS Code", "Code.exe"),
+            ]
+            for c in candidates:
+                if c and os.path.isfile(c):
+                    return c
+        elif IS_MAC and os.path.isdir("/Applications/Visual Studio Code.app"):
+            return "/Applications/Visual Studio Code.app"
+        return None
+
+    if editor_id == "zed":
+        found = shutil.which("zed")
+        if found:
+            return found
+        if IS_WINDOWS:
+            candidates = [
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Zed", "Zed.exe"),
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Zed", "Zed.exe"),
+                os.path.join(os.environ.get("PROGRAMFILES", ""), "Zed", "Zed.exe"),
+            ]
+            for c in candidates:
+                if c and os.path.isfile(c):
+                    return c
+        elif IS_MAC and os.path.isdir("/Applications/Zed.app"):
+            return "/Applications/Zed.app"
+        return None
+
+    return None
+
+
+def open_folder(path: str, mode: str = "explorer", custom_cmd: str = "") -> None:
+    """Abre una carpeta en el explorador, la terminal, VS Code, Zed o un programa personalizado."""
+    folder = os.path.expandvars(os.path.expanduser(str(path or "").strip().strip('"')))
+    if not folder or not os.path.isdir(folder):
+        raise FileNotFoundError(f"Carpeta no encontrada: {folder or path}")
+
+    mode = (mode or "explorer").strip().lower()
+    if mode == "explorer":
+        if IS_WINDOWS:
+            os.startfile(folder)  # type: ignore[attr-defined]
+        elif IS_MAC:
+            subprocess.Popen(["open", folder], start_new_session=True)
+        else:
+            subprocess.Popen(["xdg-open", folder], start_new_session=True)
+        return
+
+    if mode == "terminal":
+        if IS_WINDOWS:
+            if shutil.which("wt"):
+                subprocess.Popen(["wt", "-d", folder])
+                return
+            shell = shutil.which("pwsh") or shutil.which("powershell") or "cmd.exe"
+            new_console = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+            if os.path.basename(shell).lower().startswith("cmd"):
+                subprocess.Popen([shell, "/k"], cwd=folder, creationflags=new_console)
+            else:
+                subprocess.Popen([shell, "-NoExit"], cwd=folder, creationflags=new_console)
+            return
+        if IS_MAC:
+            subprocess.Popen(["open", "-a", "Terminal", folder], start_new_session=True)
+            return
+        for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "alacritty", "kitty", "xterm"):
+            exe = shutil.which(term)
+            if exe:
+                subprocess.Popen([exe], cwd=folder, start_new_session=True)
+                return
+        raise FileNotFoundError("No se encontró un emulador de terminal.")
+
+    if mode in ("vscode", "zed"):
+        exe = _find_editor_executable(mode)
+        if not exe:
+            label = "VS Code" if mode == "vscode" else "Zed"
+            raise FileNotFoundError(f"No se encontró {label} instalado en el sistema.")
+        if IS_MAC and exe.endswith(".app"):
+            subprocess.Popen(["open", "-a", exe, folder], start_new_session=True)
+        elif IS_WINDOWS and exe.lower().endswith((".cmd", ".bat")):
+            subprocess.Popen([exe, folder], creationflags=_CREATE_NO_WINDOW)
+        else:
+            kwargs = {} if IS_WINDOWS else {"start_new_session": True}
+            subprocess.Popen([exe, folder], **kwargs)
+        return
+
+    # Programa personalizado (ruta o comando)
+    raw_cmd = str(custom_cmd or "").strip()
+    if not raw_cmd:
+        raise ValueError("No se configuró un programa personalizado para abrir la carpeta.")
+    if os.path.exists(raw_cmd.strip('"')):
+        parts = [raw_cmd.strip('"')]
+    else:
+        parts = [p.strip('"') for p in shlex.split(raw_cmd, posix=not IS_WINDOWS)]
+    if not parts:
+        raise ValueError("Comando personalizado vacío.")
+    if IS_MAC and len(parts) == 1 and parts[0].endswith(".app"):
+        subprocess.Popen(["open", "-a", parts[0], folder], start_new_session=True)
+    elif IS_WINDOWS and parts[0].lower().endswith((".cmd", ".bat")):
+        subprocess.Popen([*parts, folder], creationflags=_CREATE_NO_WINDOW)
+    else:
+        kwargs = {} if IS_WINDOWS else {"start_new_session": True}
+        subprocess.Popen([*parts, folder], **kwargs)
+
+

@@ -108,9 +108,11 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
 * 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso. Pulsa **`Ctrl+Shift+Enter`** en Windows para **Ejecutar como Administrador** (UAC).
 * 💾 **Índice rápido en disco**: guarda el índice en `launcher_cache.json` por 24 h para arrancar al instante, con el comando **Recargar aplicaciones** (`recargar` / `refresh`) cuando instales algo nuevo.
 * ◆ **Programas portables y personalizados**: agrega cualquier `.exe`, `.bat`, `.cmd` o `.lnk` desde **Configuración → General → Portables…** con argumentos opcionales y directorio de trabajo (`cwd`) automático.
+* 📁 **Carpetas favoritas**: agrega carpetas frecuentes desde **Configuración → General → Carpetas…** y ábrelas desde el lanzador con **`Enter`** (acción por defecto: Explorador, Terminal, VS Code, Zed o programa personalizado), **`Shift+Enter`** (Terminal) o **`Ctrl+Shift+Enter`** (editor configurado).
+* 📋 **Historial de portapapeles buscable**: escribe `cb` (o `cb <filtro>`) para buscar tus últimos textos copiados — pulsa `Enter` para copiarlo de nuevo o `Shift+Enter` para pasarlo directo al menú de IA.
 * 🌐 **Búsquedas web y URLs directas**: busca al instante con `g <texto>` (Google), `yt <texto>` (YouTube), `gh <texto>` (GitHub), `w <texto>` (Wikipedia) o escribe cualquier URL (`github.com`, `localhost:3000`) para abrirla en el navegador.
-* 🧮 **Calculadora aritmética integrada**: escribe operaciones como `1500 * 1.16`, `(45 + 15) / 3`, `2^10` o `sqrt(144)` y pulsa `Enter` para copiar el resultado directo al portapapeles.
-* ✦ **Utilerías rápidas 100 % offline**: `uuid` (UUID v4), `pass` / `pass 20` (contraseña segura aleatoria), `b64 <texto>` / `b64d <texto>` (codificar/decodificar Base64) y `ts` / `ts 1700000000` (timestamp Unix actual o convertido a fecha) — `Enter` copia directo al portapapeles.
+* 🧮 **Calculadora y porcentajes integrados**: evalúa operaciones como `200 + 15%`, `500 - 20%`, `15% de 200`, `(45 + 15) / 3`, `2^10` o `sqrt(144)` y pulsa `Enter` para copiar el resultado directo al portapapeles.
+* ✦ **Utilerías rápidas 100 % offline**: conversor de unidades (`10 km a mi`, `75 kg a lb`, `30 c a f`, `2048 mb a gb`), conversor de colores (`#ff5c16` ↔ `rgb(255, 92, 22)` ↔ HSL con muestra visual), `uuid`, `pass` / `pass 20`, `b64` / `b64d`, `sha256` / `md5`, `url` / `urld`, `json` / `json min` (formatea/minifica el JSON del portapapeles), `ts` / `ts 1700000000` y `hora <ciudad>` (`hora tokio`, `hora madrid`).
 * ⏻ **Comandos del sistema (bilingües)**: ejecuta **Apagar equipo** (`apagar` / `shutdown`), **Reiniciar equipo** (`reiniciar` / `restart` / `reboot`), **Suspender** (`suspender` / `sleep`), **Bloquear pantalla** (`bloquear` / `lock`) o **Cerrar sesión** (`cerrar sesión` / `sign out`), con confirmación integrada (`Enter` confirmar, `Esc` cancelar) en acciones críticas.
 * ⚡ **Comandos de IA integrados**:
   * `? <pregunta>` / `ai <pregunta>` (o cualquier consulta sin coincidencias): responde en **streaming inline** dentro del mismo lanzador (`Enter` copia, `Tab` abre en la ventana de resultados, `Shift+Enter` abre directo en ventana completa).
@@ -118,6 +120,30 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
   * `tr [idioma] <texto>`: traducción rápida al vuelo (`tr hola mundo`, `tr fr buenos días`).
   * `clip <instrucción>`: procesa con IA el texto que ya tienes en el portapapeles.
   * `/<filtro>`: ejecuta tus acciones de redacción de `actions.json` directamente.
+
+<details>
+<summary><b>Referencia completa de comandos y atajos del Lanzador</b></summary>
+
+| Categoría | Comando / Sintaxis | Descripción |
+| :--- | :--- | :--- |
+| **Apps y Portables** | `<nombre>` | Abre apps instaladas o portables (`Enter` abrir, `Ctrl+Shift+Enter` Ejecutar como Admin en Windows) |
+| **Carpetas favoritas** | `<carpeta>` / `carpeta` / `dir` | Abre carpetas favoritas (`Enter` app por defecto, `Shift+Enter` Terminal, `Ctrl+Shift+Enter` VS Code / Zed / otro) |
+| **Portapapeles** | `cb` / `cb <filtro>` | Historial de los últimos 30 textos copiados (`Enter` copiar, `Shift+Enter` enviar al menú de IA) |
+| **Pregunta IA** | `? <pregunta>` · `ai <pregunta>` | Respuesta en streaming inline (`Enter` copiar, `Tab` / `Shift+Enter` ventana completa) |
+| **Comando Terminal** | `cmd <tarea>` · `> <tarea>` | Genera el comando exacto de terminal listo para copiar |
+| **Traducción IA** | `tr <texto>` · `tr en\|es\|fr\|de\|pt\|it <texto>` | Traducción instantánea (ES ↔ EN por defecto o idioma indicado) |
+| **Portapapeles IA** | `clip <instrucción>` | Ejecuta una instrucción de IA sobre el texto actual del portapapeles |
+| **Acciones IA** | `/<acción>` | Ejecuta acciones de redacción definidas en `actions.json` |
+| **Calculadora y %** | `200 + 15%` · `500 - 20%` · `15% de 200` · `sqrt(144)` · `2^10` | Aritmética, porcentajes directos, funciones (`abs`, `round`, `sqrt`, `sin`, `cos`, `tan`, `log`, `log10`, `pow`, `floor`, `ceil`, `pi`, `e`) y módulo (`10 % 3`) |
+| **Unidades** | `10 km a mi` · `75 kg a lb` · `30 c a f` · `2048 mb a gb` | Longitud, masa, temperatura, datos digitales, velocidad y tiempo (`a` / `en` / `to` / `in`) |
+| **Colores** | `#ff5c16` · `#f50` · `rgb(255, 92, 22)` | Conversión HEX ↔ RGB ↔ HSL con muestra visual del color |
+| **Utilerías Dev** | `uuid` · `pass [8-64]` · `b64 <txt>` · `b64d <txt>` · `sha256 <txt>` · `md5 <txt>` · `url <txt>` · `urld <txt>` | Generadores, codificadores y hashes 100 % offline |
+| **Formatear JSON** | `json` · `json min` | Formatea (indentado) o minifica el JSON del portapapeles y lo copia |
+| **Hora y Zonas** | `ts` · `ts 1700000000` · `hora <ciudad>` | Timestamp Unix ↔ fecha y reloj mundial (`hora tokio`, `hora madrid`, `hora ny`, …) |
+| **Web y URLs** | `g <q>` · `yt <q>` · `gh <q>` · `w <q>` · `github.com` · `localhost:3000` | Buscar en Google, YouTube, GitHub, Wikipedia o abrir URLs directamente |
+| **Sistema** | `apagar` · `reiniciar` · `suspender` · `bloquear` · `cerrar sesión` · `recargar` | Comandos de energía/sesión (con confirmación en acciones críticas) y reindexado de apps |
+
+</details>
 
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import ast
 import base64
+import colorsys
+import hashlib
 import json
 import math
 import operator
@@ -25,9 +27,9 @@ import time
 import tkinter as tk
 import uuid
 import webbrowser
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus, unquote
 
 import pyperclip
 import ttkbootstrap as tb
@@ -44,7 +46,7 @@ from constants import APP_NAME, LAUNCHER_CACHE_FILE
 from plataforma import (
     IS_MAC, IS_WINDOWS, bring_app_to_front, clipboard_copy, clipboard_paste,
     discover_installed_apps, get_foreground_app_name, get_foreground_window, launch_app,
-    monitor_workarea, run_system_command, tk_shortcut,
+    monitor_workarea, open_folder, run_system_command, tk_shortcut,
 )
 from ui_common import (
     _FM_ACCENT, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_BORDER, _FM_CARD, _FM_DANGER, _FM_HOVER,
@@ -1241,7 +1243,389 @@ def parse_launcher_utility_query(query: str) -> list[dict]:
             except Exception:
                 return []
 
+    # Hash criptográfico rápido: `sha256 <texto>` / `md5 <texto>`
+    for algo in ("sha256", "md5"):
+        pref = f"{algo} "
+        if low.startswith(pref):
+            body = clean[len(pref):]
+            if body:
+                digest = hashlib.new(algo, body.encode("utf-8")).hexdigest()
+                return [{
+                    "id": f"util:{algo}",
+                    "kind": "util",
+                    "icon": "✦",
+                    "name": _truncate(digest, 48),
+                    "value": digest,
+                    "subtitle": tr("launcher.util_hash_sub", algo=algo.upper()),
+                    "keywords": "",
+                }]
+            return []
+
+    # URL encode / decode: `url <texto>` / `urld <texto>`
+    if low.startswith("url "):
+        body = clean[4:]
+        if body:
+            val = quote(body, safe="")
+            return [{
+                "id": "util:url",
+                "kind": "util",
+                "icon": "✦",
+                "name": _truncate(val, 48),
+                "value": val,
+                "subtitle": tr("launcher.util_url_enc_sub"),
+                "keywords": "",
+            }]
+        return []
+    if low.startswith("urld "):
+        body = clean[5:].strip()
+        if body:
+            val = unquote(body)
+            return [{
+                "id": "util:urld",
+                "kind": "util",
+                "icon": "✦",
+                "name": _truncate(val, 48),
+                "value": val,
+                "subtitle": tr("launcher.util_url_dec_sub"),
+                "keywords": "",
+            }]
+        return []
+
+    # Formatear / minificar JSON del portapapeles: `json` / `json min`
+    if low in ("json", "json min", "json minify"):
+        minify = low != "json"
+        return [{
+            "id": "util:json",
+            "kind": "util_json",
+            "icon": "✦",
+            "name": tr("launcher.util_json_min") if minify else tr("launcher.util_json_pretty"),
+            "subtitle": tr("launcher.util_json_sub"),
+            "minify": minify,
+            "keywords": "",
+        }]
+
+    # Zonas horarias rápidas: `hora <ciudad>` / `time <ciudad>`
+    for pref in ("hora ", "time "):
+        if low.startswith(pref):
+            city_q = clean[len(pref):].strip()
+            if city_q:
+                tz_item = _lookup_timezone(city_q)
+                return [tz_item] if tz_item else []
+            return []
+
+    # Conversor de colores: `#ff5c16`, `#f50`, `rgb(255, 92, 22)`
+    color_item = _convert_color(clean)
+    if color_item is not None:
+        return [color_item]
+
+    # Conversor de unidades: `10 km a mi`, `75 kg a lb`, `30 c a f`, `2048 mb a gb`
+    unit_item = _convert_units(clean)
+    if unit_item is not None:
+        return [unit_item]
+
     return []
+
+
+_UNIT_RE = re.compile(
+    r"^(-?\d+(?:\.\d+)?)\s*([a-zA-Z°/]+)\s+(?:a|en|to|in)\s+([a-zA-Z°/]+)$",
+    re.IGNORECASE,
+)
+
+# (categoría, factor hacia unidad base)
+_LINEAR_UNITS: dict[str, tuple[str, float]] = {
+    # Longitud (base: metro)
+    "mm": ("len", 0.001), "cm": ("len", 0.01), "m": ("len", 1.0), "km": ("len", 1000.0),
+    "in": ("len", 0.0254), "pulg": ("len", 0.0254), "ft": ("len", 0.3048), "pies": ("len", 0.3048),
+    "yd": ("len", 0.9144), "mi": ("len", 1609.344),
+    # Masa (base: gramo)
+    "mg": ("mass", 0.001), "g": ("mass", 1.0), "kg": ("mass", 1000.0), "t": ("mass", 1_000_000.0),
+    "ton": ("mass", 1_000_000.0), "oz": ("mass", 28.349523125), "lb": ("mass", 453.59237),
+    "lbs": ("mass", 453.59237),
+    # Datos digitales (base: byte, potencias de 1024)
+    "b": ("data", 1.0), "kb": ("data", 1024.0), "mb": ("data", 1024.0 ** 2),
+    "gb": ("data", 1024.0 ** 3), "tb": ("data", 1024.0 ** 4),
+    # Velocidad (base: m/s)
+    "m/s": ("speed", 1.0), "ms": ("speed", 1.0), "km/h": ("speed", 1000.0 / 3600.0),
+    "kmh": ("speed", 1000.0 / 3600.0), "mph": ("speed", 1609.344 / 3600.0),
+    "kn": ("speed", 1852.0 / 3600.0), "nudos": ("speed", 1852.0 / 3600.0),
+    # Tiempo (base: segundo)
+    "s": ("time", 1.0), "seg": ("time", 1.0), "min": ("time", 60.0),
+    "h": ("time", 3600.0), "hr": ("time", 3600.0), "hrs": ("time", 3600.0),
+    "d": ("time", 86400.0), "dia": ("time", 86400.0), "dias": ("time", 86400.0),
+}
+_TEMP_UNITS = {"c", "°c", "f", "°f", "k"}
+
+
+def _format_num(value: float) -> str:
+    if value.is_integer() and abs(value) < 1e15:
+        return str(int(value))
+    rounded = round(value, 6)
+    if isinstance(rounded, float) and rounded.is_integer() and abs(rounded) < 1e15:
+        return str(int(rounded))
+    return f"{rounded:.6g}"
+
+
+def _convert_units(query: str) -> dict | None:
+    m = _UNIT_RE.match(query)
+    if not m:
+        return None
+    val = float(m.group(1))
+    src = m.group(2).lower()
+    dst = m.group(3).lower()
+
+    if src in _TEMP_UNITS and dst in _TEMP_UNITS:
+        s, d = src.lstrip("°"), dst.lstrip("°")
+        c = val if s == "c" else ((val - 32.0) * 5.0 / 9.0 if s == "f" else val - 273.15)
+        out = c if d == "c" else (c * 9.0 / 5.0 + 32.0 if d == "f" else c + 273.15)
+        unit_lbl = "K" if d == "k" else f"°{d.upper()}"
+        formatted = f"{_format_num(out)} {unit_lbl}"
+        return {
+            "id": "util:unit",
+            "kind": "util",
+            "icon": "✦",
+            "name": formatted,
+            "value": formatted,
+            "subtitle": tr("launcher.util_unit_sub", expr=query),
+            "keywords": "",
+        }
+
+    src_info = _LINEAR_UNITS.get(src)
+    dst_info = _LINEAR_UNITS.get(dst)
+    if not src_info or not dst_info or src_info[0] != dst_info[0]:
+        return None
+    out = val * src_info[1] / dst_info[1]
+    formatted = f"{_format_num(out)} {m.group(3)}"
+    return {
+        "id": "util:unit",
+        "kind": "util",
+        "icon": "✦",
+        "name": formatted,
+        "value": formatted,
+        "subtitle": tr("launcher.util_unit_sub", expr=query),
+        "keywords": "",
+    }
+
+
+_HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_RGB_COLOR_RE = re.compile(r"^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$", re.IGNORECASE)
+
+
+def _convert_color(query: str) -> dict | None:
+    m_hex = _HEX_COLOR_RE.match(query)
+    if m_hex:
+        h = m_hex.group(1)
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        hex_str = f"#{h.lower()}"
+        hue, lit, sat = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+        rgb_str = f"rgb({r}, {g}, {b})"
+        hsl_str = f"hsl({round(hue * 360)}°, {round(sat * 100)}%, {round(lit * 100)}%)"
+        return {
+            "id": "util:color",
+            "kind": "util",
+            "icon": "■",
+            "icon_fg": hex_str,
+            "name": rgb_str,
+            "value": rgb_str,
+            "subtitle": tr("launcher.util_color_sub", alt=f"{hex_str}  ·  {hsl_str}"),
+            "keywords": "",
+        }
+
+    m_rgb = _RGB_COLOR_RE.match(query)
+    if m_rgb:
+        r, g, b = int(m_rgb.group(1)), int(m_rgb.group(2)), int(m_rgb.group(3))
+        if max(r, g, b) > 255:
+            return None
+        hex_str = f"#{r:02x}{g:02x}{b:02x}"
+        hue, lit, sat = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+        hsl_str = f"hsl({round(hue * 360)}°, {round(sat * 100)}%, {round(lit * 100)}%)"
+        return {
+            "id": "util:color",
+            "kind": "util",
+            "icon": "■",
+            "icon_fg": hex_str,
+            "name": hex_str,
+            "value": hex_str,
+            "subtitle": tr("launcher.util_color_sub", alt=hsl_str),
+            "keywords": "",
+        }
+    return None
+
+
+# (Nombre visible, clave IANA, offset estándar en horas como respaldo si falta tzdata)
+_CITY_TIMEZONES: dict[str, tuple[str, str, float]] = {
+    "utc": ("UTC", "UTC", 0.0),
+    "gmt": ("GMT", "UTC", 0.0),
+    "cdmx": ("Ciudad de México", "America/Mexico_City", -6.0),
+    "mexico": ("Ciudad de México", "America/Mexico_City", -6.0),
+    "monterrey": ("Monterrey", "America/Monterrey", -6.0),
+    "bogota": ("Bogotá", "America/Bogota", -5.0),
+    "lima": ("Lima", "America/Lima", -5.0),
+    "ny": ("Nueva York", "America/New_York", -5.0),
+    "nyc": ("Nueva York", "America/New_York", -5.0),
+    "nueva york": ("Nueva York", "America/New_York", -5.0),
+    "new york": ("Nueva York", "America/New_York", -5.0),
+    "miami": ("Miami", "America/New_York", -5.0),
+    "la": ("Los Ángeles", "America/Los_Angeles", -8.0),
+    "los angeles": ("Los Ángeles", "America/Los_Angeles", -8.0),
+    "sf": ("San Francisco", "America/Los_Angeles", -8.0),
+    "buenos aires": ("Buenos Aires", "America/Argentina/Buenos_Aires", -3.0),
+    "santiago": ("Santiago", "America/Santiago", -4.0),
+    "sao paulo": ("São Paulo", "America/Sao_Paulo", -3.0),
+    "madrid": ("Madrid", "Europe/Madrid", 1.0),
+    "espana": ("Madrid", "Europe/Madrid", 1.0),
+    "barcelona": ("Barcelona", "Europe/Madrid", 1.0),
+    "londres": ("Londres", "Europe/London", 0.0),
+    "london": ("Londres", "Europe/London", 0.0),
+    "paris": ("París", "Europe/Paris", 1.0),
+    "berlin": ("Berlín", "Europe/Berlin", 1.0),
+    "roma": ("Roma", "Europe/Rome", 1.0),
+    "tokio": ("Tokio", "Asia/Tokyo", 9.0),
+    "tokyo": ("Tokio", "Asia/Tokyo", 9.0),
+    "seul": ("Seúl", "Asia/Seoul", 9.0),
+    "seoul": ("Seúl", "Asia/Seoul", 9.0),
+    "sidney": ("Sídney", "Australia/Sydney", 10.0),
+    "sydney": ("Sídney", "Australia/Sydney", 10.0),
+}
+
+
+def _lookup_timezone(city_query: str) -> dict | None:
+    key = normalize_text(city_query)
+    if not key:
+        return None
+    match = _CITY_TIMEZONES.get(key)
+    if not match:
+        for k, val in _CITY_TIMEZONES.items():
+            if k.startswith(key) or key in k:
+                match = val
+                break
+    if not match:
+        return None
+    city_name, iana, fallback_hours = match
+    now_utc = datetime.now(timezone.utc)
+    tz_obj = None
+    try:
+        from zoneinfo import ZoneInfo
+
+        tz_obj = ZoneInfo(iana)
+    except Exception:
+        tz_obj = timezone(timedelta(hours=fallback_hours))
+    local_dt = now_utc.astimezone(tz_obj)
+    time_str = local_dt.strftime("%H:%M  (%Y-%m-%d)")
+    off = local_dt.utcoffset() or timedelta(0)
+    total_min = int(off.total_seconds() // 60)
+    sign = "+" if total_min >= 0 else "-"
+    hh, mm = divmod(abs(total_min), 60)
+    offset_lbl = f"UTC{sign}{hh:02d}:{mm:02d}"
+    return {
+        "id": f"util:tz:{iana}",
+        "kind": "util",
+        "icon": "◷",
+        "name": time_str,
+        "value": local_dt.strftime("%Y-%m-%d %H:%M"),
+        "subtitle": tr("launcher.util_tz_sub", city=city_name, offset=offset_lbl),
+        "keywords": "",
+    }
+
+
+def parse_launcher_clipboard_query(query: str, clipboard_history=None) -> list[dict]:
+    """Historial de portapapeles buscable: `cb` o `cb <filtro>`."""
+    clean = (query or "").strip()
+    if not clean:
+        return []
+    low = clean.lower()
+    if low != "cb" and not low.startswith("cb "):
+        return []
+    sub_q = clean[3:].strip() if len(clean) > 2 else ""
+    entries = clipboard_history.entries(sub_q) if clipboard_history is not None else []
+    if not entries:
+        return [{
+            "id": "cb:empty",
+            "kind": "cb_empty",
+            "icon": "▤",
+            "name": tr("launcher.cb_empty"),
+            "subtitle": tr("launcher.cb_empty_sub"),
+            "keywords": "",
+        }]
+    out: list[dict] = []
+    for idx, entry in enumerate(entries):
+        preview = " ".join(entry.text.split())
+        out.append({
+            "id": f"cb:{idx}",
+            "kind": "cb",
+            "icon": "▤",
+            "name": _truncate(preview, 48),
+            "value": entry.text,
+            "subtitle": tr(
+                "launcher.cb_sub",
+                time=entry.timestamp.strftime("%H:%M"),
+                chars=len(entry.text),
+            ),
+            "keywords": "",
+        })
+    return out
+
+
+def _folder_mode_label(mode: str, custom_cmd: str = "") -> str:
+    mode = (mode or "explorer").strip().lower()
+    if mode == "terminal":
+        return tr("launcher.folder_opt_terminal")
+    if mode == "vscode":
+        return tr("launcher.folder_opt_vscode")
+    if mode == "zed":
+        return tr("launcher.folder_opt_zed")
+    if mode == "custom":
+        cmd = str(custom_cmd or "").strip().strip('"')
+        return os.path.splitext(os.path.basename(cmd))[0] if cmd else tr("launcher.folder_opt_custom")
+    return tr("launcher.folder_opt_explorer")
+
+
+def load_favorite_folders() -> list[dict]:
+    """Devuelve las carpetas favoritas configuradas en config.json."""
+    try:
+        raw = ConfigManager.get("launcher_folders", []) or []
+        global_editor = str(ConfigManager.get("launcher_folder_editor", "vscode") or "vscode")
+        global_custom = str(ConfigManager.get("launcher_folder_custom_editor", "") or "")
+    except Exception:
+        return []
+    if not isinstance(raw, list):
+        return []
+    editor_lbl = _folder_mode_label(global_editor, global_custom)
+    out: list[dict] = []
+    seen: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get("name") or "").strip()
+        path = str(entry.get("path") or "").strip()
+        if not name or not path:
+            continue
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        open_with = str(entry.get("open_with") or "explorer").strip().lower()
+        custom_cmd = str(entry.get("custom_cmd") or "").strip()
+        default_lbl = _folder_mode_label(open_with, custom_cmd or global_custom)
+        out.append({
+            "id": f"folder:{key}",
+            "name": name,
+            "path": path,
+            "target": path,
+            "open_with": open_with,
+            "custom_cmd": custom_cmd,
+            "kind": "folder",
+            "icon": "▣",
+            "subtitle": tr(
+                "launcher.folder_sub",
+                path=_truncate(path, 26),
+                default=default_lbl,
+                editor=editor_lbl,
+            ),
+            "keywords": f"carpeta folder dir {os.path.basename(path)} {path}".strip(),
+        })
+    return out
 
 
 def filter_launcher_items(
@@ -1252,8 +1636,9 @@ def filter_launcher_items(
     limit: int = 12,
     actions: list[dict] | None = None,
     allow_ai_fallback: bool = False,
+    clipboard_history=None,
 ) -> list[dict]:
-    """Filtra y ordena apps, comandos del sistema, calculadora, web, utilerías e IA."""
+    """Filtra y ordena apps, carpetas, comandos del sistema, calculadora, web, utilerías, portapapeles e IA."""
     usage = usage if isinstance(usage, dict) else {}
     clean = (query or "").strip()
     if not clean:
@@ -1282,6 +1667,10 @@ def filter_launcher_items(
             ][: max(0, 8 - len(result))]
             result.extend(extra_apps)
         return result
+
+    cb_items = parse_launcher_clipboard_query(clean, clipboard_history=clipboard_history)
+    if cb_items:
+        return cb_items[:limit]
 
     ai_items = parse_launcher_ai_query(clean, actions=actions)
     if ai_items:
@@ -1429,11 +1818,13 @@ class LauncherWindow:
         )
 
     def _all_apps(self) -> list[dict]:
+        folders = load_favorite_folders()
         custom = load_custom_launcher_apps()
-        if not custom:
+        if not custom and not folders:
             return self._apps_cache
         custom_names = {c["name"].lower() for c in custom}
-        return custom + [a for a in self._apps_cache if a.get("name", "").lower() not in custom_names]
+        base = custom + [a for a in self._apps_cache if a.get("name", "").lower() not in custom_names]
+        return folders + base
 
     def preload_apps(self, force: bool = False, notify: bool = False):
         """Indexa las aplicaciones instaladas en segundo plano solo si el caché en disco caducó."""
@@ -1701,9 +2092,11 @@ class LauncherWindow:
 
     def _refresh_results(self):
         usage = ConfigManager.get("launcher_usage", {}) or {}
+        cb_hist = getattr(self.app, "clipboard_history", None)
         self._items = filter_launcher_items(
             self._all_apps(), get_system_commands(), self._query, usage=usage,
             actions=self._actions, allow_ai_fallback=is_ready(),
+            clipboard_history=cb_hist,
         )
         self._sel = 0
         self._render()
@@ -1749,14 +2142,16 @@ class LauncherWindow:
         kind = item.get("kind")
         is_sys = kind == "system"
         is_calc = kind == "calc"
-        is_util = kind == "util"
+        is_util = kind in ("util", "util_json")
         is_web = kind == "web"
+        is_folder = kind == "folder"
+        is_cb = kind in ("cb", "cb_empty")
         is_ai = kind in ("ai_ask", "ai_cmd", "ai_clip", "ai_tr", "ai_action")
-        is_mono = is_calc or is_util
+        is_mono = is_calc or kind == "util"
         icon = item.get("icon") or "▸"
-        icon_fg = (
+        icon_fg = item.get("icon_fg") or (
             _FM_DANGER if item.get("confirm")
-            else (_FM_ACCENT if (is_sys or is_calc or is_ai or is_web or is_util) else _FM_ACCENT_TEXT)
+            else (_FM_ACCENT if (is_sys or is_calc or is_ai or is_web or is_util or is_folder or is_cb) else _FM_ACCENT_TEXT)
         )
         icon_lbl = tk.Label(row, text=icon, width=2, font=(UI_FONT, 12, "bold" if is_calc else "normal"),
                             bg=_FM_BG, fg=icon_fg)
@@ -1784,8 +2179,12 @@ class LauncherWindow:
             "calc": tr("launcher.badge_calc"),
             "system": tr("launcher.badge_system"),
             "custom": tr("launcher.badge_custom"),
+            "folder": tr("launcher.badge_folder"),
             "web": tr("launcher.badge_web"),
             "util": tr("launcher.badge_util"),
+            "util_json": tr("launcher.badge_util"),
+            "cb": tr("launcher.badge_cb"),
+            "cb_empty": tr("launcher.badge_cb"),
             "ai_ask": tr("launcher.badge_ai"),
             "ai_clip": tr("launcher.badge_ai"),
             "ai_cmd": tr("launcher.badge_cmd"),
@@ -2194,7 +2593,57 @@ class LauncherWindow:
             )
             return
 
+        if kind == "cb_empty":
+            return
+        if kind == "cb":
+            value = str(item.get("value") or "")
+            hwnd = self._prev_hwnd
+            self.hide()
+            if not value:
+                return
+            if force_window and hasattr(self.app, "floating_menu"):
+                self.app.floating_menu.show(value, hwnd)
+                return
+            self._copy_text(value)
+            self.app.tooltip.show(tr("launcher.cb_copied"), "success", 2200)
+            return
+
         self.hide()
+        if kind == "util_json":
+            raw_clip = self._read_clipboard().strip()
+            try:
+                parsed = json.loads(raw_clip)
+            except Exception:
+                self.app.tooltip.show(tr("launcher.util_json_invalid"), "warning", 3000)
+                return
+            if item.get("minify"):
+                formatted = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
+            else:
+                formatted = json.dumps(parsed, ensure_ascii=False, indent=2)
+            self._copy_text(formatted)
+            self.app.tooltip.show(tr("launcher.util_json_copied"), "success", 2200)
+            return
+        if kind == "folder":
+            self._record_usage(item["id"])
+            global_editor = str(ConfigManager.get("launcher_folder_editor", "vscode") or "vscode")
+            global_custom = str(ConfigManager.get("launcher_folder_custom_editor", "") or "")
+            if as_admin:
+                mode = global_editor
+                custom_cmd = global_custom
+            elif force_window:
+                mode = "terminal"
+                custom_cmd = ""
+            else:
+                mode = item.get("open_with", "explorer")
+                custom_cmd = item.get("custom_cmd") or global_custom
+            try:
+                open_folder(item.get("path", ""), mode=mode, custom_cmd=custom_cmd)
+            except Exception as exc:
+                self.app.tooltip.show(
+                    tr("launcher.folder_error", name=item.get("name", ""), error=exc),
+                    "danger",
+                )
+            return
         if kind == "web":
             url = str(item.get("url") or "").strip()
             if url:

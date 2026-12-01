@@ -111,9 +111,11 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
 * 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking. Press **`Ctrl+Shift+Enter`** on Windows to **Run as Administrator** (UAC).
 * 💾 **Fast disk cache**: caches the app index in `launcher_cache.json` for 24 h so startup is instant, with a **Refresh applications** (`refresh` / `recargar`) command whenever you install something new.
 * ◆ **Portable & custom programs**: add any `.exe`, `.bat`, `.cmd`, or `.lnk` via **Settings → General → Portable…** with optional arguments and automatic working directory (`cwd`).
+* 📁 **Favorite folders**: add frequent folders via **Settings → General → Folders…** and open them from the launcher with **`Enter`** (default action: Explorer, Terminal, VS Code, Zed, or custom program), **`Shift+Enter`** (Terminal), or **`Ctrl+Shift+Enter`** (configured editor).
+* 📋 **Searchable clipboard history**: type `cb` (or `cb <filter>`) to browse recent copied texts — press `Enter` to copy back or `Shift+Enter` to send directly to AI actions.
 * 🌐 **Web search & direct URLs**: search instantly with `g <query>` (Google), `yt <query>` (YouTube), `gh <query>` (GitHub), `w <query>` (Wikipedia), or type any URL (`github.com`, `localhost:3000`) to open it in your default browser.
-* 🧮 **Built-in arithmetic calculator**: type expressions like `1500 * 1.16`, `(45 + 15) / 3`, `2^10`, or `sqrt(144)` and press `Enter` to copy the result straight to the clipboard.
-* ✦ **Offline quick utilities**: `uuid` (UUID v4), `pass` / `pass 20` (secure random password), `b64 <text>` / `b64d <text>` (Base64 encode/decode), and `ts` / `ts 1700000000` (current or converted Unix timestamp) — `Enter` copies straight to the clipboard.
+* 🧮 **Built-in calculator & percentages**: evaluate expressions like `200 + 15%`, `500 - 20%`, `15% of 200`, `(45 + 15) / 3`, `2^10`, or `sqrt(144)` and press `Enter` to copy the result straight to the clipboard.
+* ✦ **Offline quick utilities**: unit converter (`10 km to mi`, `75 kg to lb`, `30 c to f`, `2048 mb to gb`), color converter (`#ff5c16` ↔ `rgb(255, 92, 22)` ↔ HSL with live color swatch), `uuid`, `pass` / `pass 20`, `b64` / `b64d`, `sha256` / `md5`, `url` / `urld`, `json` / `json min` (format/minify clipboard JSON), `ts` / `ts 1700000000`, and `time <city>` (`time tokyo`, `time madrid`).
 * ⏻ **System commands (bilingual)**: run **Shut down** (`shutdown` / `apagar`), **Restart** (`restart` / `reboot` / `reiniciar`), **Sleep** (`sleep` / `suspender`), **Lock** (`lock` / `bloquear`), or **Sign out** (`sign out` / `cerrar sesión`), with an inline confirmation bar (`Enter` to confirm, `Esc` to cancel) for destructive actions.
 * ⚡ **Built-in AI commands**:
   * `? <question>` / `ai <question>` (or any unmatched query): streams a concise answer **inline** inside the launcher (`Enter` copies, `Tab` expands to the full Result window, `Shift+Enter` opens the full window directly).
@@ -121,6 +123,30 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
   * `tr [lang] <text>`: instant translation (`tr hola mundo`, `tr fr good morning`).
   * `clip <instruction>`: processes whatever is currently in your clipboard with AI.
   * `/<filter>`: launches your compose actions from `actions.json` directly.
+
+<details>
+<summary><b>Complete Quick Launcher command & shortcut reference</b></summary>
+
+| Category | Command / Syntax | Description |
+| :--- | :--- | :--- |
+| **Apps & Portables** | `<app name>` | Search installed or portable apps (`Enter` open, `Ctrl+Shift+Enter` Run as Admin on Windows) |
+| **Favorite Folders** | `<folder>` / `folder` / `dir` | Open favorite folders (`Enter` default app, `Shift+Enter` Terminal, `Ctrl+Shift+Enter` VS Code / Zed / custom) |
+| **Clipboard History** | `cb` / `cb <filter>` | Browse last 30 copied texts (`Enter` copy, `Shift+Enter` send to AI menu) |
+| **AI Quick Answer** | `? <question>` · `ai <question>` | Inline AI streaming (`Enter` copy, `Tab` / `Shift+Enter` full window) |
+| **AI Terminal Cmd** | `cmd <task>` · `> <task>` | Generate shell command ready to copy |
+| **AI Translation** | `tr <text>` · `tr en\|es\|fr\|de\|pt\|it <text>` | Instant translation (ES ↔ EN by default or explicit target language) |
+| **AI Clipboard** | `clip <instruction>` | Run an AI instruction over the current clipboard text |
+| **AI Actions** | `/<action>` | Launch compose actions from `actions.json` |
+| **Calculator & %** | `200 + 15%` · `500 - 20%` · `15% of 200` · `sqrt(144)` · `2^10` | Arithmetic, percentages, functions (`abs`, `round`, `sqrt`, `sin`, `cos`, `tan`, `log`, `log10`, `pow`, `floor`, `ceil`, `pi`, `e`) and modulo (`10 % 3`) |
+| **Unit Converter** | `10 km to mi` · `75 kg to lb` · `30 c to f` · `2048 mb to gb` | Length, mass, temperature, digital data, speed, and time (`to` / `in` / `a` / `en`) |
+| **Color Converter** | `#ff5c16` · `#f50` · `rgb(255, 92, 22)` | HEX ↔ RGB ↔ HSL with live color swatch |
+| **Dev Utilities** | `uuid` · `pass [8-64]` · `b64 <txt>` · `b64d <txt>` · `sha256 <txt>` · `md5 <txt>` · `url <txt>` · `urld <txt>` | 100% offline generators, encoders, and hashes |
+| **JSON Formatter** | `json` · `json min` | Pretty-print or minify clipboard JSON and copy it back |
+| **Time & Zones** | `ts` · `ts 1700000000` · `time <city>` | Unix timestamp ↔ date and world clocks (`time tokyo`, `time madrid`, `time ny`, …) |
+| **Web & URLs** | `g <q>` · `yt <q>` · `gh <q>` · `w <q>` · `github.com` · `localhost:3000` | Search Google, YouTube, GitHub, Wikipedia, or open URLs directly |
+| **System** | `shutdown` · `restart` · `sleep` · `lock` · `sign out` · `refresh` | System power/session actions (with confirmation on destructive commands) and app reindex |
+
+</details>
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.

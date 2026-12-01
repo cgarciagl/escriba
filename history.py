@@ -179,3 +179,53 @@ class History:
     def __len__(self) -> int:
         with self._lock:
             return len(self._items)
+
+
+@dataclass(frozen=True)
+class ClipboardEntry:
+    """Entrada individual del historial en memoria del portapapeles."""
+
+    text: str
+    timestamp: datetime = field(default_factory=datetime.now)
+
+
+class ClipboardHistory:
+    """Historial en memoria acotado de los últimos textos copiados al portapapeles."""
+
+    MAX_TEXT_LEN = 100_000
+
+    def __init__(self, max_items: int = 30):
+        self._items: deque[ClipboardEntry] = deque(maxlen=max_items)
+        self._lock = threading.Lock()
+
+    def record(self, text: str) -> bool:
+        """Registra un texto copiado (deduplica y mueve al frente). Devuelve True si cambió."""
+        if not isinstance(text, str):
+            return False
+        if not text.strip() or len(text) > self.MAX_TEXT_LEN:
+            return False
+        with self._lock:
+            if self._items and self._items[0].text == text:
+                return False
+            existing = [e for e in self._items if e.text != text]
+            self._items.clear()
+            self._items.append(ClipboardEntry(text=text))
+            for e in existing[: (self._items.maxlen or 30) - 1]:
+                self._items.append(e)
+            return True
+
+    def entries(self, query: str = "") -> list[ClipboardEntry]:
+        q = (query or "").strip().lower()
+        with self._lock:
+            items = list(self._items)
+        if not q:
+            return items
+        return [e for e in items if q in e.text.lower()]
+
+    def clear(self):
+        with self._lock:
+            self._items.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._items)

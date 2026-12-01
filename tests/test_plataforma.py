@@ -287,6 +287,41 @@ class TestLauncherBackend:
         plataforma.launch_app({"name": "Terminal", "target": str(exe), "kind": "app"}, as_admin=True)
         mock_shell.assert_called_once_with(None, "runas", str(exe), None, str(tmp_path), 1)
 
+    def test_open_folder_supports_explorer_terminal_editors_and_custom(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+
+        # Explorer
+        mock_startfile = MagicMock()
+        monkeypatch.setattr(plataforma.os, "startfile", mock_startfile, raising=False)
+        plataforma.open_folder(str(tmp_path), mode="explorer")
+        mock_startfile.assert_called_once_with(str(tmp_path))
+
+        # Terminal (Windows Terminal)
+        with (
+            patch("plataforma.shutil.which", side_effect=lambda name: r"C:\wt.exe" if name == "wt" else None),
+            patch("plataforma.subprocess.Popen") as mock_popen,
+        ):
+            plataforma.open_folder(str(tmp_path), mode="terminal")
+        mock_popen.assert_called_once_with(["wt", "-d", str(tmp_path)])
+
+        # VS Code & Zed
+        with (
+            patch("plataforma._find_editor_executable", return_value=r"C:\Zed\Zed.exe"),
+            patch("plataforma.subprocess.Popen") as mock_popen,
+        ):
+            plataforma.open_folder(str(tmp_path), mode="zed")
+        mock_popen.assert_called_once_with([r"C:\Zed\Zed.exe", str(tmp_path)])
+
+        # Custom program
+        with patch("plataforma.subprocess.Popen") as mock_popen:
+            plataforma.open_folder(str(tmp_path), mode="custom", custom_cmd=r"C:\Tools\cursor.exe --reuse-window")
+        mock_popen.assert_called_once_with([r"C:\Tools\cursor.exe", "--reuse-window", str(tmp_path)])
+
+        # Non-existent folder raises FileNotFoundError
+        with pytest.raises(FileNotFoundError):
+            plataforma.open_folder(str(tmp_path / "does_not_exist"), mode="explorer")
+
 
 
 

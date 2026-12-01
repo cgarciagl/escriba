@@ -823,6 +823,90 @@ class TestLauncherWindow:
         mock_launch.assert_called_once()
         assert mock_launch.call_args.kwargs["as_admin"] is True
 
+    def test_launcher_extended_offline_utilities(self, app, tmp_path):
+        from ui_menu import LauncherWindow, parse_launcher_utility_query
+
+        # Unidades (longitud, masa, temperatura, datos)
+        assert parse_launcher_utility_query("10 km a m")[0]["value"] == "10000 m"
+        assert parse_launcher_utility_query("0 c a f")[0]["value"] == "32 °F"
+        assert parse_launcher_utility_query("2048 mb a gb")[0]["value"] == "2 gb"
+
+        # Colores HEX <-> RGB
+        c_hex = parse_launcher_utility_query("#ff5c16")[0]
+        assert c_hex["value"] == "rgb(255, 92, 22)"
+        assert c_hex["icon_fg"] == "#ff5c16"
+        c_rgb = parse_launcher_utility_query("rgb(255, 92, 22)")[0]
+        assert c_rgb["value"] == "#ff5c16"
+
+        # Hash, URL y zona horaria
+        assert len(parse_launcher_utility_query("sha256 hola")[0]["value"]) == 64
+        assert len(parse_launcher_utility_query("md5 hola")[0]["value"]) == 32
+        assert parse_launcher_utility_query("url hola mundo")[0]["value"] == "hola%20mundo"
+        assert parse_launcher_utility_query("urld hola%20mundo")[0]["value"] == "hola mundo"
+        tz = parse_launcher_utility_query("hora tokyo")[0]
+        assert tz["kind"] == "util" and "Tokio" in tz["subtitle"]
+
+        # JSON pretty-print del portapapeles
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("json")
+        launcher._on_query_change()
+        _pump(app.root)
+        with (
+            patch.object(launcher, "_read_clipboard", return_value='{"a":1,"b":[2,3]}'),
+            patch.object(launcher, "_copy_text") as mock_copy,
+        ):
+            launcher._on_enter()
+        mock_copy.assert_called_once_with('{\n  "a": 1,\n  "b": [\n    2,\n    3\n  ]\n}')
+
+    def test_launcher_clipboard_history_and_favorite_folders(self, app, tmp_path):
+        from config import ConfigManager
+        from history import ClipboardHistory
+        from ui_menu import LauncherWindow
+
+        cb = ClipboardHistory(max_items=5)
+        cb.record("primer texto copiado")
+        cb.record("SELECT * FROM usuarios")
+        app.clipboard_history = cb
+        app.floating_menu = MagicMock()
+
+        repo_dir = tmp_path / "mi_repo"
+        repo_dir.mkdir()
+        ConfigManager.set("launcher_folders", [
+            {"name": "Mi Repo", "path": str(repo_dir), "open_with": "explorer"},
+        ])
+        ConfigManager.set("launcher_folder_editor", "zed")
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+        launcher.show()
+        _pump(app.root)
+
+        # Historial de portapapeles `cb` + filtro + Shift+Enter envía a FloatingMenu
+        launcher.search_var.set("cb select")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["kind"] == "cb"
+        assert launcher._items[0]["value"] == "SELECT * FROM usuarios"
+        launcher._on_shift_enter()
+        app.floating_menu.show.assert_called_once()
+        assert app.floating_menu.show.call_args[0][0] == "SELECT * FROM usuarios"
+
+        # Carpeta favorita: Enter -> explorer, Shift+Enter -> terminal, Ctrl+Shift+Enter -> zed
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("mi repo")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["kind"] == "folder"
+        with patch("ui_menu.open_folder") as mock_open:
+            launcher._on_admin_enter()
+        mock_open.assert_called_once_with(str(repo_dir), mode="zed", custom_cmd="")
+
 
 
 

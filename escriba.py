@@ -21,7 +21,7 @@ from constants import (
 )
 from config import ConfigManager, tr
 from ai_clients import is_ready
-from history import History
+from history import ClipboardHistory, History
 from ui_common import configure_styles
 from ui_windows import (
     AboutWindow, ConfigWindow, FloatingMenu, LauncherWindow, ResultWindow, ThinkingWindow,
@@ -59,6 +59,7 @@ class EscribaApp:
 
         persist_hist = bool(ConfigManager.get("persist_history", True))
         self.history = History(storage_path=HISTORY_FILE if persist_hist else None)
+        self.clipboard_history = ClipboardHistory()
         self.config_window = ConfigWindow(self)
         self.about_window = AboutWindow(self.root)
         self.floating_menu = FloatingMenu(self)
@@ -86,6 +87,7 @@ class EscribaApp:
         SplashBanner(self.root)
         self.root.after(500, lambda: self._start_hotkeys(config))
         self.root.after(2500, self.launcher.preload_apps)
+        self.root.after(1500, self._poll_clipboard)
         if is_wayland():
             self.root.after(2200, self._notify_wayland)
         # Primer arranque: sin proveedor configurado, guiar al usuario a Configuración.
@@ -106,6 +108,22 @@ class EscribaApp:
         launcher_hk = str(launcher_hk).strip()
         if launcher_hk:
             self.launcher_hotkey.start(launcher_hk)
+
+    def _poll_clipboard(self):
+        """Registra periódicamente el texto copiado en el historial en memoria (`cb`)."""
+        try:
+            if not self._lock.locked() and not clipboard_has_non_text():
+                current = clipboard_paste()
+                if current is None:
+                    current = pyperclip.paste()
+                if isinstance(current, str) and current.strip():
+                    self.clipboard_history.record(current)
+        except Exception:
+            pass
+        try:
+            self.root.after(1500, self._poll_clipboard)
+        except Exception:
+            pass
 
     def _notify_wayland(self):
         has_wl_copy, has_wtype = has_wayland_tools()
