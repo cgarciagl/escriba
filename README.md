@@ -15,7 +15,7 @@
 
 ---
 
-**Escriba** runs quietly in the system tray (or menu bar on macOS) and opens from any application via a global shortcut (`Win+Alt+E` on Windows, `⌃⌘E` on macOS, `Ctrl+Alt+E` on Linux — all customizable), plus a built-in **universal quick launcher** (`Alt+Space`) for apps, portable executables, arithmetic calculations, system power commands, and instant AI queries.
+**Escriba** runs quietly in the system tray (or menu bar on macOS) and opens from any application via a global shortcut (`Win+Alt+E` on Windows, `⌃⌘E` on macOS, `Ctrl+Alt+E` on Linux — all customizable), plus a built-in **universal quick launcher** (`Alt+Space`) for apps, portable executables, favorite folders, clipboard history, offline utilities, system commands, and instant AI queries, and a **Greenshot-style screen capture & image annotation editor** (`PrintScreen`).
 
 Select text to transform it with built-in actions or free-form instructions — or invoke it **without a selection** to draft from scratch — preview the response live with *streaming*, compare changes line by line, refine iteratively, and replace the original text with a single shortcut.
 
@@ -147,6 +147,13 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
 | **System** | `shutdown` · `restart` · `sleep` · `lock` · `sign out` · `refresh` | System power/session actions (with confirmation on destructive commands) and app reindex |
 
 </details>
+
+### Screen Capture & Image Editor (`PrintScreen`)
+* 📷 **Multi-monitor region capture**: press **`PrintScreen`** (`Ctrl+Shift+4` on macOS, customizable in *Settings → General*) to freeze the screen, drag to select any region with live `W × H px` dimensions (`Shift` for 1:1 square, `Enter` for full screen, `Esc` to cancel), and copy it straight to the clipboard (`CF_DIB` + `PNG`).
+* ⚡ **Post-capture quick bar**: immediately offers **Edit** (`E`/`Enter`) and **Save…** (`S`) right next to your selection — or configure *Settings → General → After capturing* to copy only (with an *Edit* toast) or always open the editor.
+* 🎨 **Vector image annotation editor**: open from the quick bar or tray menu (*Image editor*), paste from the clipboard (`Ctrl+V`), open a file (`Ctrl+O`), or capture a new region from inside the editor.
+* ✏️ **Annotation tools**: **Move/Select** (`V`), **Arrow** (`A`), **Rectangle** (`R`), **Ellipse** (`E`), **Line** (`L`), **Highlighter** (`H`), **Text callout** (`T`, with auto-contrast solid pill option), **Numbered steps** (`N`: `①`, `②`, `③`…), **Blur / Pixelate** (`B` to obfuscate sensitive info), **Freehand pen** (`P`), and **Crop** (`C`).
+* 🛠️ **Full editing controls**: color palette + custom color picker, stroke width, font size, zoom (`Ctrl+wheel`, Fit, `100%`), **Undo/Redo** (`Ctrl+Z`/`Ctrl+Y`), **Copy** (`Ctrl+C`), and **Save** (`Ctrl+S` as PNG, JPEG, WebP, or BMP).
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.

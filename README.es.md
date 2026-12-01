@@ -15,7 +15,7 @@
 
 ---
 
-**Escriba** se ejecuta de forma silenciosa en la bandeja del sistema (o barra de menús en macOS) y se activa desde cualquier aplicación mediante un atajo global (`Win+Alt+E` en Windows, `⌃⌘E` en macOS, `Ctrl+Alt+E` en Linux, configurable), además de incluir un **lanzador rápido universal** (`Alt+Space`) para abrir programas instalados o portables, hacer cálculos aritméticos, ejecutar comandos del sistema y consultar la IA al instante.
+**Escriba** se ejecuta de forma silenciosa en la bandeja del sistema (o barra de menús en macOS) y se activa desde cualquier aplicación mediante un atajo global (`Win+Alt+E` en Windows, `⌃⌘E` en macOS, `Ctrl+Alt+E` en Linux, configurable), además de incluir un **lanzador rápido universal** (`Alt+Space`) para abrir programas instalados o portables, carpetas favoritas, historial de portapapeles, utilerías offline, comandos del sistema e IA al instante, y una herramienta de **captura de pantalla y editor de imágenes estilo Greenshot** (`ImprPant`).
 
 Selecciona un texto para transformarlo con acciones predefinidas o instrucciones libres —o invócalo **sin selección** para redactar desde cero—, previsualiza la respuesta en *streaming*, compara los cambios línea a línea, refínala con ajustes iterativos y sustituye el texto original con un solo atajo.
 
@@ -144,6 +144,13 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
 | **Sistema** | `apagar` · `reiniciar` · `suspender` · `bloquear` · `cerrar sesión` · `recargar` | Comandos de energía/sesión (con confirmación en acciones críticas) y reindexado de apps |
 
 </details>
+
+### Captura de pantalla y Editor de imágenes (`ImprPant`)
+* 📷 **Captura de región multi-monitor**: pulsa **`ImprPant`** (`Ctrl+Shift+4` en macOS, configurable en *Configuración → General*) para congelar la pantalla, arrastrar y seleccionar cualquier región con dimensiones en vivo (`W × H px`, `Shift` para proporción 1:1, `Enter` pantalla completa, `Esc` cancelar) y copiarla al instante al portapapeles (`CF_DIB` + `PNG`).
+* ⚡ **Barra rápida post-captura**: ofrece al momento **Editar** (`E`/`Enter`) y **Guardar…** (`S`) junto a tu selección; desde *Configuración → General → Al capturar región* también puedes elegir solo copiar (con aviso y botón *Editar*) o abrir siempre el editor.
+* 🎨 **Editor vectorial de anotaciones**: ábrelo desde la barra rápida o el menú de la bandeja (*Editor de imágenes*), carga cualquier imagen del portapapeles (`Ctrl+V`), abre un archivo (`Ctrl+O`) o realiza una nueva captura desde el propio editor.
+* ✏️ **Herramientas de anotación**: **Mover/Seleccionar** (`V`), **Flecha** (`A`), **Recuadro** (`R`), **Elipse** (`E`), **Línea** (`L`), **Resaltador** (`H`), **Texto / Etiqueta** (`T`, con fondo sólido de contraste automático), **Pasos numerados** (`N`: `①`, `②`, `③`…), **Difuminar / Pixelar** (`B` para ocultar datos sensibles), **Lápiz libre** (`P`) y **Recortar** (`C`).
+* 🛠️ **Controles completos**: paleta de colores + selector personalizado, grosor de trazo, tamaño de fuente, zoom (`Ctrl+rueda`, Ajustar, `100%`), **Deshacer/Rehacer** (`Ctrl+Z`/`Ctrl+Y`), **Copiar** (`Ctrl+C`) y **Guardar** (`Ctrl+S` en PNG, JPEG, WebP o BMP).
 
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.
