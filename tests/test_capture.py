@@ -88,3 +88,19 @@ def test_hit_test_and_move_annotations():
     step = {"kind": "step", "x1": 100, "y1": 100, "font_size": 20, "text": "2"}
     x1, y1, x2, y2 = annotation_bbox(step)
     assert x1 < 100 < x2 and y1 < 100 < y2
+
+
+def test_all_ui_capture_translation_keys_exist():
+    import pathlib
+    import re
+    import constants
+
+    text = (pathlib.Path(__file__).resolve().parent.parent / "ui_capture.py").read_text(
+        encoding="utf-8"
+    )
+    keys = set(re.findall(r'\btr\(\s*["\']([^"\']+)["\']', text))
+    assert keys
+    for key in keys:
+        assert key in constants.TRANSLATIONS["es"], f"Falta clave ES: {key}"
+        assert key in constants.TRANSLATIONS["en"], f"Falta clave EN: {key}"
+
