@@ -249,11 +249,18 @@ def activate_window(handle) -> None:
 # Atajo global
 # ─────────────────────────────────────────────────────────────
 def _to_pynput(hotkey: str | None) -> str:
-    """Convierte 'Ctrl+Alt+E' → '<ctrl>+<alt>+e'. Si no es válido, usa el predeterminado."""
+    """Convierte 'Ctrl+Alt+E' o 'PrintScreen' → '<ctrl>+<alt>+e'. Si no es válido, usa el predeterminado."""
     if not hotkey or not isinstance(hotkey, str):
         return HOTKEY_PYNPUT
     parts = [p.strip().lower() for p in hotkey.split("+") if p.strip()]
-    if len(parts) < 2:
+    if not parts:
+        return HOTKEY_PYNPUT
+    if len(parts) == 1:
+        key = parts[0]
+        if key in ("printscreen", "print_screen", "prtsc", "prtscn", "imprpant", "snapshot"):
+            return "<print_screen>"
+        if key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 12:
+            return f"<{key}>"
         return HOTKEY_PYNPUT
     mod_map = {
         "ctrl": "<ctrl>",
@@ -275,6 +282,8 @@ def _to_pynput(hotkey: str | None) -> str:
     key = parts[-1]
     if key in ("space", "espacio"):
         out.append("<space>")
+    elif key in ("printscreen", "print_screen", "prtsc", "prtscn", "imprpant", "snapshot"):
+        out.append("<print_screen>")
     elif key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 12:
         out.append(f"<{key}>")
     elif len(key) == 1 and key.isalnum():

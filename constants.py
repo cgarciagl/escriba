@@ -30,6 +30,8 @@ if sys.platform == "darwin":
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Cmd+R", "Ctrl+Shift+R", "Ctrl+Alt+R"]
     DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Shift+Space", "Cmd+Shift+Space", "Ctrl+Space", ""]
+    DEFAULT_CAPTURE_HOTKEY = "Ctrl+Shift+4"
+    CAPTURE_HOTKEY_PRESETS = ["Ctrl+Shift+4", "Ctrl+Cmd+4", "Ctrl+Alt+S", ""]
 elif sys.platform == "win32":
     DEFAULT_HOTKEY = "Win+Alt+E"
     HOTKEY_PRESETS = ["Win+Alt+E", "Ctrl+Alt+E", "Ctrl+Shift+E", "Win+Shift+E"]
@@ -37,6 +39,8 @@ elif sys.platform == "win32":
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Alt+R", "Ctrl+Shift+R", "Win+Shift+R"]
     DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Win+Space", ""]
+    DEFAULT_CAPTURE_HOTKEY = "PrintScreen"
+    CAPTURE_HOTKEY_PRESETS = ["PrintScreen", "Ctrl+PrintScreen", "Alt+PrintScreen", "Ctrl+Shift+S", ""]
 else:
     DEFAULT_HOTKEY = "Ctrl+Alt+E"
     HOTKEY_PRESETS = ["Ctrl+Alt+E", "Ctrl+Shift+E", "Super+Alt+E", "Ctrl+Alt+Space"]
@@ -44,6 +48,10 @@ else:
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Alt+R", "Ctrl+Shift+R", "Super+Alt+R"]
     DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Super+Space", ""]
+    DEFAULT_CAPTURE_HOTKEY = "PrintScreen"
+    CAPTURE_HOTKEY_PRESETS = ["PrintScreen", "Ctrl+PrintScreen", "Ctrl+Alt+S", ""]
+
+DEFAULT_CAPTURE_ACTION = "menu"  # "menu" | "copy" | "editor"
 
 # Carpeta de configuración (escribible aunque la app esté en Program Files,
 # /Applications o /usr/local/bin):
@@ -633,6 +641,69 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "launcher.folder_added": "✅ Carpeta «{name}» agregada.",
         "launcher.folder_removed": "🗑️ Carpeta eliminada.",
         "launcher.folder_error": "⚠️ No se pudo abrir «{name}»: {error}",
+        # Captura de pantalla y editor de imágenes (estilo Greenshot)
+        "hotkey.capture_fallback": "ImprPant",
+        "tray.capture_region": "📷 Capturar región ({hotkey})",
+        "tray.capture_region_plain": "📷 Capturar región",
+        "tray.image_editor": "🎨 Editor de imágenes",
+        "config.capture_hotkey": "Atajo de captura",
+        "config.capture_after": "Al capturar región",
+        "config.capture_after_menu": "Copiar + barra rápida (Editar / Guardar)",
+        "config.capture_after_copy": "Solo copiar + aviso con «Editar»",
+        "config.capture_after_editor": "Copiar y abrir el Editor",
+        "config.capture_conflict": " · Atajo de captura omitido por conflicto.",
+        "capture.overlay_hint": "Arrastra para seleccionar región  ·  Enter pantalla completa  ·  Esc cancelar",
+        "capture.copied": "📷 Captura copiada al portapapeles ({w}×{h} px).",
+        "capture.edit_btn": "✎ Editar",
+        "capture.error": "❌ No se pudo capturar la pantalla: {error}",
+        "capture.quick_copied": "Copiado ({w}×{h})",
+        "capture.quick_copy": "📋 Copiar",
+        "capture.quick_edit": "✎ Editar",
+        "capture.quick_save": "💾 Guardar…",
+        "capture.quick_close": "✕",
+        "capture.saved": "💾 Imagen guardada en {file}.",
+        "capture.save_error": "❌ No se pudo guardar la imagen: {error}",
+        "capture.save_title": "Guardar captura de pantalla",
+        "capture.open_title": "Abrir imagen para editar",
+        "capture.img_files": "Imágenes",
+        "capture.no_clipboard_img": "⚠️ No hay ninguna imagen en el portapapeles.",
+        "capture.loaded_clipboard": "📋 Imagen cargada desde el portapapeles ({w}×{h} px).",
+        "capture.loaded_file": "🖼️ Imagen cargada: {file} ({w}×{h} px).",
+        "capture.open_error": "❌ No se pudo abrir la imagen: {error}",
+        "editor.title": "{app} — Editor de imágenes",
+        "editor.btn_open": "📂 Abrir",
+        "editor.btn_paste": "📋 Portapapeles",
+        "editor.btn_capture": "📷 Capturar",
+        "editor.btn_copy": "📋 Copiar (Ctrl+C)",
+        "editor.btn_save": "💾 Guardar (Ctrl+S)",
+        "editor.btn_undo": "↶ Deshacer",
+        "editor.btn_redo": "↷ Rehacer",
+        "editor.btn_clear": "🗑️ Limpiar",
+        "editor.tool_select": "🖱️ Mover (V)",
+        "editor.tool_arrow": "➜ Flecha (A)",
+        "editor.tool_rect": "▭ Recuadro (R)",
+        "editor.tool_ellipse": "◯ Elipse (E)",
+        "editor.tool_line": "╱ Línea (L)",
+        "editor.tool_highlight": "🖍️ Resaltar (H)",
+        "editor.tool_text": "T Texto (T)",
+        "editor.tool_step": "① Paso (N)",
+        "editor.tool_blur": "▒ Difuminar (B)",
+        "editor.tool_freehand": "✎ Lápiz (P)",
+        "editor.tool_crop": "✂ Recortar (C)",
+        "editor.color_label": "Color",
+        "editor.width_label": "Grosor",
+        "editor.font_label": "Texto",
+        "editor.zoom_fit": "Ajustar",
+        "editor.empty_hint": "Sin imagen cargada.\nPulsa «Abrir», «Portapapeles» (Ctrl+V) o «Capturar» para empezar.",
+        "editor.status": "{w}×{h} px  ·  Zoom {zoom}%  ·  {tool}  ·  {count} anotación(es)",
+        "editor.status_empty": "Listo  ·  Ctrl+V pegar portapapeles  ·  Ctrl+O abrir imagen",
+        "editor.text_prompt_title": "Añadir etiqueta de texto",
+        "editor.text_prompt_label": "Texto de la anotación:",
+        "editor.text_bg_check": "Fondo sólido (mejor legibilidad)",
+        "editor.copied_ok": "📋 Imagen con anotaciones copiada al portapapeles.",
+        "editor.copy_error": "❌ No se pudo copiar la imagen al portapapeles.",
+        "editor.cropped_ok": "✂ Imagen recortada a {w}×{h} px.",
+        "editor.step_reset": "Contador de pasos reiniciado a 1.",
     },
     "en": {
         "app.subtitle": "AI Text Assistant",
@@ -934,6 +1005,69 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "launcher.folder_added": "✅ Folder “{name}” added.",
         "launcher.folder_removed": "🗑️ Folder removed.",
         "launcher.folder_error": "⚠️ Could not open “{name}”: {error}",
+        # Screen capture and image editor (Greenshot-style)
+        "hotkey.capture_fallback": "PrintScreen",
+        "tray.capture_region": "📷 Capture region ({hotkey})",
+        "tray.capture_region_plain": "📷 Capture region",
+        "tray.image_editor": "🎨 Image editor",
+        "config.capture_hotkey": "Capture hotkey",
+        "config.capture_after": "After capturing",
+        "config.capture_after_menu": "Copy + quick bar (Edit / Save)",
+        "config.capture_after_copy": "Copy only + toast with “Edit”",
+        "config.capture_after_editor": "Copy and open Editor",
+        "config.capture_conflict": " · Capture hotkey skipped due to conflict.",
+        "capture.overlay_hint": "Drag to select region  ·  Enter full screen  ·  Esc cancel",
+        "capture.copied": "📷 Screenshot copied to clipboard ({w}×{h} px).",
+        "capture.edit_btn": "✎ Edit",
+        "capture.error": "❌ Could not capture screen: {error}",
+        "capture.quick_copied": "Copied ({w}×{h})",
+        "capture.quick_copy": "📋 Copy",
+        "capture.quick_edit": "✎ Edit",
+        "capture.quick_save": "💾 Save…",
+        "capture.quick_close": "✕",
+        "capture.saved": "💾 Image saved to {file}.",
+        "capture.save_error": "❌ Could not save image: {error}",
+        "capture.save_title": "Save screenshot",
+        "capture.open_title": "Open image to edit",
+        "capture.img_files": "Images",
+        "capture.no_clipboard_img": "⚠️ No image found in the clipboard.",
+        "capture.loaded_clipboard": "📋 Image loaded from clipboard ({w}×{h} px).",
+        "capture.loaded_file": "🖼️ Image loaded: {file} ({w}×{h} px).",
+        "capture.open_error": "❌ Could not open image: {error}",
+        "editor.title": "{app} — Image Editor",
+        "editor.btn_open": "📂 Open",
+        "editor.btn_paste": "📋 Clipboard",
+        "editor.btn_capture": "📷 Capture",
+        "editor.btn_copy": "📋 Copy (Ctrl+C)",
+        "editor.btn_save": "💾 Save (Ctrl+S)",
+        "editor.btn_undo": "↶ Undo",
+        "editor.btn_redo": "↷ Redo",
+        "editor.btn_clear": "🗑️ Clear",
+        "editor.tool_select": "🖱️ Move (V)",
+        "editor.tool_arrow": "➜ Arrow (A)",
+        "editor.tool_rect": "▭ Rectangle (R)",
+        "editor.tool_ellipse": "◯ Ellipse (E)",
+        "editor.tool_line": "╱ Line (L)",
+        "editor.tool_highlight": "🖍️ Highlight (H)",
+        "editor.tool_text": "T Text (T)",
+        "editor.tool_step": "① Step (N)",
+        "editor.tool_blur": "▒ Blur (B)",
+        "editor.tool_freehand": "✎ Pen (P)",
+        "editor.tool_crop": "✂ Crop (C)",
+        "editor.color_label": "Color",
+        "editor.width_label": "Width",
+        "editor.font_label": "Font",
+        "editor.zoom_fit": "Fit",
+        "editor.empty_hint": "No image loaded.\nClick “Open”, “Clipboard” (Ctrl+V), or “Capture” to start.",
+        "editor.status": "{w}×{h} px  ·  Zoom {zoom}%  ·  {tool}  ·  {count} annotation(s)",
+        "editor.status_empty": "Ready  ·  Ctrl+V paste clipboard  ·  Ctrl+O open image",
+        "editor.text_prompt_title": "Add text callout",
+        "editor.text_prompt_label": "Annotation text:",
+        "editor.text_bg_check": "Solid background (better contrast)",
+        "editor.copied_ok": "📋 Annotated image copied to clipboard.",
+        "editor.copy_error": "❌ Could not copy image to clipboard.",
+        "editor.cropped_ok": "✂ Image cropped to {w}×{h} px.",
+        "editor.step_reset": "Step counter reset to 1.",
     },
 }
 

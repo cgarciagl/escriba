@@ -12,7 +12,9 @@ import pystray
 from PIL import Image, ImageDraw
 
 from config import ConfigManager, tr
-from constants import APP_NAME, APP_VERSION, BASE_DIR, DEFAULT_LAUNCHER_HOTKEY
+from constants import (
+    APP_NAME, APP_VERSION, BASE_DIR, DEFAULT_CAPTURE_HOTKEY, DEFAULT_LAUNCHER_HOTKEY,
+)
 from plataforma import IS_MAC, active_hotkey_label, format_hotkey_label
 
 if TYPE_CHECKING:
@@ -77,6 +79,16 @@ class TrayIconManager:
             return tr("tray.launcher", hotkey=format_hotkey_label(lhk))
         return tr("tray.launcher_plain")
 
+    @staticmethod
+    def _capture_label() -> str:
+        chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+        if chk is None:
+            chk = DEFAULT_CAPTURE_HOTKEY
+        chk = str(chk).strip()
+        if chk:
+            return tr("tray.capture_region", hotkey=format_hotkey_label(chk))
+        return tr("tray.capture_region_plain")
+
     def _build_menu(self) -> pystray.Menu:
         return pystray.Menu(
             pystray.MenuItem(f"{APP_NAME} v{APP_VERSION}", None, enabled=False),
@@ -92,6 +104,14 @@ class TrayIconManager:
             pystray.MenuItem(
                 lambda item: self._launcher_label(),
                 lambda icon, item: self.app.schedule(self.app.open_launcher),
+            ),
+            pystray.MenuItem(
+                lambda item: self._capture_label(),
+                lambda icon, item: self.app.schedule(self.app.start_screen_capture),
+            ),
+            pystray.MenuItem(
+                tr("tray.image_editor"),
+                lambda icon, item: self.app.schedule(self.app.open_image_editor),
             ),
             pystray.MenuItem(tr("tray.history"), pystray.Menu(self._history_items)),
             pystray.MenuItem(

@@ -144,6 +144,10 @@ def _to_pynput(hotkey: str | None) -> str:
     key = parts[-1]
     if key in ("space", "espacio"):
         out.append("<space>")
+    elif key in ("printscreen", "print_screen", "prtsc", "prtscn", "imprpant", "snapshot"):
+        out.append("<print_screen>")
+    elif key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 12:
+        out.append(f"<{key}>")
     elif len(key) == 1 and key.isalnum():
         out.append(key)
     else:

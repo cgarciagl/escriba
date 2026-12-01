@@ -59,18 +59,30 @@ _MOD_MAP = {
 _SPECIAL_VKS = {
     "space": 0x20,
     "espacio": 0x20,
+    "printscreen": 0x2C,
+    "print_screen": 0x2C,
+    "prtsc": 0x2C,
+    "prtscn": 0x2C,
+    "imprpant": 0x2C,
+    "snapshot": 0x2C,
     **{f"f{i}": 0x6F + i for i in range(1, 13)},
+}
+_STANDALONE_VKS = {
+    k: v for k, v in _SPECIAL_VKS.items() if k not in ("space", "espacio")
 }
 
 
 def parse_hotkey(hotkey: str | None) -> tuple[int, int]:
-    """Convierte 'Win+Alt+E' → (mods, vk). Si no es válido, devuelve Win+Alt+E."""
+    """Convierte 'Win+Alt+E' o 'PrintScreen' → (mods, vk). Si no es válido, devuelve Win+Alt+E."""
     default = (_MOD_WIN | _MOD_ALT, _VK_E)
     if not hotkey or not isinstance(hotkey, str):
         return default
     parts = [p.strip().lower() for p in hotkey.split("+") if p.strip()]
-    if len(parts) < 2:
+    if not parts:
         return default
+    if len(parts) == 1:
+        vk = _STANDALONE_VKS.get(parts[0])
+        return (0, vk) if vk is not None else default
     mods = 0
     for p in parts[:-1]:
         flag = _MOD_MAP.get(p)

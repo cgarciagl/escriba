@@ -260,6 +260,8 @@ def format_hotkey_label(hotkey: str | None) -> str:
             "alt": "⌥", "option": "⌥",
             "shift": "⇧",
             "space": "Espacio", "espacio": "Espacio",
+            "printscreen": "ImprPant", "print_screen": "ImprPant",
+            "prtsc": "ImprPant", "prtscn": "ImprPant", "imprpant": "ImprPant",
         }
         return " + ".join(mac_map.get(p.lower(), p.upper()) for p in parts)
     win_map = {
@@ -268,6 +270,8 @@ def format_hotkey_label(hotkey: str | None) -> str:
         "shift": "Shift",
         "win": "Win", "super": "Super" if IS_LINUX else "Win",
         "space": "Espacio", "espacio": "Espacio",
+        "printscreen": "ImprPant", "print_screen": "ImprPant",
+        "prtsc": "ImprPant", "prtscn": "ImprPant", "imprpant": "ImprPant",
     }
     return " + ".join(win_map.get(p.lower(), p.upper() if len(p) == 1 else p.capitalize()) for p in parts)
 
@@ -1010,5 +1014,240 @@ def open_folder(path: str, mode: str = "explorer", custom_cmd: str = "") -> None
     else:
         kwargs = {} if IS_WINDOWS else {"start_new_session": True}
         subprocess.Popen([*parts, folder], **kwargs)
+
+
+# ─────────────────────────────────────────────────────────────
+# Captura de pantalla y portapapeles de imágenes (estilo Greenshot)
+# ─────────────────────────────────────────────────────────────
+_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif", ".tif", ".tiff")
+
+
+def virtual_screen_geometry() -> tuple[int, int, int, int] | None:
+    """Devuelve (x, y, ancho, alto) del escritorio virtual completo (multi-monitor)."""
+    if IS_WINDOWS:
+        try:
+            import ctypes as _ctypes
+
+            user32 = _ctypes.windll.user32
+            x = int(user32.GetSystemMetrics(76))   # SM_XVIRTUALSCREEN
+            y = int(user32.GetSystemMetrics(77))   # SM_YVIRTUALSCREEN
+            w = int(user32.GetSystemMetrics(78))   # SM_CXVIRTUALSCREEN
+            h = int(user32.GetSystemMetrics(79))   # SM_CYVIRTUALSCREEN
+            if w > 0 and h > 0:
+                return (x, y, w, h)
+        except Exception:
+            pass
+    return None
+
+
+def capture_screen():
+    """Captura el escritorio completo y devuelve (PIL.Image RGBA, origen_x, origen_y)."""
+    from PIL import Image, ImageGrab
+
+    if IS_WINDOWS:
+        geom = virtual_screen_geometry()
+        ox, oy = (geom[0], geom[1]) if geom else (0, 0)
+        img = ImageGrab.grab(all_screens=True)
+        return img.convert("RGBA"), ox, oy
+
+    if IS_MAC:
+        try:
+            img = ImageGrab.grab()
+            return img.convert("RGBA"), 0, 0
+        except Exception:
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+                tmp_path = tmp.name
+            try:
+                subprocess.run(["screencapture", "-x", tmp_path], check=True, timeout=5)
+                with Image.open(tmp_path) as opened:
+                    return opened.convert("RGBA"), 0, 0
+            finally:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+
+    # Linux (Wayland / X11)
+    if IS_LINUX and is_wayland() and shutil.which("grim"):
+        import io
+
+        res = subprocess.run(["grim", "-"], capture_output=True, timeout=5, check=True)
+        return Image.open(io.BytesIO(res.stdout)).convert("RGBA"), 0, 0
+
+    try:
+        img = ImageGrab.grab()
+        return img.convert("RGBA"), 0, 0
+    except Exception:
+        import tempfile
+
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+            tmp_path = tmp.name
+        try:
+            for cmd in (["scrot", tmp_path], ["gnome-screenshot", "-f", tmp_path]):
+                if shutil.which(cmd[0]):
+                    subprocess.run(cmd, check=True, timeout=5)
+                    with Image.open(tmp_path) as opened:
+                        return opened.convert("RGBA"), 0, 0
+            raise RuntimeError("No screen capture backend available.")
+        finally:
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
+def copy_image_to_clipboard(image) -> bool:
+    """Copia una imagen PIL al portapapeles del sistema (CF_DIB + PNG en Windows)."""
+    import io
+
+    if image is None:
+        return False
+
+    if IS_WINDOWS:
+        try:
+            import ctypes as _ctypes
+
+            rgb = image.convert("RGB")
+            bmp_buf = io.BytesIO()
+            rgb.save(bmp_buf, "BMP")
+            dib_bytes = bmp_buf.getvalue()[14:]  # quitar cabecera BITMAPFILEHEADER (14 bytes)
+
+            png_buf = io.BytesIO()
+            image.save(png_buf, "PNG")
+            png_bytes = png_buf.getvalue()
+
+            user32 = _ctypes.windll.user32
+            kernel32 = _ctypes.windll.kernel32
+            kernel32.GlobalAlloc.argtypes = [_ctypes.c_uint, _ctypes.c_size_t]
+            kernel32.GlobalAlloc.restype = _ctypes.c_void_p
+            kernel32.GlobalLock.argtypes = [_ctypes.c_void_p]
+            kernel32.GlobalLock.restype = _ctypes.c_void_p
+            kernel32.GlobalUnlock.argtypes = [_ctypes.c_void_p]
+            kernel32.GlobalUnlock.restype = _ctypes.c_int
+            kernel32.GlobalFree.argtypes = [_ctypes.c_void_p]
+            kernel32.GlobalFree.restype = _ctypes.c_void_p
+            user32.SetClipboardData.argtypes = [_ctypes.c_uint, _ctypes.c_void_p]
+            user32.SetClipboardData.restype = _ctypes.c_void_p
+
+            png_fmt = user32.RegisterClipboardFormatW("PNG")
+
+            def _alloc(raw: bytes):
+                h = kernel32.GlobalAlloc(0x0002, len(raw))  # GMEM_MOVEABLE
+                if not h:
+                    return None
+                ptr = kernel32.GlobalLock(h)
+                if not ptr:
+                    kernel32.GlobalFree(h)
+                    return None
+                _ctypes.memmove(ptr, raw, len(raw))
+                kernel32.GlobalUnlock(h)
+                return h
+
+            opened = False
+            for _ in range(5):
+                if user32.OpenClipboard(None):
+                    opened = True
+                    break
+                time.sleep(0.03)
+            if not opened:
+                return False
+            try:
+                user32.EmptyClipboard()
+                h_dib = _alloc(dib_bytes)
+                if not h_dib:
+                    return False
+                if not user32.SetClipboardData(8, h_dib):  # CF_DIB
+                    kernel32.GlobalFree(h_dib)
+                    return False
+                if png_fmt:
+                    h_png = _alloc(png_bytes)
+                    if h_png and not user32.SetClipboardData(png_fmt, h_png):
+                        kernel32.GlobalFree(h_png)
+                return True
+            finally:
+                user32.CloseClipboard()
+        except Exception:
+            return False
+
+    if IS_MAC:
+        try:
+            from AppKit import NSData, NSPasteboard, NSPasteboardTypePNG
+
+            png_buf = io.BytesIO()
+            image.save(png_buf, "PNG")
+            data = NSData.dataWithBytes_length_(png_buf.getvalue(), len(png_buf.getvalue()))
+            pb = NSPasteboard.generalPasteboard()
+            pb.clearContents()
+            pb.setData_forType_(data, NSPasteboardTypePNG)
+            return True
+        except Exception:
+            return False
+
+    # Linux (Wayland / X11)
+    try:
+        png_buf = io.BytesIO()
+        image.save(png_buf, "PNG")
+        raw = png_buf.getvalue()
+        if is_wayland() and shutil.which("wl-copy"):
+            subprocess.run(
+                ["wl-copy", "--type", "image/png"],
+                input=raw, capture_output=True, timeout=3, check=True,
+            )
+            return True
+        if shutil.which("xclip"):
+            subprocess.run(
+                ["xclip", "-selection", "clipboard", "-t", "image/png", "-i"],
+                input=raw, capture_output=True, timeout=3, check=True,
+            )
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def get_clipboard_image():
+    """Lee una imagen del portapapeles (o primer archivo de imagen copiado) como PIL RGBA."""
+    import io
+    from PIL import Image, ImageGrab
+
+    if IS_LINUX:
+        try:
+            if is_wayland() and shutil.which("wl-paste"):
+                res = subprocess.run(
+                    ["wl-paste", "--type", "image/png"],
+                    capture_output=True, timeout=3,
+                )
+                if res.returncode == 0 and res.stdout:
+                    return Image.open(io.BytesIO(res.stdout)).convert("RGBA")
+            elif shutil.which("xclip"):
+                res = subprocess.run(
+                    ["xclip", "-selection", "clipboard", "-t", "image/png", "-o"],
+                    capture_output=True, timeout=3,
+                )
+                if res.returncode == 0 and res.stdout:
+                    return Image.open(io.BytesIO(res.stdout)).convert("RGBA")
+        except Exception:
+            pass
+        return None
+
+    try:
+        clip = ImageGrab.grabclipboard()
+        if isinstance(clip, Image.Image):
+            return clip.convert("RGBA")
+        if isinstance(clip, list):
+            for path in clip:
+                if (
+                    isinstance(path, str)
+                    and os.path.isfile(path)
+                    and path.lower().endswith(_IMAGE_EXTS)
+                ):
+                    with Image.open(path) as opened:
+                        return opened.convert("RGBA")
+    except Exception:
+        pass
+    return None
+
 
 

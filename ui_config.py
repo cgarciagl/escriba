@@ -22,6 +22,9 @@ from config import ConfigManager, tr
 from constants import (
     APP_NAME,
     APP_VERSION,
+    CAPTURE_HOTKEY_PRESETS,
+    DEFAULT_CAPTURE_ACTION,
+    DEFAULT_CAPTURE_HOTKEY,
     DEFAULT_HOTKEY,
     DEFAULT_LAUNCHER_HOTKEY,
     DEFAULT_REPEAT_HOTKEY,
@@ -72,7 +75,7 @@ def open_in_editor(path: str):
 class ConfigWindow:
     """Formulario de proveedores de IA, acciones, streaming y arranque."""
 
-    WIDTH, HEIGHT = 600, 720
+    WIDTH, HEIGHT = 600, 760
 
     def __init__(self, app: EscribaApp):
         self.app = app
@@ -602,6 +605,43 @@ class ConfigWindow:
             launcher_row, text=tr("config.launcher_folders_btn"), style="Escriba.TButton",
             command=self._open_folders_dialog,
         ).pack(side=LEFT, padx=(6, 0), ipady=1)
+
+        capture_row = tk.Frame(tab, bg=_FM_BG)
+        capture_row.pack(fill=X, pady=(0, 8))
+        tk.Label(capture_row, text=tr("config.capture_hotkey"), width=18, anchor=W,
+                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        current_chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+        if current_chk is None:
+            current_chk = DEFAULT_CAPTURE_HOTKEY
+        current_chk = str(current_chk).strip()
+        self.capture_hotkey_var = tk.StringVar(value=current_chk)
+        chk_presets = list(CAPTURE_HOTKEY_PRESETS)
+        if current_chk not in chk_presets:
+            chk_presets.insert(0, current_chk)
+        tb.Combobox(capture_row, textvariable=self.capture_hotkey_var, values=chk_presets,
+                    style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
+
+        cap_after_row = tk.Frame(tab, bg=_FM_BG)
+        cap_after_row.pack(fill=X, pady=(0, 10))
+        tk.Label(cap_after_row, text=tr("config.capture_after"), width=18, anchor=W,
+                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        self._capture_after_map = [
+            ("menu", tr("config.capture_after_menu")),
+            ("copy", tr("config.capture_after_copy")),
+            ("editor", tr("config.capture_after_editor")),
+        ]
+        cur_after = str(ConfigManager.get("capture_after_action", DEFAULT_CAPTURE_ACTION) or "menu")
+        cur_after_lbl = dict(self._capture_after_map).get(cur_after, self._capture_after_map[0][1])
+        self.capture_after_var = tk.StringVar(value=cur_after_lbl)
+        tb.Combobox(
+            cap_after_row,
+            textvariable=self.capture_after_var,
+            values=[lbl for _, lbl in self._capture_after_map],
+            state="readonly",
+            style="Escriba.TCombobox",
+            font=(UI_FONT, 9),
+            width=32,
+        ).pack(side=LEFT)
 
         self.streaming_var = tk.BooleanVar(value=bool(ConfigManager.get("streaming", True)))
         tb.Checkbutton(tab, text=tr("config.streaming"),
@@ -1148,6 +1188,18 @@ class ConfigWindow:
         if new_launcher and new_launcher.lower() in {new_hotkey.lower(), new_repeat.lower()}:
             new_launcher = ""
             note += tr("config.launcher_conflict")
+        prev_capture = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+        if prev_capture is None:
+            prev_capture = DEFAULT_CAPTURE_HOTKEY
+        prev_capture = str(prev_capture).strip()
+        new_capture = self.capture_hotkey_var.get().strip()
+        if new_capture and new_capture.lower() in {
+            new_hotkey.lower(), new_repeat.lower(), new_launcher.lower()
+        }:
+            new_capture = ""
+            note += tr("config.capture_conflict")
+        after_lbl_to_id = {lbl: cid for cid, lbl in self._capture_after_map}
+        new_capture_after = after_lbl_to_id.get(self.capture_after_var.get(), DEFAULT_CAPTURE_ACTION)
 
         ConfigManager.set_api_key(gemini_key)
         ConfigManager.set("model", self.model_var.get().strip() or GEMINI_DEFAULT_MODEL)
@@ -1166,12 +1218,15 @@ class ConfigWindow:
         ConfigManager.set("hotkey", new_hotkey)
         ConfigManager.set("repeat_hotkey", new_repeat)
         ConfigManager.set("launcher_hotkey", new_launcher)
+        ConfigManager.set("capture_hotkey", new_capture)
+        ConfigManager.set("capture_after_action", new_capture_after)
         if (
             new_hotkey != prev_hotkey
             or new_repeat != prev_repeat
             or new_launcher != prev_launcher
+            or new_capture != prev_capture
         ) and hasattr(self.app, "reload_hotkey"):
-            self.app.reload_hotkey(new_hotkey, new_repeat, new_launcher)
+            self.app.reload_hotkey(new_hotkey, new_repeat, new_launcher, new_capture)
 
         try:
             if self.autostart_var.get():

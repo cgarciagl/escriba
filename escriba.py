@@ -17,22 +17,25 @@ import pyperclip
 
 from actions import expand_prompt_vars
 from constants import (
-    APP_NAME, APP_VERSION, DEFAULT_LAUNCHER_HOTKEY, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE,
+    APP_NAME, APP_VERSION, DEFAULT_CAPTURE_ACTION, DEFAULT_CAPTURE_HOTKEY,
+    DEFAULT_LAUNCHER_HOTKEY, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE,
 )
 from config import ConfigManager, tr
 from ai_clients import is_ready
 from history import ClipboardHistory, History
 from ui_common import configure_styles
 from ui_windows import (
-    AboutWindow, ConfigWindow, FloatingMenu, LauncherWindow, ResultWindow, ThinkingWindow,
-    TooltipNotification, SplashBanner, UpdateDialog, start_ai_action,
+    AboutWindow, CaptureQuickBar, ConfigWindow, FloatingMenu, ImageEditorWindow,
+    LauncherWindow, ResultWindow, ScreenCaptureOverlay, SplashBanner, ThinkingWindow,
+    TooltipNotification, UpdateDialog, start_ai_action,
 )
 from tray import TrayIconManager
 from plataforma import (
     HotkeyManager, StartupManager, acquire_single_instance, active_hotkey_label,
-    clipboard_copy, clipboard_has_non_text, clipboard_paste, enable_dpi_awareness,
-    format_hotkey_label, get_foreground_app_name, get_foreground_window,
-    has_wayland_tools, init_app, is_wayland, release_single_instance, send_copy,
+    clipboard_copy, clipboard_has_non_text, clipboard_paste, copy_image_to_clipboard,
+    enable_dpi_awareness, format_hotkey_label, get_foreground_app_name,
+    get_foreground_window, has_wayland_tools, init_app, is_wayland,
+    release_single_instance, send_copy,
 )
 from updater import (
     ReleaseInfo, UpdateCancelled, apply_update_and_restart, can_self_update,
@@ -64,6 +67,9 @@ class EscribaApp:
         self.about_window = AboutWindow(self.root)
         self.floating_menu = FloatingMenu(self)
         self.launcher = LauncherWindow(self)
+        self.capture_quick_bar = CaptureQuickBar(self)
+        self.image_editor = ImageEditorWindow(self)
+        self._capture_overlay: ScreenCaptureOverlay | None = None
         self.tooltip = TooltipNotification(self.root)
         self.tray = TrayIconManager(self)
         # El refresco del menú se hace en el hilo principal (obligatorio en macOS).
@@ -71,6 +77,7 @@ class EscribaApp:
         self.hotkey = HotkeyManager(self.root, self._on_hotkey)
         self.repeat_hotkey = HotkeyManager(self.root, self._on_repeat_hotkey, hotkey_id=2)
         self.launcher_hotkey = HotkeyManager(self.root, self._on_launcher_hotkey, hotkey_id=3)
+        self.capture_hotkey = HotkeyManager(self.root, self._on_capture_hotkey, hotkey_id=4)
         self._last_action: dict | None = None
         self.pending_update: ReleaseInfo | None = None
         self._lock = threading.Lock()
@@ -108,6 +115,12 @@ class EscribaApp:
         launcher_hk = str(launcher_hk).strip()
         if launcher_hk:
             self.launcher_hotkey.start(launcher_hk)
+        cap_hk = config.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+        if cap_hk is None:
+            cap_hk = DEFAULT_CAPTURE_HOTKEY
+        cap_hk = str(cap_hk).strip()
+        if cap_hk:
+            self.capture_hotkey.start(cap_hk)
 
     def _poll_clipboard(self):
         """Registra periódicamente el texto copiado en el historial en memoria (`cb`)."""
@@ -243,11 +256,13 @@ class EscribaApp:
         hotkey: str | None = None,
         repeat_hotkey: str | None = None,
         launcher_hotkey: str | None = None,
+        capture_hotkey: str | None = None,
     ):
         """Reinicia los listeners de atajos globales con las nuevas combinaciones."""
         self.hotkey.stop()
         self.repeat_hotkey.stop()
         self.launcher_hotkey.stop()
+        self.capture_hotkey.stop()
         self.tray.update_hotkey()
 
         def _restart():
@@ -268,6 +283,15 @@ class EscribaApp:
             lhk = str(lhk).strip()
             if lhk:
                 self.launcher_hotkey.start(lhk)
+            if capture_hotkey is None:
+                chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+                if chk is None:
+                    chk = DEFAULT_CAPTURE_HOTKEY
+            else:
+                chk = capture_hotkey
+            chk = str(chk).strip()
+            if chk:
+                self.capture_hotkey.start(chk)
 
         self.root.after(120, _restart)
 
@@ -302,6 +326,39 @@ class EscribaApp:
     def open_launcher(self):
         self.launcher.show()
 
+    def start_screen_capture(self):
+        """Inicia la captura de región de pantalla estilo Greenshot."""
+        self.capture_quick_bar.hide()
+        if self._capture_overlay and self._capture_overlay.window:
+            return
+        self._capture_overlay = ScreenCaptureOverlay(
+            self.root,
+            on_captured=self._on_region_captured,
+            on_error=lambda err: self.tooltip.show(tr("capture.error", error=err), "danger", 5000),
+        )
+        self._capture_overlay.start()
+
+    def _on_region_captured(self, image, anchor_x: int, anchor_y: int):
+        copy_image_to_clipboard(image)
+        mode = str(ConfigManager.get("capture_after_action", DEFAULT_CAPTURE_ACTION) or "menu")
+        w, h = image.size
+        if mode == "editor":
+            self.image_editor.show(image)
+            self.tooltip.show(tr("capture.copied", w=w, h=h), "success", 3000)
+        elif mode == "copy":
+            self.tooltip.show(
+                tr("capture.copied", w=w, h=h),
+                "success",
+                5500,
+                action=(tr("capture.edit_btn"), lambda: self.open_image_editor(image)),
+            )
+        else:
+            self.capture_quick_bar.show(image, anchor_x, anchor_y)
+
+    def open_image_editor(self, image=None):
+        """Abre el editor de anotaciones de imágenes."""
+        self.image_editor.show(image)
+
     def open_about(self):
         self.about_window.show()
 
@@ -321,9 +378,11 @@ class EscribaApp:
         self.hotkey.stop()
         self.repeat_hotkey.stop()
         self.launcher_hotkey.stop()
+        self.capture_hotkey.stop()
         self.tray.stop()
         self.floating_menu.hide()
         self.launcher.hide()
+        self.capture_quick_bar.hide()
         self.tooltip.hide()
         release_single_instance()
         try:
@@ -332,6 +391,17 @@ class EscribaApp:
         except Exception:
             pass
         os._exit(0)
+
+    def _on_capture_hotkey(self, error=False):
+        """Ejecutado al detectar el atajo de captura de pantalla (ImprPant por defecto)."""
+        if error:
+            chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+            if chk is None:
+                chk = DEFAULT_CAPTURE_HOTKEY
+            lbl = format_hotkey_label(chk) if str(chk).strip() else tr("hotkey.capture_fallback")
+            self.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            return
+        self.schedule(self.start_screen_capture)
 
     def _on_launcher_hotkey(self, error=False):
         """Ejecutado al detectar el atajo del lanzador (Alt+Space por defecto)."""

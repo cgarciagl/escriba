@@ -1,0 +1,90 @@
+"""Tests para la captura de pantalla, atajo ImprPant y motor de anotaciones."""
+
+from PIL import Image
+
+import hotkey
+import linux_platform
+import macos
+import plataforma
+from ui_capture import (
+    annotation_bbox,
+    hit_test_annotation,
+    move_annotation,
+    render_annotated_image,
+)
+
+
+def test_parse_hotkey_printscreen_and_standalone():
+    assert hotkey.parse_hotkey("PrintScreen") == (0, 0x2C)
+    assert hotkey.parse_hotkey("ImprPant") == (0, 0x2C)
+    assert hotkey.parse_hotkey("Ctrl+PrintScreen") == (hotkey._MOD_CONTROL, 0x2C)
+    assert hotkey.parse_hotkey("F12") == (0, 0x7B)
+    # Espacio solo no debe registrarse sin modificador
+    assert hotkey.parse_hotkey("Space") == (hotkey._MOD_WIN | hotkey._MOD_ALT, hotkey._VK_E)
+
+
+def test_cross_platform_printscreen_parsing():
+    assert linux_platform._to_pynput("PrintScreen") == "<print_screen>"
+    assert linux_platform._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
+    assert macos._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
+    assert plataforma.format_hotkey_label("PrintScreen") == "ImprPant"
+
+
+def test_render_all_annotation_kinds():
+    base = Image.new("RGBA", (240, 180), (30, 35, 45, 255))
+    annotations = [
+        {"kind": "arrow", "x1": 20, "y1": 20, "x2": 120, "y2": 60, "color": "#ef4444", "width": 4},
+        {"kind": "rect", "x1": 10, "y1": 80, "x2": 90, "y2": 140, "color": "#ff5c16", "width": 3},
+        {"kind": "ellipse", "x1": 110, "y1": 80, "x2": 190, "y2": 140, "color": "#22c55e", "width": 3},
+        {"kind": "line", "x1": 10, "y1": 160, "x2": 200, "y2": 160, "color": "#38bdf8", "width": 4},
+        {"kind": "highlight", "x1": 130, "y1": 10, "x2": 220, "y2": 45, "color": "#facc15", "width": 4},
+        {"kind": "step", "x1": 50, "y1": 50, "color": "#ef4444", "width": 4, "font_size": 20, "text": "1"},
+        {"kind": "text", "x1": 120, "y1": 100, "text": "Nota", "color": "#ff5c16", "font_size": 18, "fill_bg": True},
+        {"kind": "text", "x1": 120, "y1": 135, "text": "Sin fondo", "color": "#ffffff", "font_size": 16, "fill_bg": False},
+        {"kind": "freehand", "points": [(15, 15), (25, 30), (40, 20)], "color": "#a855f7", "width": 3},
+    ]
+    out = render_annotated_image(base, annotations)
+    assert out.size == base.size
+    assert out.mode == "RGBA"
+    # La imagen base no debe mutarse
+    assert base.getpixel((50, 50)) == (30, 35, 45, 255)
+    # El resultado sí contiene píxeles modificados por las anotaciones
+    assert out.getpixel((50, 50)) != base.getpixel((50, 50))
+
+
+def test_render_blur_pixelates_only_target_region():
+    base = Image.new("RGBA", (100, 100), (0, 0, 0, 255))
+    # Patrón ajedrezado dentro de (10, 10, 60, 60) y color fijo fuera
+    for y in range(10, 60):
+        for x in range(10, 60):
+            val = 255 if (x + y) % 2 == 0 else 0
+            base.putpixel((x, y), (val, val, val, 255))
+    base.putpixel((5, 5), (12, 34, 56, 255))
+
+    out = render_annotated_image(
+        base,
+        [{"kind": "blur", "x1": 10, "y1": 10, "x2": 60, "y2": 60, "width": 4}],
+    )
+    # Fuera de la región queda intacto
+    assert out.getpixel((5, 5)) == (12, 34, 56, 255)
+    # Dentro de la región ya no es puro blanco/negro alternado
+    mid = out.getpixel((30, 30))
+    assert mid not in ((0, 0, 0, 255), (255, 255, 255, 255))
+
+
+def test_hit_test_and_move_annotations():
+    rect = {"kind": "rect", "x1": 20, "y1": 20, "x2": 80, "y2": 60, "width": 4}
+    assert hit_test_annotation(rect, 50, 40)
+    assert not hit_test_annotation(rect, 200, 200)
+    move_annotation(rect, 10, -5)
+    assert rect["x1"] == 30 and rect["y1"] == 15
+    assert rect["x2"] == 90 and rect["y2"] == 55
+
+    fh = {"kind": "freehand", "points": [(10, 10), (30, 30)], "width": 4}
+    assert hit_test_annotation(fh, 20, 20)
+    move_annotation(fh, 5, 10)
+    assert fh["points"] == [(15, 20), (35, 40)]
+
+    step = {"kind": "step", "x1": 100, "y1": 100, "font_size": 20, "text": "2"}
+    x1, y1, x2, y2 = annotation_bbox(step)
+    assert x1 < 100 < x2 and y1 < 100 < y2
