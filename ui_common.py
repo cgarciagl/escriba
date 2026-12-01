@@ -513,12 +513,18 @@ _FORJA_THEME_COLORS = {
 
 def configure_styles(root):
     """Registra el tema 'forja' y los estilos 'Escriba.*'. Llamar una vez tras crear la raíz."""
-    from ttkbootstrap.style import ThemeDefinition
+    from ttkbootstrap.style import Bootstyle, ThemeDefinition
+
+    # ttkbootstrap (>=1.20) sobrescribe bg/fg en widgets tk.* clásicos (Frame, Label, Text…)
+    # justo después de __init__, borrando los colores explícitos de nuestra paleta _FM_*.
+    # Los widgets ttk (Escriba.* y bootstyle="warning") siguen usando el tema 'forja'.
+    Bootstyle.update_tk_widget_style = staticmethod(lambda _widget: None)
 
     style = tb.Style()
     if "forja" not in style.theme_names():
         style.register_theme(ThemeDefinition("forja", _FORJA_THEME_COLORS, "dark"))
     style.theme_use("forja")
+    root.configure(bg=_FM_BG)
 
     flat = dict(bordercolor=_FM_BORDER, darkcolor=_FM_CARD, lightcolor=_FM_CARD, relief="flat")
 

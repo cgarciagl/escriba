@@ -41,7 +41,7 @@ from updater import check_for_update
 from ui_common import (
     _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BG, _FM_BORDER, _FM_CARD, _FM_DANGER,
     _FM_MUTED, _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT,
-    apply_dark_style, center_window,
+    apply_dark_style, center_window, scaled,
 )
 
 if TYPE_CHECKING:
@@ -748,23 +748,22 @@ class ConfigWindow:
         dlg.resizable(False, False)
         dlg.attributes("-topmost", True)
         apply_dark_style(dlg)
-        center_window(dlg, 520, 440)
+        center_window(dlg, 520, 500)
 
         frame = tk.Frame(dlg, bg=_FM_BG, padx=18, pady=14)
         frame.pack(fill=BOTH, expand=True)
 
         tk.Label(
             frame, text=tr("launcher.custom_hint"), font=(UI_FONT, 8),
-            bg=_FM_BG, fg=_FM_MUTED, wraplength=470, justify=LEFT,
+            bg=_FM_BG, fg=_FM_MUTED, wraplength=scaled(dlg, 470), justify=LEFT,
         ).pack(anchor=W, pady=(0, 10))
 
         raw = ConfigManager.get("launcher_custom_apps", []) or []
         items: list[dict] = [dict(a) for a in raw if isinstance(a, dict) and a.get("name") and a.get("target")]
 
         list_frame = tk.Frame(frame, bg=_FM_BG)
-        list_frame.pack(fill=BOTH, expand=True, pady=(0, 10))
         listbox = tk.Listbox(
-            list_frame, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
+            list_frame, height=5, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
             selectforeground=_FM_ACCENT_FG, font=(UI_FONT, 9), relief="flat",
             highlightthickness=1, highlightbackground=_FM_BORDER, activestyle="none",
         )
@@ -834,8 +833,20 @@ class ConfigWindow:
                 _refresh_list()
                 status_var.set(tr("launcher.custom_removed"))
 
+        btns = tk.Frame(frame, bg=_FM_BG)
+        btns.pack(side=BOTTOM, fill=X)
+        tb.Button(btns, text=tr("launcher.custom_remove"), style="Escriba.TButton",
+                  command=_remove).pack(side=LEFT)
+        tb.Button(btns, text=tr("common.close"), style="Escriba.TButton",
+                  command=dlg.destroy).pack(side=RIGHT, padx=(6, 0))
+        tb.Button(btns, text=tr("launcher.custom_add"), bootstyle="warning",
+                  command=_add).pack(side=RIGHT)
+
+        tk.Label(frame, textvariable=status_var, font=(UI_FONT, 8),
+                 bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(side=BOTTOM, anchor=W, pady=(0, 6))
+
         form = tk.Frame(frame, bg=_FM_BG)
-        form.pack(fill=X, pady=(0, 8))
+        form.pack(side=BOTTOM, fill=X, pady=(0, 8))
 
         tk.Label(form, text=tr("launcher.custom_name"), font=(UI_FONT, 8, "bold"),
                  bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
@@ -856,17 +867,7 @@ class ConfigWindow:
         tb.Entry(form, textvariable=args_var, font=(MONO_FONT, 9),
                  style="Escriba.TEntry").pack(fill=X, ipady=2, pady=(2, 6))
 
-        tk.Label(frame, textvariable=status_var, font=(UI_FONT, 8),
-                 bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(anchor=W, pady=(0, 6))
-
-        btns = tk.Frame(frame, bg=_FM_BG)
-        btns.pack(fill=X)
-        tb.Button(btns, text=tr("launcher.custom_remove"), style="Escriba.TButton",
-                  command=_remove).pack(side=LEFT)
-        tb.Button(btns, text=tr("common.close"), style="Escriba.TButton",
-                  command=dlg.destroy).pack(side=RIGHT, padx=(6, 0))
-        tb.Button(btns, text=tr("launcher.custom_add"), bootstyle="warning",
-                  command=_add).pack(side=RIGHT)
+        list_frame.pack(fill=BOTH, expand=True, pady=(0, 10))
 
         _refresh_list()
         dlg.bind("<Escape>", lambda e: dlg.destroy())

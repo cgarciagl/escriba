@@ -609,11 +609,22 @@ class TestLauncherWindow:
         assert evaluate_math_expression("2^10") == "1024"
         assert evaluate_math_expression("sqrt(144)") == "12"
         assert evaluate_math_expression("= 42") == "42"
+        # Porcentajes directos y conservación del módulo
+        assert evaluate_math_expression("200 + 15%") == "230"
+        assert evaluate_math_expression("500 - 20%") == "400"
+        assert evaluate_math_expression("15% de 200") == "30"
+        assert evaluate_math_expression("15% of 200") == "30"
+        assert evaluate_math_expression("1000 - 20% + 16%") == "928"
+        assert evaluate_math_expression("(200 + 15%) * 2") == "460"
+        assert evaluate_math_expression("200 * 15%") == "30"
+        assert evaluate_math_expression("15%") == "0.15"
+        assert evaluate_math_expression("10 % 3") == "1"
         # No debe dispararse en números sueltos, nombres de apps ni expresiones inseguras
         assert evaluate_math_expression("42") is None
         assert evaluate_math_expression("7-zip") is None
         assert evaluate_math_expression("10 / 0") is None
         assert evaluate_math_expression("9^99999") is None
+        assert evaluate_math_expression("pow(10, 99999)") is None
         assert evaluate_math_expression("__import__('os').system('echo hi')") is None
 
     def test_launcher_arithmetic_copies_result_on_enter(self, app, tmp_path):
@@ -698,7 +709,7 @@ class TestLauncherWindow:
 
         with (
             patch("ui_menu.is_ready", return_value=True),
-            patch("ui_menu.generate_text", return_value=("Reikiavik", "Gemini", "gemini-2.5-flash")),
+            patch("ui_menu.generate_text", return_value=("Reikiavik", "gemini")),
             patch("ui_menu.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
         ):
             launcher.show()

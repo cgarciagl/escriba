@@ -51,7 +51,7 @@ from ui_common import (
     _FM_MUTED, _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT, apply_dark_style, center_window,
     fade_window, place_near_pointer, scaled,
 )
-from ui_result import ResultWindow, start_ai_action
+from ui_result import ResultWindow, _used_model, provider_badge, start_ai_action
 
 if TYPE_CHECKING:
     from escriba import EscribaApp
@@ -799,6 +799,46 @@ _MATH_CONSTS = {
 }
 
 
+_PCT_OF_RE = re.compile(r"(?i)(\d+(?:\.\d+)?)\s*%\s+(?:de|of)\s+")
+_PCT_ADD_RE = re.compile(r"([+-])\s*(\d+(?:\.\d+)?)\s*%(?!\s*[\d\w(])")
+_PCT_UNIT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%(?!\s*[\d\w(])")
+
+
+def _rewrite_percentages(expr: str) -> str:
+    """Reescribe porcentajes naturales (`200 + 15%`, `500 - 20%`, `15% de 200`, `200 * 15%`).
+
+    Conserva el operador módulo (`10 % 3`) cuando `%` va seguido de otro operando.
+    """
+    if "%" not in expr:
+        return expr
+    expr = _PCT_OF_RE.sub(r"((\1)/100)*", expr)
+
+    # Reescribir `base + N%` y `base - N%` de izquierda a derecha (soporta encadenados y paréntesis).
+    for _ in range(16):
+        m = _PCT_ADD_RE.search(expr)
+        if not m:
+            break
+        op_pos = m.start()
+        depth = 0
+        start = 0
+        for i in range(op_pos - 1, -1, -1):
+            ch = expr[i]
+            if ch == ")":
+                depth += 1
+            elif ch == "(":
+                if depth == 0:
+                    start = i + 1
+                    break
+                depth -= 1
+        base = expr[start:op_pos].strip()
+        if not base:
+            break
+        op, pct = m.group(1), m.group(2)
+        expr = f"{expr[:start]}(({base})*(1{op}({pct})/100)){expr[m.end():]}"
+
+    return _PCT_UNIT_RE.sub(r"((\1)/100)", expr)
+
+
 def evaluate_math_expression(query: str) -> str | None:
     """Evalúa expresiones aritméticas de forma segura (AST) y devuelve el resultado formateado."""
     raw = (query or "").strip()
@@ -809,6 +849,7 @@ def evaluate_math_expression(query: str) -> str | None:
     if not expr:
         return None
     expr = expr.replace("×", "*").replace("÷", "/").replace("^", "**")
+    expr = _rewrite_percentages(expr)
 
     try:
         tree = ast.parse(expr, mode="eval")
@@ -840,6 +881,8 @@ def evaluate_math_expression(query: str) -> str | None:
                 raise ValueError("Unsupported function")
             has_operation = True
             args = [_eval_node(a) for a in node.args]
+            if fn is pow and len(args) >= 2 and (abs(args[1]) > 300 or abs(args[0]) > 1e9):
+                raise ValueError("Exponent too large")
             return fn(*args)
         raise ValueError("Unsupported expression")
 
@@ -1607,6 +1650,7 @@ class LauncherWindow:
         self.input.bind("<Return>", stop(self._on_enter))
         self.input.bind("<KP_Enter>", stop(self._on_enter))
         self.input.bind("<Shift-Return>", stop(self._on_shift_enter))
+        self.input.bind("<Shift-KP_Enter>", stop(self._on_shift_enter))
         self.input.bind("<Control-Shift-Return>", stop(self._on_admin_enter))
         self.input.bind("<Control-Shift-KP_Enter>", stop(self._on_admin_enter))
         self.input.bind("<Tab>", stop(self._on_tab))
@@ -1893,7 +1937,7 @@ class LauncherWindow:
             hwnd,
             prompt=data.get("prompt", ""),
             selected_text=data.get("selected_text", ""),
-            provider=data.get("provider", ""),
+            provider=data.get("provider") or ConfigManager.get("provider", "gemini"),
             label=data.get("label", ""),
             model=data.get("model", ""),
         )
@@ -2025,13 +2069,14 @@ class LauncherWindow:
 
         def task():
             try:
-                res, provider, model = generate_text(
+                res, provider = generate_text(
                     prompt, user_text,
                     on_chunk=on_chunk if ConfigManager.get("streaming", True) else None,
                     cancel_event=cancel,
                     temperature=kwargs.get("temperature"),
                     apply_language=kwargs.get("apply_language", True),
                 )
+                model = _used_model(provider)
                 if kwargs.get("strip_markdown"):
                     res = strip_code_fences(res)
                 if hasattr(self.app, "history"):
@@ -2050,7 +2095,7 @@ class LauncherWindow:
                         "model": model,
                     }
                     self._inline_status.configure(
-                        text=f"⚡ {provider} · {model}" if model else f"⚡ {provider}",
+                        text=provider_badge(provider, model),
                         fg=_FM_ACCENT_TEXT,
                     )
                     self._set_inline_text(res, monospace=monospace)

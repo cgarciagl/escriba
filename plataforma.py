@@ -817,6 +817,15 @@ def launch_app(app_entry: dict, as_admin: bool = False) -> None:
                 raise OSError(f"ShellExecuteW(runas) falló con código {ret}")
             return
         if raw_args:
+            if target.lower().endswith(".lnk"):
+                import ctypes as _ctypes
+
+                ret = _ctypes.windll.shell32.ShellExecuteW(
+                    None, "open", target, raw_args, cwd or None, 1
+                )
+                if isinstance(ret, int) and ret <= 32:
+                    raise OSError(f"ShellExecuteW(open) falló con código {ret}")
+                return
             extra_args = shlex.split(raw_args, posix=False)
             subprocess.Popen([target, *extra_args], cwd=cwd or None)
         elif kind == "custom" and target.lower().endswith(".exe") and os.path.isfile(target):
