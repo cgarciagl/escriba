@@ -639,32 +639,25 @@ class TestLauncherWindow:
         mock_copy.assert_called_once_with("500")
         assert launcher.window is None
 
-    def test_launcher_manual_only_mode_skips_installed_apps(self, app, tmp_path):
+    def test_launcher_portable_overrides_same_name_installed_app(self, app, tmp_path):
         from config import ConfigManager
         from ui_menu import LauncherWindow
 
-        ConfigManager.set("launcher_index_installed", False)
         ConfigManager.set("launcher_custom_apps", [
-            {"name": "Solo Portable", "target": r"D:\Tools\solo.exe"},
+            {"name": "Google Chrome", "target": r"D:\Portables\Chrome\chrome.exe"},
         ])
         launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
         launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
 
-        with patch("ui_menu.discover_installed_apps") as mock_discover:
-            launcher.preload_apps()
-            launcher.show()
-            _pump(app.root)
-        mock_discover.assert_not_called()
-
+        launcher.show()
+        _pump(app.root)
         launcher.search_var.set("chrome")
         launcher._on_query_change()
         _pump(app.root)
-        assert launcher._items == []
-
-        launcher.search_var.set("solo")
-        launcher._on_query_change()
-        _pump(app.root)
-        assert launcher._items[0]["name"] == "Solo Portable"
+        assert len(launcher._items) == 1
+        assert launcher._items[0]["kind"] == "custom"
+        assert launcher._items[0]["target"] == r"D:\Portables\Chrome\chrome.exe"
         launcher.hide()
 
     def test_parse_launcher_ai_prefixes_and_fallback(self):

@@ -1160,10 +1160,6 @@ class LauncherWindow:
         self._inline_cancel: threading.Event | None = None
         self._inline_data: dict | None = None
 
-    @staticmethod
-    def _index_installed_enabled() -> bool:
-        return bool(ConfigManager.get("launcher_index_installed", True))
-
     def _cache_is_fresh(self) -> bool:
         return bool(
             self._apps_cache
@@ -1173,18 +1169,14 @@ class LauncherWindow:
 
     def _all_apps(self) -> list[dict]:
         custom = load_custom_launcher_apps()
-        if not self._index_installed_enabled():
-            return custom
         if not custom:
             return self._apps_cache
         custom_names = {c["name"].lower() for c in custom}
         return custom + [a for a in self._apps_cache if a.get("name", "").lower() not in custom_names]
 
     def preload_apps(self, force: bool = False, notify: bool = False):
-        """Indexa las aplicaciones instaladas en segundo plano solo si está habilitado y caducó."""
+        """Indexa las aplicaciones instaladas en segundo plano solo si el caché en disco caducó."""
         if self._indexing:
-            return
-        if not force and not self._index_installed_enabled():
             return
         if not force and self._cache_is_fresh():
             return
@@ -1253,7 +1245,7 @@ class LauncherWindow:
         except Exception:
             self._actions = []
 
-        if self._index_installed_enabled() and not self._cache_is_fresh():
+        if not self._cache_is_fresh():
             self.preload_apps()
 
         win = tk.Toplevel(self.app.root)
@@ -1445,11 +1437,8 @@ class LauncherWindow:
 
     def _refresh_results(self):
         usage = ConfigManager.get("launcher_usage", {}) or {}
-        sys_cmds = get_system_commands()
-        if not self._index_installed_enabled():
-            sys_cmds = [c for c in sys_cmds if c.get("command_id") != "refresh_apps"]
         self._items = filter_launcher_items(
-            self._all_apps(), sys_cmds, self._query, usage=usage,
+            self._all_apps(), get_system_commands(), self._query, usage=usage,
             actions=self._actions, allow_ai_fallback=is_ready(),
         )
         self._sel = 0

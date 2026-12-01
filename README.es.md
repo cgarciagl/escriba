@@ -106,7 +106,7 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
 
 ### Lanzador rápido (`Alt+Space`)
 * 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso.
-* 💾 **Índice en disco y modo solo manual**: guarda el índice en `launcher_cache.json` por 24 h para arrancar al instante; en **Configuración → General** puedes desactivar el indexado automático si prefieres usar solo los programas que agregues manualmente.
+* 💾 **Índice rápido en disco**: guarda el índice en `launcher_cache.json` por 24 h para arrancar al instante, con el comando **Recargar aplicaciones** (`recargar` / `refresh`) cuando instales algo nuevo.
 * ◆ **Programas portables y personalizados**: agrega cualquier `.exe`, `.bat`, `.cmd` o `.lnk` desde **Configuración → General → Portables…** con argumentos opcionales y directorio de trabajo (`cwd`) automático.
 * 🧮 **Calculadora aritmética integrada**: escribe operaciones como `1500 * 1.16`, `(45 + 15) / 3`, `2^10` o `sqrt(144)` y pulsa `Enter` para copiar el resultado directo al portapapeles.
 * ⏻ **Comandos del sistema (bilingües)**: ejecuta **Apagar equipo** (`apagar` / `shutdown`), **Reiniciar equipo** (`reiniciar` / `restart` / `reboot`), **Suspender** (`suspender` / `sleep`), **Bloquear pantalla** (`bloquear` / `lock`) o **Cerrar sesión** (`cerrar sesión` / `sign out`), con confirmación integrada (`Enter` confirmar, `Esc` cancelar) en acciones críticas.

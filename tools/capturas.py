@@ -155,7 +155,6 @@ with patch("ui_config.StartupManager.is_enabled", return_value=False):
 
 # Lanzador rápido (Alt+Space)
 cfg.ConfigManager._cache.update({
-    "launcher_index_installed": True,
     "launcher_usage": {"app:visual studio code": 5, "custom:heidisql portable": 3, "app:google chrome": 2},
     "launcher_custom_apps": [
         {"name": "HeidiSQL Portable", "target": r"D:\Portables\HeidiSQL\heidisql.exe"},

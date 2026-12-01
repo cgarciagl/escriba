@@ -72,7 +72,7 @@ def open_in_editor(path: str):
 class ConfigWindow:
     """Formulario de proveedores de IA, acciones, streaming y arranque."""
 
-    WIDTH, HEIGHT = 600, 750
+    WIDTH, HEIGHT = 600, 720
 
     def __init__(self, app: EscribaApp):
         self.app = app
@@ -599,15 +599,6 @@ class ConfigWindow:
             command=self._open_custom_apps_dialog,
         ).pack(side=LEFT, padx=(8, 0), ipady=1)
 
-        self.launcher_index_var = tk.BooleanVar(
-            value=bool(ConfigManager.get("launcher_index_installed", True))
-        )
-        tb.Checkbutton(
-            tab, text=tr("config.launcher_index_installed"),
-            variable=self.launcher_index_var,
-            bootstyle="warning",
-        ).pack(anchor=W, pady=(0, 8))
-
         self.streaming_var = tk.BooleanVar(value=bool(ConfigManager.get("streaming", True)))
         tb.Checkbutton(tab, text=tr("config.streaming"),
                        variable=self.streaming_var,
@@ -971,10 +962,6 @@ class ConfigWindow:
         ConfigManager.set("hotkey", new_hotkey)
         ConfigManager.set("repeat_hotkey", new_repeat)
         ConfigManager.set("launcher_hotkey", new_launcher)
-        index_installed = bool(self.launcher_index_var.get())
-        ConfigManager.set("launcher_index_installed", index_installed)
-        if index_installed and hasattr(self.app, "launcher") and hasattr(self.app.launcher, "preload_apps"):
-            self.app.launcher.preload_apps()
         if (
             new_hotkey != prev_hotkey
             or new_repeat != prev_repeat

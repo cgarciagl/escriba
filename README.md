@@ -109,7 +109,7 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
 
 ### Quick Launcher (`Alt+Space`)
 * 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking.
-* 💾 **Fast disk cache & manual-only mode**: caches the app index in `launcher_cache.json` for 24 h so startup is instant; optionally uncheck automatic indexing in **Settings → General** to use only apps you add manually.
+* 💾 **Fast disk cache**: caches the app index in `launcher_cache.json` for 24 h so startup is instant, with a **Refresh applications** (`refresh` / `recargar`) command whenever you install something new.
 * ◆ **Portable & custom programs**: add any `.exe`, `.bat`, `.cmd`, or `.lnk` via **Settings → General → Portable…** with optional arguments and automatic working directory (`cwd`).
 * 🧮 **Built-in arithmetic calculator**: type expressions like `1500 * 1.16`, `(45 + 15) / 3`, `2^10`, or `sqrt(144)` and press `Enter` to copy the result straight to the clipboard.
 * ⏻ **System commands (bilingual)**: run **Shut down** (`shutdown` / `apagar`), **Restart** (`restart` / `reboot` / `reiniciar`), **Sleep** (`sleep` / `suspender`), **Lock** (`lock` / `bloquear`), or **Sign out** (`sign out` / `cerrar sesión`), with an inline confirmation bar (`Enter` to confirm, `Esc` to cancel) for destructive actions.
