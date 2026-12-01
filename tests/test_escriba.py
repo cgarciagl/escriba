@@ -93,7 +93,8 @@ class TestCaptureSelectedText:
         eapp, mock_pyperclip, mock_send, _ = app
         mock_pyperclip.paste.side_effect = ["", "selected text"]
 
-        result = eapp._capture_selected_text()
+        with patch("escriba.clipboard_has_non_text", return_value=False):
+            result = eapp._capture_selected_text()
 
         assert result == "selected text"
         assert mock_pyperclip.copy.call_args_list == [call(""), call("")]
