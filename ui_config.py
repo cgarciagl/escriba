@@ -791,7 +791,7 @@ class ConfigWindow:
         def _refresh_list():
             listbox.delete(0, tk.END)
             for it in items:
-                listbox.insert(tk.END, f"📦  {it['name']}  —  {it['target']}")
+                listbox.insert(tk.END, f"◆  {it['name']}  —  {it['target']}")
 
         def _persist():
             ConfigManager.set("launcher_custom_apps", items)
