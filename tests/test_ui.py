@@ -464,3 +464,306 @@ class TestTrayMenu:
         # Invocar la acción debe programar open_history_entry con la entrada correcta
         history_item(None)
         app.schedule.assert_called_with(app.open_history_entry, entry)
+
+
+class TestLauncherWindow:
+    SAMPLE_APPS = [
+        {"id": "app:google chrome", "name": "Google Chrome", "target": "/bin/chrome", "kind": "app", "subtitle": "Browser", "keywords": "web"},
+        {"id": "app:visual studio code", "name": "Visual Studio Code", "target": "/bin/code", "kind": "app", "subtitle": "Editor", "keywords": "ide"},
+        {"id": "app:calculadora", "name": "Calculadora", "target": "/bin/calc", "kind": "app", "subtitle": "Utilidades", "keywords": "math"},
+    ]
+
+    def test_filter_launcher_items_matches_acronyms_and_bilingual_system_commands(self):
+        from ui_menu import filter_launcher_items, get_system_commands
+
+        sys_cmds = get_system_commands()
+        # Acrónimo
+        res_vsc = filter_launcher_items(self.SAMPLE_APPS, sys_cmds, "vsc")
+        assert res_vsc[0]["name"] == "Visual Studio Code"
+
+        # Español e inglés encuentran apagar, reiniciar y bloquear (incluso si existe una app como "Clock")
+        apps_with_clock = self.SAMPLE_APPS + [
+            {"id": "app:clock", "name": "Clock", "target": "/bin/clock", "kind": "app", "subtitle": "App", "keywords": ""},
+        ]
+        for query, expected_cmd in (
+            ("apagar", "shutdown"),
+            ("Shutdown", "shutdown"),
+            ("shut down", "shutdown"),
+            ("reiniciar", "restart"),
+            ("Restart", "restart"),
+            ("reboot", "restart"),
+            ("bloquear", "lock"),
+            ("Lock", "lock"),
+        ):
+            res = filter_launcher_items(apps_with_clock, sys_cmds, query)
+            assert res[0]["command_id"] == expected_cmd, f"Falló para '{query}'"
+
+    def test_launcher_opens_filters_and_launches_app(self, app):
+        from ui_menu import LauncherWindow
+
+        launcher = LauncherWindow(app)
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12  # evita escaneo en segundo plano
+
+        launcher.show()
+        _pump(app.root)
+        assert launcher.window is not None
+
+        launcher.search_var.set("chrome")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["name"] == "Google Chrome"
+
+        with patch("ui_menu.launch_app") as mock_launch:
+            launcher._on_enter()
+        mock_launch.assert_called_once()
+        assert mock_launch.call_args[0][0]["name"] == "Google Chrome"
+        assert launcher.window is None
+
+    def test_launcher_requires_confirmation_before_shutdown(self, app):
+        from ui_menu import LauncherWindow
+
+        launcher = LauncherWindow(app)
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("apagar")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["command_id"] == "shutdown"
+
+        with patch("ui_menu.run_system_command") as mock_run:
+            # Primer Enter: solo pide confirmación
+            launcher._on_enter()
+            mock_run.assert_not_called()
+            assert launcher._pending_confirm is not None
+            assert launcher.window is not None
+
+            # Esc cancela la confirmación sin cerrar la ventana
+            launcher._on_escape()
+            assert launcher._pending_confirm is None
+            assert launcher.window is not None
+
+            # Enter + Enter ejecuta el comando
+            launcher._on_enter()
+            launcher._on_enter()
+            mock_run.assert_called_once_with("shutdown")
+            assert launcher.window is None
+
+    def test_launcher_toggle_closes_when_open(self, app):
+        from ui_menu import LauncherWindow
+
+        launcher = LauncherWindow(app)
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        launcher.toggle()
+        _pump(app.root)
+        assert launcher.window is not None
+        launcher.toggle()
+        assert launcher.window is None
+
+    def test_launcher_reuses_fresh_disk_cache_without_rescanning(self, app, tmp_path):
+        from ui_menu import LauncherWindow, save_launcher_cache
+
+        cache_file = str(tmp_path / "launcher_cache.json")
+        save_launcher_cache(self.SAMPLE_APPS, cache_file)
+
+        launcher = LauncherWindow(app, cache_path=cache_file)
+        assert len(launcher._apps_cache) == 3
+
+        with patch("ui_menu.discover_installed_apps") as mock_discover:
+            launcher.preload_apps()
+        mock_discover.assert_not_called()
+
+    def test_launcher_includes_portable_custom_apps(self, app, tmp_path):
+        from config import ConfigManager
+        from ui_menu import LauncherWindow
+
+        ConfigManager.set("launcher_custom_apps", [
+            {"name": "HeidiSQL Portable", "target": r"D:\Tools\heidisql.exe", "args": "--no-splash"},
+        ])
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("heidi")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["name"] == "HeidiSQL Portable"
+        assert launcher._items[0]["kind"] == "custom"
+        assert launcher._items[0]["args"] == "--no-splash"
+        launcher.hide()
+
+    def test_evaluate_math_expression_safe_and_accurate(self):
+        from ui_menu import evaluate_math_expression
+
+        assert evaluate_math_expression("2 + 2") == "4"
+        assert evaluate_math_expression("0.1 + 0.2") == "0.3"
+        assert evaluate_math_expression("1500 * 1.16") == "1740"
+        assert evaluate_math_expression("(45 + 15) / 3") == "20"
+        assert evaluate_math_expression("2^10") == "1024"
+        assert evaluate_math_expression("sqrt(144)") == "12"
+        assert evaluate_math_expression("= 42") == "42"
+        # No debe dispararse en números sueltos, nombres de apps ni expresiones inseguras
+        assert evaluate_math_expression("42") is None
+        assert evaluate_math_expression("7-zip") is None
+        assert evaluate_math_expression("10 / 0") is None
+        assert evaluate_math_expression("9^99999") is None
+        assert evaluate_math_expression("__import__('os').system('echo hi')") is None
+
+    def test_launcher_arithmetic_copies_result_on_enter(self, app, tmp_path):
+        from ui_menu import LauncherWindow
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("125 * 4")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["kind"] == "calc"
+        assert launcher._items[0]["value"] == "500"
+
+        with (
+            patch("ui_menu.clipboard_copy", return_value=False),
+            patch("ui_menu.pyperclip.copy") as mock_copy,
+        ):
+            launcher._on_enter()
+        mock_copy.assert_called_once_with("500")
+        assert launcher.window is None
+
+    def test_launcher_manual_only_mode_skips_installed_apps(self, app, tmp_path):
+        from config import ConfigManager
+        from ui_menu import LauncherWindow
+
+        ConfigManager.set("launcher_index_installed", False)
+        ConfigManager.set("launcher_custom_apps", [
+            {"name": "Solo Portable", "target": r"D:\Tools\solo.exe"},
+        ])
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+
+        with patch("ui_menu.discover_installed_apps") as mock_discover:
+            launcher.preload_apps()
+            launcher.show()
+            _pump(app.root)
+        mock_discover.assert_not_called()
+
+        launcher.search_var.set("chrome")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items == []
+
+        launcher.search_var.set("solo")
+        launcher._on_query_change()
+        _pump(app.root)
+        assert launcher._items[0]["name"] == "Solo Portable"
+        launcher.hide()
+
+    def test_parse_launcher_ai_prefixes_and_fallback(self):
+        from ui_menu import filter_launcher_items, get_system_commands, parse_launcher_ai_query
+
+        actions = [
+            {"label": "✉  Redactar correo", "prompt": "Redacta", "section": "Redacción", "mode": "compose"},
+            {"label": "✎  Reescribir", "prompt": "Reescribe", "section": "Texto", "mode": "selection"},
+        ]
+        assert parse_launcher_ai_query("? capital de Islandia")[0]["kind"] == "ai_ask"
+        assert parse_launcher_ai_query("ai explica REST")[0]["kind"] == "ai_ask"
+        assert parse_launcher_ai_query("cmd buscar archivos grandes")[0]["kind"] == "ai_cmd"
+        assert parse_launcher_ai_query("> git status")[0]["kind"] == "ai_cmd"
+        assert parse_launcher_ai_query("clip resumir en 3 puntos")[0]["kind"] == "ai_clip"
+
+        tr_auto = parse_launcher_ai_query("tr hola mundo")[0]
+        assert tr_auto["kind"] == "ai_tr" and tr_auto["target_lang"] == ""
+        tr_fr = parse_launcher_ai_query("tr fr buenos días")[0]
+        assert tr_fr["kind"] == "ai_tr" and tr_fr["target_lang"] == "fr" and tr_fr["query"] == "buenos días"
+
+        slash_items = parse_launcher_ai_query("/correo", actions=actions)
+        assert len(slash_items) == 1
+        assert slash_items[0]["kind"] == "ai_action"
+        assert slash_items[0]["name"] == "Redactar correo"
+
+        # Fallback automático cuando no coincide ninguna app y hay IA configurada
+        fb = filter_launcher_items(
+            self.SAMPLE_APPS, get_system_commands(), "que es un indice b-tree", allow_ai_fallback=True
+        )
+        assert len(fb) == 1 and fb[0]["kind"] == "ai_ask"
+
+    def test_launcher_inline_ai_and_copy_on_enter(self, app, tmp_path):
+        from ui_menu import LauncherWindow
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        with (
+            patch("ui_menu.is_ready", return_value=True),
+            patch("ui_menu.generate_text", return_value=("Reikiavik", "Gemini", "gemini-2.5-flash")),
+            patch("ui_menu.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+        ):
+            launcher.show()
+            _pump(app.root)
+            launcher.search_var.set("? capital de Islandia")
+            launcher._on_query_change()
+            _pump(app.root)
+            assert launcher._items[0]["kind"] == "ai_ask"
+
+            # Primer Enter muestra respuesta inline
+            launcher._on_enter()
+            _pump(app.root)
+            assert launcher._inline_data is not None
+            assert launcher._inline_data["text"] == "Reikiavik"
+            assert launcher.window is not None
+
+            # Segundo Enter copia y cierra
+            with patch.object(launcher, "_copy_text") as mock_copy:
+                launcher._on_enter()
+            mock_copy.assert_called_once_with("Reikiavik")
+            assert launcher.window is None
+
+    def test_launcher_clip_and_shift_enter_open_full_window(self, app, tmp_path):
+        from ui_menu import LauncherWindow
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        with (
+            patch("ui_menu.is_ready", return_value=True),
+            patch.object(launcher, "_read_clipboard", return_value="Texto copiado de prueba"),
+            patch("ui_menu.start_ai_action") as mock_start,
+        ):
+            launcher.show()
+            _pump(app.root)
+            launcher.search_var.set("clip resumir")
+            launcher._on_query_change()
+            _pump(app.root)
+            launcher._on_enter()
+            mock_start.assert_called_once()
+            assert mock_start.call_args[0][1] == "resumir"
+            assert mock_start.call_args[0][2] == "Texto copiado de prueba"
+
+        with (
+            patch("ui_menu.is_ready", return_value=True),
+            patch("ui_menu.start_ai_action") as mock_start,
+        ):
+            launcher.show()
+            _pump(app.root)
+            launcher.search_var.set("cmd listar archivos")
+            launcher._on_query_change()
+            _pump(app.root)
+            launcher._on_shift_enter()
+            mock_start.assert_called_once()
+            assert mock_start.call_args[0][2] == "listar archivos"
+            assert mock_start.call_args.kwargs.get("strip_markdown") is True
+
+
+
+

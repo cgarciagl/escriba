@@ -88,6 +88,7 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
 
 ### Flujo de escritura
 * ⌨️ **Atajo global configurable**: `Win+Alt+E` (Windows), `⌃⌘E` (macOS) o `Ctrl+Alt+E` (Linux), más un segundo atajo opcional para **repetir la última acción** sin abrir el menú.
+* 🚀 **Lanzador de aplicaciones y comandos del sistema (`Alt+Space`)**: pulsa `Alt+Space` (personalizable en **Configuración → General**) para abrir programas instalados (con índice en disco o modo solo manual para programas portables), evaluar operaciones aritméticas (`2+2`, `1500*1.16`, `sqrt(144)` — `Enter` copia el resultado) o ejecutar comandos del sistema (**Apagar equipo**, **Reiniciar equipo**, **Suspender**, **Bloquear pantalla**, **Cerrar sesión**) con confirmación integrada.
 * ✍️ **Con selección o desde cero**: si seleccionas texto, Escriba lo transforma; si no, entra en **modo redacción** para escribir correos, listas de tareas o lo que le pidas, y lo pega donde está el cursor.
 * 🧩 **Se adapta a la app activa**: puedes tener acciones que solo aparecen (y suben al principio) en ciertas aplicaciones, como Outlook o VS Code.
 * ★ **Tus acciones favoritas primero**: las más usadas suben arriba, recuerda tus últimas instrucciones libres y puedes guardarlas como acción con **★ Guardar** (`Ctrl+S`/`⌘S`).

@@ -96,6 +96,7 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
 * ★ **Favorites first**: frequently used actions rise to the top, recent custom prompts are remembered, and you can save any prompt with **★ Save** (`Ctrl+S`/`⌘S`).
 * 🔎 **Instant search & free-form prompts**: accent- and case-insensitive filtering, or type any instruction (`Shift+Enter` for multiline).
 * ⚡ **Auto-replace**: actions with `auto_replace` enabled paste the result directly without opening the result window.
+* 🚀 **App & system launcher (`Alt+Space`)**: press `Alt+Space` (customizable in **Settings → General**) to search and launch installed programs (with disk cache and optional manual-only mode for portable apps), evaluate arithmetic expressions (`2+2`, `1500*1.16`, `sqrt(144)` — Enter copies the result), or run system commands (**Shut down**, **Restart**, **Sleep**, **Lock**, **Sign out**) with inline confirmation.
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.

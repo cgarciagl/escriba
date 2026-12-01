@@ -28,16 +28,22 @@ if sys.platform == "darwin":
     HOTKEY_PRESETS = ["Ctrl+Cmd+E", "Ctrl+Cmd+Space", "Ctrl+Shift+E", "Ctrl+Alt+E"]
     DEFAULT_REPEAT_HOTKEY = ""
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Cmd+R", "Ctrl+Shift+R", "Ctrl+Alt+R"]
+    DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
+    LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Shift+Space", "Cmd+Shift+Space", "Ctrl+Space", ""]
 elif sys.platform == "win32":
     DEFAULT_HOTKEY = "Win+Alt+E"
     HOTKEY_PRESETS = ["Win+Alt+E", "Ctrl+Alt+E", "Ctrl+Shift+E", "Win+Shift+E"]
     DEFAULT_REPEAT_HOTKEY = ""
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Alt+R", "Ctrl+Shift+R", "Win+Shift+R"]
+    DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
+    LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Win+Space", ""]
 else:
     DEFAULT_HOTKEY = "Ctrl+Alt+E"
     HOTKEY_PRESETS = ["Ctrl+Alt+E", "Ctrl+Shift+E", "Super+Alt+E", "Ctrl+Alt+Space"]
     DEFAULT_REPEAT_HOTKEY = ""
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Alt+R", "Ctrl+Shift+R", "Super+Alt+R"]
+    DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
+    LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Super+Space", ""]
 
 # Carpeta de configuración (escribible aunque la app esté en Program Files,
 # /Applications o /usr/local/bin):
@@ -55,10 +61,11 @@ def _config_dir() -> str:
     return BASE_DIR
 
 
-CONFIG_DIR         = _config_dir()
-CONFIG_FILE        = os.path.join(CONFIG_DIR, "config.json")
-LEGACY_CONFIG_FILE = os.path.join(BASE_DIR, "config.json")  # ubicación usada hasta v1.0.0
-HISTORY_FILE       = os.path.join(CONFIG_DIR, "history.json")
+CONFIG_DIR          = _config_dir()
+CONFIG_FILE         = os.path.join(CONFIG_DIR, "config.json")
+LEGACY_CONFIG_FILE  = os.path.join(BASE_DIR, "config.json")  # ubicación usada hasta v1.0.0
+HISTORY_FILE        = os.path.join(CONFIG_DIR, "history.json")
+LAUNCHER_CACHE_FILE = os.path.join(CONFIG_DIR, "launcher_cache.json")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -506,9 +513,80 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "config.no_gemini_warn": "\n⚠️ Sin API Key de Gemini no se podrán procesar solicitudes.",
         "config.actions_warn": "\n⚠️ Avisos en acciones: {warning}",
         "config.repeat_conflict": "\n⚠️ El atajo para repetir la última acción no puede coincidir con el atajo principal.",
+        "config.launcher_hotkey": "Lanzador (apps):  ",
+        "config.launcher_conflict": "\n⚠️ El atajo del lanzador no puede coincidir con otro atajo configurado.",
         "config.autostart_err": "⚠️ No se pudo cambiar el inicio automático: {error}",
         "config.saved_warn": "✅  Configuración guardada.",
         "config.saved_ok": "✅  Configuración guardada correctamente.",
+        "hotkey.launcher_fallback": "lanzador",
+        "tray.launcher": "🚀  Lanzador ({hotkey})",
+        "tray.launcher_plain": "🚀  Lanzador",
+        "launcher.title": "Lanzador",
+        "launcher.placeholder": "Buscar aplicaciones o comandos del sistema…",
+        "launcher.footer": "↑↓ navegar  ·  Enter abrir  ·  ? IA  ·  cmd  ·  tr  ·  clip  ·  / acciones  ·  Esc cerrar",
+        "launcher.apps_count": "{count} apps",
+        "launcher.indexing": "Indexando aplicaciones…",
+        "launcher.empty": "Sin resultados para «{query}».",
+        "launcher.section_frequent": "★ Frecuentes",
+        "launcher.section_apps": "Aplicaciones",
+        "launcher.section_system": "Sistema",
+        "launcher.badge_app": "App",
+        "launcher.badge_system": "Sistema",
+        "launcher.launch_error": "❌ No se pudo abrir «{name}»:\n{error}",
+        "launcher.cmd_error": "❌ No se pudo ejecutar «{name}»:\n{error}",
+        "launcher.refreshed": "✅ Lista de aplicaciones actualizada ({count}).",
+        "launcher.confirm_prompt": "⚠️ ¿Confirmar «{name}»?",
+        "launcher.confirm_hint": "Enter confirmar · Esc cancelar",
+        "launcher.confirm_btn": "Confirmar",
+        "launcher.sys_shutdown": "Apagar equipo",
+        "launcher.sys_shutdown_sub": "Apaga el equipo inmediatamente",
+        "launcher.sys_restart": "Reiniciar equipo",
+        "launcher.sys_restart_sub": "Reinicia el equipo inmediatamente",
+        "launcher.sys_sleep": "Suspender equipo",
+        "launcher.sys_sleep_sub": "Pone el equipo en suspensión",
+        "launcher.sys_lock": "Bloquear pantalla",
+        "launcher.sys_lock_sub": "Bloquea la sesión actual",
+        "launcher.sys_sign_out": "Cerrar sesión",
+        "launcher.sys_sign_out_sub": "Cierra la sesión del usuario actual",
+        "launcher.sys_refresh": "Recargar aplicaciones",
+        "launcher.sys_refresh_sub": "Vuelve a escanear los programas instalados",
+        "launcher.badge_custom": "Portable",
+        "config.launcher_custom_btn": "📂 Portables…",
+        "launcher.custom_title": "{app} — Programas portables",
+        "launcher.custom_hint": "Agrega ejecutables portables (.exe, .bat, .lnk…) que no aparezcan en el Menú Inicio.",
+        "launcher.custom_name": "Nombre",
+        "launcher.custom_path": "Ruta del ejecutable",
+        "launcher.custom_browse": "Examinar…",
+        "launcher.custom_args": "Argumentos (opcional)",
+        "launcher.custom_add": "➕ Agregar",
+        "launcher.custom_remove": "🗑 Quitar",
+        "launcher.custom_need_fields": "⚠️ Indica el nombre y la ruta del programa.",
+        "launcher.custom_added": "✅ «{name}» agregado al lanzador.",
+        "launcher.custom_removed": "🗑️ Programa eliminado del lanzador.",
+        "launcher.custom_browse_title": "Seleccionar programa portable",
+        "launcher.custom_executables": "Programas",
+        "launcher.badge_calc": "Cálculo",
+        "launcher.calc_sub": "{expr}  ·  Enter para copiar",
+        "launcher.calc_copied": "📋 Copiado: {value}",
+        "config.launcher_index_installed": "  Indexar todos los programas instalados (desactivar para usar solo los agregados)",
+        "launcher.badge_ai": "IA",
+        "launcher.badge_cmd": "CMD",
+        "launcher.badge_tr": "TR",
+        "launcher.badge_action": "Acción",
+        "launcher.ai_ask": "Preguntar a {app}: «{query}»",
+        "launcher.ai_ask_sub": "Enter respuesta rápida  ·  Shift+Enter ventana completa",
+        "launcher.ai_cmd": "Generar comando: «{query}»",
+        "launcher.ai_cmd_sub": "{shell}  ·  Enter respuesta rápida  ·  Shift+Enter ventana",
+        "launcher.ai_clip": "Portapapeles: «{query}»",
+        "launcher.ai_clip_sub": "Procesa el texto actual del portapapeles con IA",
+        "launcher.ai_clip_empty": "⚠️ El portapapeles está vacío.",
+        "launcher.ai_tr": "Traducir ({target}): «{query}»",
+        "launcher.ai_tr_auto": "ES ↔ EN",
+        "launcher.ai_tr_sub": "Enter traducción rápida  ·  Shift+Enter ventana completa",
+        "launcher.inline_thinking": "⏳ Consultando a {app}…",
+        "launcher.inline_hint": "Enter copiar  ·  Tab abrir en ventana  ·  Esc cerrar",
+        "launcher.inline_copied": "📋 Respuesta copiada al portapapeles.",
+        "launcher.inline_error": "❌ Error de IA: {error}",
     },
     "en": {
         "app.subtitle": "AI Text Assistant",
@@ -690,9 +768,80 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "config.no_gemini_warn": "\n⚠️ Without a Gemini API Key, requests cannot be processed.",
         "config.actions_warn": "\n⚠️ Action warnings: {warning}",
         "config.repeat_conflict": "\n⚠️ The repeat-last shortcut cannot match the main shortcut.",
+        "config.launcher_hotkey": "Launcher (apps):  ",
+        "config.launcher_conflict": "\n⚠️ The launcher shortcut cannot match another configured shortcut.",
         "config.autostart_err": "⚠️ Could not change autostart: {error}",
         "config.saved_warn": "✅  Settings saved.",
         "config.saved_ok": "✅  Settings saved successfully.",
+        "hotkey.launcher_fallback": "launcher",
+        "tray.launcher": "🚀  Launcher ({hotkey})",
+        "tray.launcher_plain": "🚀  Launcher",
+        "launcher.title": "Launcher",
+        "launcher.placeholder": "Search apps or system commands…",
+        "launcher.footer": "↑↓ navigate  ·  Enter run  ·  ? AI  ·  cmd  ·  tr  ·  clip  ·  / actions  ·  Esc close",
+        "launcher.apps_count": "{count} apps",
+        "launcher.indexing": "Indexing apps…",
+        "launcher.empty": "No results for “{query}”.",
+        "launcher.section_frequent": "★ Frequent",
+        "launcher.section_apps": "Applications",
+        "launcher.section_system": "System",
+        "launcher.badge_app": "App",
+        "launcher.badge_system": "System",
+        "launcher.launch_error": "❌ Could not launch “{name}”:\n{error}",
+        "launcher.cmd_error": "❌ Could not run “{name}”:\n{error}",
+        "launcher.refreshed": "✅ Application list refreshed ({count}).",
+        "launcher.confirm_prompt": "⚠️ Confirm “{name}”?",
+        "launcher.confirm_hint": "Enter confirm · Esc cancel",
+        "launcher.confirm_btn": "Confirm",
+        "launcher.sys_shutdown": "Shut down",
+        "launcher.sys_shutdown_sub": "Power off the computer immediately",
+        "launcher.sys_restart": "Restart",
+        "launcher.sys_restart_sub": "Reboot the computer immediately",
+        "launcher.sys_sleep": "Sleep",
+        "launcher.sys_sleep_sub": "Put the computer to sleep",
+        "launcher.sys_lock": "Lock screen",
+        "launcher.sys_lock_sub": "Lock the current session",
+        "launcher.sys_sign_out": "Sign out",
+        "launcher.sys_sign_out_sub": "Sign out of the current user session",
+        "launcher.sys_refresh": "Refresh applications",
+        "launcher.sys_refresh_sub": "Rescan installed programs",
+        "launcher.badge_custom": "Portable",
+        "config.launcher_custom_btn": "📂 Portable…",
+        "launcher.custom_title": "{app} — Portable apps",
+        "launcher.custom_hint": "Add portable executables (.exe, .bat, .lnk…) that are not in the Start Menu.",
+        "launcher.custom_name": "Name",
+        "launcher.custom_path": "Executable path",
+        "launcher.custom_browse": "Browse…",
+        "launcher.custom_args": "Arguments (optional)",
+        "launcher.custom_add": "➕ Add",
+        "launcher.custom_remove": "🗑 Remove",
+        "launcher.custom_need_fields": "⚠️ Enter both the program name and path.",
+        "launcher.custom_added": "✅ “{name}” added to the launcher.",
+        "launcher.custom_removed": "🗑️ Program removed from the launcher.",
+        "launcher.custom_browse_title": "Select portable program",
+        "launcher.custom_executables": "Programs",
+        "launcher.badge_calc": "Calc",
+        "launcher.calc_sub": "{expr}  ·  Enter to copy",
+        "launcher.calc_copied": "📋 Copied: {value}",
+        "config.launcher_index_installed": "  Index all installed programs (uncheck to use only manually added ones)",
+        "launcher.badge_ai": "AI",
+        "launcher.badge_cmd": "CMD",
+        "launcher.badge_tr": "TR",
+        "launcher.badge_action": "Action",
+        "launcher.ai_ask": "Ask {app}: “{query}”",
+        "launcher.ai_ask_sub": "Enter quick answer  ·  Shift+Enter full window",
+        "launcher.ai_cmd": "Generate command: “{query}”",
+        "launcher.ai_cmd_sub": "{shell}  ·  Enter quick answer  ·  Shift+Enter window",
+        "launcher.ai_clip": "Clipboard: “{query}”",
+        "launcher.ai_clip_sub": "Process current clipboard text with AI",
+        "launcher.ai_clip_empty": "⚠️ Clipboard is empty.",
+        "launcher.ai_tr": "Translate ({target}): “{query}”",
+        "launcher.ai_tr_auto": "EN ↔ ES",
+        "launcher.ai_tr_sub": "Enter quick translation  ·  Shift+Enter full window",
+        "launcher.inline_thinking": "⏳ Asking {app}…",
+        "launcher.inline_hint": "Enter copy  ·  Tab open in window  ·  Esc close",
+        "launcher.inline_copied": "📋 Answer copied to clipboard.",
+        "launcher.inline_error": "❌ AI error: {error}",
     },
 }
 

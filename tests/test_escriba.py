@@ -13,14 +13,15 @@ def mock_escriba_deps():
         mock_window.return_value = mock_window_instance
         with patch("escriba.ConfigWindow"):
             with patch("escriba.FloatingMenu"):
-                with patch("escriba.TooltipNotification"):
-                    with patch("escriba.TrayIconManager"):
-                        with (
-                            patch("escriba.HotkeyManager", side_effect=lambda *a, **kw: MagicMock()),
-                            patch("escriba.init_app"),
-                            patch("escriba.configure_styles"),
-                        ):
-                            yield mock_window_instance
+                with patch("escriba.LauncherWindow"):
+                    with patch("escriba.TooltipNotification"):
+                        with patch("escriba.TrayIconManager"):
+                            with (
+                                patch("escriba.HotkeyManager", side_effect=lambda *a, **kw: MagicMock()),
+                                patch("escriba.init_app"),
+                                patch("escriba.configure_styles"),
+                            ):
+                                yield mock_window_instance
 
 
 @pytest.fixture
@@ -220,8 +221,10 @@ class TestQuitAppAndMain:
 
             eapp.hotkey.stop.assert_called_once()
             eapp.repeat_hotkey.stop.assert_called_once()
+            eapp.launcher_hotkey.stop.assert_called_once()
             eapp.tray.stop.assert_called_once()
             eapp.floating_menu.hide.assert_called_once()
+            eapp.launcher.hide.assert_called_once()
             eapp.tooltip.hide.assert_called_once()
             mock_rel.assert_called_once()
             eapp.root.quit.assert_called_once()
@@ -259,3 +262,29 @@ class TestQuitAppAndMain:
         ):
             escriba.main()
         mock_app_cls.return_value.run.assert_called_once()
+
+
+class TestLauncherHotkey:
+    def test_start_hotkeys_uses_alt_space_by_default(self, app):
+        eapp, _, _, _ = app
+        eapp._start_hotkeys({})
+        eapp.launcher_hotkey.start.assert_called_once_with("Alt+Space")
+
+    def test_start_hotkeys_respects_empty_string_to_disable(self, app):
+        eapp, _, _, _ = app
+        eapp._start_hotkeys({"launcher_hotkey": ""})
+        eapp.launcher_hotkey.start.assert_not_called()
+
+    def test_on_launcher_hotkey_toggles_without_clipboard_capture(self, app):
+        eapp, mock_pyperclip, mock_send_ctrl_c, _ = app
+        eapp._on_launcher_hotkey()
+        mock_send_ctrl_c.assert_not_called()
+        mock_pyperclip.copy.assert_not_called()
+        eapp.root.after.assert_called_once_with(0, eapp.launcher.toggle)
+
+    def test_on_launcher_hotkey_error_shows_danger_tooltip(self, app):
+        eapp, _, _, _ = app
+        eapp._on_launcher_hotkey(error=True)
+        eapp.tooltip.show.assert_called_once()
+        assert eapp.tooltip.show.call_args[0][1] == "danger"
+

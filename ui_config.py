@@ -23,12 +23,14 @@ from constants import (
     APP_NAME,
     APP_VERSION,
     DEFAULT_HOTKEY,
+    DEFAULT_LAUNCHER_HOTKEY,
     DEFAULT_REPEAT_HOTKEY,
     GEMINI_DEFAULT_MODEL,
     GEMINI_FALLBACK_MODELS,
     HISTORY_FILE,
     HOTKEY_PRESETS,
     LANGUAGE_LABELS,
+    LAUNCHER_HOTKEY_PRESETS,
     OPENAI_DEFAULT_BASE_URL,
     OPENAI_DEFAULT_MODEL,
     REPEAT_HOTKEY_PRESETS,
@@ -70,7 +72,7 @@ def open_in_editor(path: str):
 class ConfigWindow:
     """Formulario de proveedores de IA, acciones, streaming y arranque."""
 
-    WIDTH, HEIGHT = 600, 690
+    WIDTH, HEIGHT = 600, 750
 
     def __init__(self, app: EscribaApp):
         self.app = app
@@ -567,7 +569,7 @@ class ConfigWindow:
                     style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
 
         repeat_row = tk.Frame(tab, bg=_FM_BG)
-        repeat_row.pack(fill=X, pady=(0, 10))
+        repeat_row.pack(fill=X, pady=(0, 8))
         tk.Label(repeat_row, text=tr("config.repeat_hotkey"), width=18, anchor=W,
                  font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
         current_rep = ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY) or ""
@@ -577,6 +579,34 @@ class ConfigWindow:
             rep_presets.insert(0, current_rep)
         tb.Combobox(repeat_row, textvariable=self.repeat_hotkey_var, values=rep_presets,
                     style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
+
+        launcher_row = tk.Frame(tab, bg=_FM_BG)
+        launcher_row.pack(fill=X, pady=(0, 10))
+        tk.Label(launcher_row, text=tr("config.launcher_hotkey"), width=18, anchor=W,
+                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        current_lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+        if current_lhk is None:
+            current_lhk = DEFAULT_LAUNCHER_HOTKEY
+        current_lhk = str(current_lhk).strip()
+        self.launcher_hotkey_var = tk.StringVar(value=current_lhk)
+        lhk_presets = list(LAUNCHER_HOTKEY_PRESETS)
+        if current_lhk not in lhk_presets:
+            lhk_presets.insert(0, current_lhk)
+        tb.Combobox(launcher_row, textvariable=self.launcher_hotkey_var, values=lhk_presets,
+                    style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
+        tb.Button(
+            launcher_row, text=tr("config.launcher_custom_btn"), style="Escriba.TButton",
+            command=self._open_custom_apps_dialog,
+        ).pack(side=LEFT, padx=(8, 0), ipady=1)
+
+        self.launcher_index_var = tk.BooleanVar(
+            value=bool(ConfigManager.get("launcher_index_installed", True))
+        )
+        tb.Checkbutton(
+            tab, text=tr("config.launcher_index_installed"),
+            variable=self.launcher_index_var,
+            bootstyle="warning",
+        ).pack(anchor=W, pady=(0, 8))
 
         self.streaming_var = tk.BooleanVar(value=bool(ConfigManager.get("streaming", True)))
         tb.Checkbutton(tab, text=tr("config.streaming"),
@@ -720,6 +750,137 @@ class ConfigWindow:
         except Exception as e:
             self._status(tr("config.reset_err", error=e), _FM_DANGER)
 
+    # ── Programas portables / personalizados del lanzador ───
+    def _open_custom_apps_dialog(self):
+        dlg = tb.Toplevel(self.window or self.app.root)
+        dlg.title(tr("launcher.custom_title", app=APP_NAME))
+        dlg.resizable(False, False)
+        dlg.attributes("-topmost", True)
+        apply_dark_style(dlg)
+        center_window(dlg, 520, 440)
+
+        frame = tk.Frame(dlg, bg=_FM_BG, padx=18, pady=14)
+        frame.pack(fill=BOTH, expand=True)
+
+        tk.Label(
+            frame, text=tr("launcher.custom_hint"), font=(UI_FONT, 8),
+            bg=_FM_BG, fg=_FM_MUTED, wraplength=470, justify=LEFT,
+        ).pack(anchor=W, pady=(0, 10))
+
+        raw = ConfigManager.get("launcher_custom_apps", []) or []
+        items: list[dict] = [dict(a) for a in raw if isinstance(a, dict) and a.get("name") and a.get("target")]
+
+        list_frame = tk.Frame(frame, bg=_FM_BG)
+        list_frame.pack(fill=BOTH, expand=True, pady=(0, 10))
+        listbox = tk.Listbox(
+            list_frame, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
+            selectforeground=_FM_ACCENT_FG, font=(UI_FONT, 9), relief="flat",
+            highlightthickness=1, highlightbackground=_FM_BORDER, activestyle="none",
+        )
+        listbox.pack(side=LEFT, fill=BOTH, expand=True)
+        sb = tb.Scrollbar(list_frame, orient="vertical", command=listbox.yview,
+                          style="Escriba.Vertical.TScrollbar")
+        sb.pack(side=RIGHT, fill=Y)
+        listbox.configure(yscrollcommand=sb.set)
+
+        name_var = tk.StringVar()
+        path_var = tk.StringVar()
+        args_var = tk.StringVar()
+        status_var = tk.StringVar()
+
+        def _refresh_list():
+            listbox.delete(0, tk.END)
+            for it in items:
+                listbox.insert(tk.END, f"📦  {it['name']}  —  {it['target']}")
+
+        def _persist():
+            ConfigManager.set("launcher_custom_apps", items)
+
+        def _browse():
+            ftypes = [
+                (tr("launcher.custom_executables"), "*.exe *.bat *.cmd *.lnk *.app"),
+                (tr("config.all_files"), "*.*"),
+            ]
+            chosen = filedialog.askopenfilename(
+                parent=dlg,
+                title=tr("launcher.custom_browse_title"),
+                filetypes=ftypes,
+            )
+            if not chosen:
+                return
+            path_var.set(chosen)
+            if not name_var.get().strip():
+                stem = os.path.splitext(os.path.basename(chosen))[0]
+                name_var.set(stem)
+
+        def _add():
+            name = name_var.get().strip()
+            target = path_var.get().strip().strip('"')
+            args = args_var.get().strip()
+            if not name or not target:
+                status_var.set(tr("launcher.custom_need_fields"))
+                return
+            entry = {"name": name, "target": target}
+            if args:
+                entry["args"] = args
+            items[:] = [it for it in items if it["name"].lower() != name.lower()]
+            items.append(entry)
+            _persist()
+            _refresh_list()
+            name_var.set("")
+            path_var.set("")
+            args_var.set("")
+            status_var.set(tr("launcher.custom_added", name=name))
+
+        def _remove():
+            sel = listbox.curselection()
+            if not sel:
+                return
+            idx = sel[0]
+            if 0 <= idx < len(items):
+                items.pop(idx)
+                _persist()
+                _refresh_list()
+                status_var.set(tr("launcher.custom_removed"))
+
+        form = tk.Frame(frame, bg=_FM_BG)
+        form.pack(fill=X, pady=(0, 8))
+
+        tk.Label(form, text=tr("launcher.custom_name"), font=(UI_FONT, 8, "bold"),
+                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
+        tb.Entry(form, textvariable=name_var, font=(UI_FONT, 9),
+                 style="Escriba.TEntry").pack(fill=X, ipady=2, pady=(2, 6))
+
+        tk.Label(form, text=tr("launcher.custom_path"), font=(UI_FONT, 8, "bold"),
+                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
+        path_row = tk.Frame(form, bg=_FM_BG)
+        path_row.pack(fill=X, pady=(2, 6))
+        tb.Entry(path_row, textvariable=path_var, font=(MONO_FONT, 9),
+                 style="Escriba.TEntry").pack(side=LEFT, fill=X, expand=True, ipady=2, padx=(0, 6))
+        tb.Button(path_row, text=tr("launcher.custom_browse"), style="Escriba.TButton",
+                  command=_browse).pack(side=RIGHT, ipady=1)
+
+        tk.Label(form, text=tr("launcher.custom_args"), font=(UI_FONT, 8, "bold"),
+                 bg=_FM_BG, fg=_FM_MUTED).pack(anchor=W)
+        tb.Entry(form, textvariable=args_var, font=(MONO_FONT, 9),
+                 style="Escriba.TEntry").pack(fill=X, ipady=2, pady=(2, 6))
+
+        tk.Label(frame, textvariable=status_var, font=(UI_FONT, 8),
+                 bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(anchor=W, pady=(0, 6))
+
+        btns = tk.Frame(frame, bg=_FM_BG)
+        btns.pack(fill=X)
+        tb.Button(btns, text=tr("launcher.custom_remove"), style="Escriba.TButton",
+                  command=_remove).pack(side=LEFT)
+        tb.Button(btns, text=tr("common.close"), style="Escriba.TButton",
+                  command=dlg.destroy).pack(side=RIGHT, padx=(6, 0))
+        tb.Button(btns, text=tr("launcher.custom_add"), bootstyle="warning",
+                  command=_add).pack(side=RIGHT)
+
+        _refresh_list()
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
+        dlg.grab_set()
+
     # ── Actualizaciones ─────────────────────────────────────
     def _check_updates(self):
         self._status(tr("config.checking_updates"))
@@ -784,6 +945,14 @@ class ConfigWindow:
         if new_repeat and new_repeat.lower() == new_hotkey.lower():
             new_repeat = ""
             note += tr("config.repeat_conflict")
+        prev_launcher = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+        if prev_launcher is None:
+            prev_launcher = DEFAULT_LAUNCHER_HOTKEY
+        prev_launcher = str(prev_launcher).strip()
+        new_launcher = self.launcher_hotkey_var.get().strip()
+        if new_launcher and new_launcher.lower() in {new_hotkey.lower(), new_repeat.lower()}:
+            new_launcher = ""
+            note += tr("config.launcher_conflict")
 
         ConfigManager.set_api_key(gemini_key)
         ConfigManager.set("model", self.model_var.get().strip() or GEMINI_DEFAULT_MODEL)
@@ -801,8 +970,17 @@ class ConfigWindow:
         ConfigManager.set("auto_update_check", bool(self.auto_update_var.get()))
         ConfigManager.set("hotkey", new_hotkey)
         ConfigManager.set("repeat_hotkey", new_repeat)
-        if (new_hotkey != prev_hotkey or new_repeat != prev_repeat) and hasattr(self.app, "reload_hotkey"):
-            self.app.reload_hotkey(new_hotkey, new_repeat)
+        ConfigManager.set("launcher_hotkey", new_launcher)
+        index_installed = bool(self.launcher_index_var.get())
+        ConfigManager.set("launcher_index_installed", index_installed)
+        if index_installed and hasattr(self.app, "launcher") and hasattr(self.app.launcher, "preload_apps"):
+            self.app.launcher.preload_apps()
+        if (
+            new_hotkey != prev_hotkey
+            or new_repeat != prev_repeat
+            or new_launcher != prev_launcher
+        ) and hasattr(self.app, "reload_hotkey"):
+            self.app.reload_hotkey(new_hotkey, new_repeat, new_launcher)
 
         try:
             if self.autostart_var.get():

@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING
 import pystray
 from PIL import Image, ImageDraw
 
-from config import tr
-from constants import APP_NAME, APP_VERSION, BASE_DIR
-from plataforma import IS_MAC, active_hotkey_label
+from config import ConfigManager, tr
+from constants import APP_NAME, APP_VERSION, BASE_DIR, DEFAULT_LAUNCHER_HOTKEY
+from plataforma import IS_MAC, active_hotkey_label, format_hotkey_label
 
 if TYPE_CHECKING:
     from escriba import EscribaApp
@@ -67,6 +67,16 @@ class TrayIconManager:
             tr("tray.clear_history"), lambda icon, item: self.app.history.clear()
         )
 
+    @staticmethod
+    def _launcher_label() -> str:
+        lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+        if lhk is None:
+            lhk = DEFAULT_LAUNCHER_HOTKEY
+        lhk = str(lhk).strip()
+        if lhk:
+            return tr("tray.launcher", hotkey=format_hotkey_label(lhk))
+        return tr("tray.launcher_plain")
+
     def _build_menu(self) -> pystray.Menu:
         return pystray.Menu(
             pystray.MenuItem(f"{APP_NAME} v{APP_VERSION}", None, enabled=False),
@@ -79,6 +89,10 @@ class TrayIconManager:
                 visible=lambda item: self.app.pending_update is not None,
             ),
             pystray.Menu.SEPARATOR,
+            pystray.MenuItem(
+                lambda item: self._launcher_label(),
+                lambda icon, item: self.app.schedule(self.app.open_launcher),
+            ),
             pystray.MenuItem(tr("tray.history"), pystray.Menu(self._history_items)),
             pystray.MenuItem(
                 tr("tray.config"),
@@ -119,6 +133,7 @@ class TrayIconManager:
         if self.icon:
             try:
                 self.icon.title = tr("tray.tooltip", app=APP_NAME, hotkey=active_hotkey_label())
+                self.refresh()
             except Exception:
                 pass
 

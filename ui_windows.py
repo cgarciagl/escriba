@@ -23,5 +23,5 @@ from ui_common import (  # noqa: F401
     position_bottom_right,
 )
 from ui_config import ConfigWindow  # noqa: F401
-from ui_menu import FloatingMenu  # noqa: F401
+from ui_menu import FloatingMenu, LauncherWindow  # noqa: F401
 from ui_result import ResultWindow, run_ai_action, start_ai_action  # noqa: F401

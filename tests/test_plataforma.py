@@ -166,3 +166,113 @@ class TestRichTextAndAppDetection:
         assert hasattr(plataforma, "is_wayland")
         assert hasattr(plataforma, "get_foreground_app_name")
 
+
+class TestLauncherBackend:
+    def test_discover_windows_start_menu_filters_uninstallers(self, tmp_path):
+        progs = tmp_path / "Programs"
+        (progs / "Dev").mkdir(parents=True)
+        (progs / "Google Chrome.lnk").write_text("", encoding="utf-8")
+        (progs / "Uninstall Chrome.lnk").write_text("", encoding="utf-8")
+        (progs / "Dev" / "Visual Studio Code.lnk").write_text("", encoding="utf-8")
+        (progs / "readme.txt").write_text("", encoding="utf-8")
+
+        apps = plataforma._discover_windows_start_menu([str(progs)])
+        names = [a["name"] for a in apps]
+        assert "Google Chrome" in names
+        assert "Visual Studio Code" in names
+        assert "Uninstall Chrome" not in names
+        assert "readme" not in names
+
+    def test_parse_windows_start_apps_json_handles_list_and_single_object(self):
+        raw_list = '[{"Name": "Calculator", "AppID": "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"}, {"Name": "Uninstall Foo", "AppID": "Foo!Unins"}]'
+        parsed = plataforma._parse_windows_start_apps_json(raw_list)
+        assert len(parsed) == 1
+        assert parsed[0]["name"] == "Calculator"
+        assert parsed[0]["kind"] == "uwp"
+        assert parsed[0]["target"] == "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+
+        raw_single = '{"Name": "Settings", "AppID": "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"}'
+        parsed_single = plataforma._parse_windows_start_apps_json(raw_single)
+        assert len(parsed_single) == 1
+        assert parsed_single[0]["name"] == "Settings"
+
+    def test_discover_macos_apps_scans_bundles_and_utilities(self, tmp_path):
+        apps_dir = tmp_path / "Applications"
+        (apps_dir / "Safari.app").mkdir(parents=True)
+        (apps_dir / "Utilities" / "Terminal.app").mkdir(parents=True)
+        (apps_dir / "Notes.txt").write_text("", encoding="utf-8")
+
+        apps = plataforma._discover_macos_apps([str(apps_dir)])
+        assert [a["name"] for a in apps] == ["Safari", "Terminal"]
+
+    def test_discover_linux_apps_parses_desktop_files(self, tmp_path):
+        app_dir = tmp_path / "apps"
+        app_dir.mkdir()
+        (app_dir / "firefox.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Firefox\nGenericName=Web Browser\nExec=firefox %u\nKeywords=internet;web;\n",
+            encoding="utf-8",
+        )
+        (app_dir / "hidden.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=HiddenApp\nExec=hidden\nNoDisplay=true\n",
+            encoding="utf-8",
+        )
+        apps = plataforma._discover_linux_apps([str(app_dir)])
+        assert len(apps) == 1
+        assert apps[0]["name"] == "Firefox"
+        assert apps[0]["target"] == "firefox %u"
+        assert "Web Browser" in apps[0]["keywords"]
+
+    def test_launch_app_windows_uwp_and_shortcut(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+        with patch("plataforma.subprocess.Popen") as mock_popen:
+            plataforma.launch_app({"name": "Calc", "target": "Calc!App", "kind": "uwp"})
+        mock_popen.assert_called_once()
+        assert mock_popen.call_args[0][0] == ["explorer.exe", r"shell:AppsFolder\Calc!App"]
+
+        mock_startfile = MagicMock()
+        monkeypatch.setattr(plataforma.os, "startfile", mock_startfile, raising=False)
+        plataforma.launch_app({"name": "Chrome", "target": r"C:\Chrome.lnk", "kind": "app"})
+        mock_startfile.assert_called_once_with(r"C:\Chrome.lnk")
+
+    def test_launch_app_linux_strips_field_codes(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", False)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+        with patch("plataforma.subprocess.Popen") as mock_popen:
+            plataforma.launch_app({"name": "Firefox", "target": "firefox --new-window %U", "kind": "app"})
+        assert mock_popen.call_args[0][0] == ["firefox", "--new-window"]
+
+    def test_run_system_command_windows_shutdown_and_restart(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+        with patch("plataforma.subprocess.Popen") as mock_popen:
+            plataforma.run_system_command("shutdown")
+            assert mock_popen.call_args[0][0] == ["shutdown", "/s", "/t", "0"]
+            plataforma.run_system_command("restart")
+            assert mock_popen.call_args[0][0] == ["shutdown", "/r", "/t", "0"]
+            plataforma.run_system_command("sign_out")
+            assert mock_popen.call_args[0][0] == ["shutdown", "/l"]
+
+    def test_run_system_command_rejects_unknown_id(self):
+        with pytest.raises(ValueError):
+            plataforma.run_system_command("nonexistent_cmd")
+
+    def test_launch_app_windows_portable_sets_cwd_and_args(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+        portable = tmp_path / "MyTool.exe"
+        portable.write_text("", encoding="utf-8")
+
+        with patch("plataforma.subprocess.Popen") as mock_popen:
+            plataforma.launch_app({
+                "name": "MyTool",
+                "target": str(portable),
+                "kind": "custom",
+                "args": "--portable --lang es",
+            })
+        mock_popen.assert_called_once()
+        assert mock_popen.call_args[0][0] == [str(portable), "--portable", "--lang", "es"]
+        assert mock_popen.call_args.kwargs["cwd"] == str(tmp_path)
+
+
+

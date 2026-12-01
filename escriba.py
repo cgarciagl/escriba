@@ -16,13 +16,15 @@ import ttkbootstrap as tb
 import pyperclip
 
 from actions import expand_prompt_vars
-from constants import APP_NAME, APP_VERSION, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE
+from constants import (
+    APP_NAME, APP_VERSION, DEFAULT_LAUNCHER_HOTKEY, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE,
+)
 from config import ConfigManager, tr
 from ai_clients import is_ready
 from history import History
 from ui_common import configure_styles
 from ui_windows import (
-    AboutWindow, ConfigWindow, FloatingMenu, ResultWindow, ThinkingWindow,
+    AboutWindow, ConfigWindow, FloatingMenu, LauncherWindow, ResultWindow, ThinkingWindow,
     TooltipNotification, SplashBanner, UpdateDialog, start_ai_action,
 )
 from tray import TrayIconManager
@@ -60,12 +62,14 @@ class EscribaApp:
         self.config_window = ConfigWindow(self)
         self.about_window = AboutWindow(self.root)
         self.floating_menu = FloatingMenu(self)
+        self.launcher = LauncherWindow(self)
         self.tooltip = TooltipNotification(self.root)
         self.tray = TrayIconManager(self)
         # El refresco del menú se hace en el hilo principal (obligatorio en macOS).
         self.history.on_change = lambda: self.schedule(self.tray.refresh)
         self.hotkey = HotkeyManager(self.root, self._on_hotkey)
         self.repeat_hotkey = HotkeyManager(self.root, self._on_repeat_hotkey, hotkey_id=2)
+        self.launcher_hotkey = HotkeyManager(self.root, self._on_launcher_hotkey, hotkey_id=3)
         self._last_action: dict | None = None
         self.pending_update: ReleaseInfo | None = None
         self._lock = threading.Lock()
@@ -81,6 +85,7 @@ class EscribaApp:
         self.tray.start()
         SplashBanner(self.root)
         self.root.after(500, lambda: self._start_hotkeys(config))
+        self.root.after(2500, self.launcher.preload_apps)
         if is_wayland():
             self.root.after(2200, self._notify_wayland)
         # Primer arranque: sin proveedor configurado, guiar al usuario a Configuración.
@@ -95,6 +100,12 @@ class EscribaApp:
         rep = (config.get("repeat_hotkey") or DEFAULT_REPEAT_HOTKEY or "").strip()
         if rep:
             self.repeat_hotkey.start(rep)
+        launcher_hk = config.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+        if launcher_hk is None:
+            launcher_hk = DEFAULT_LAUNCHER_HOTKEY
+        launcher_hk = str(launcher_hk).strip()
+        if launcher_hk:
+            self.launcher_hotkey.start(launcher_hk)
 
     def _notify_wayland(self):
         has_wl_copy, has_wtype = has_wayland_tools()
@@ -209,10 +220,16 @@ class EscribaApp:
             action=(tr("update.open_download"), lambda: webbrowser.open(info.html_url)),
         )
 
-    def reload_hotkey(self, hotkey: str | None = None, repeat_hotkey: str | None = None):
+    def reload_hotkey(
+        self,
+        hotkey: str | None = None,
+        repeat_hotkey: str | None = None,
+        launcher_hotkey: str | None = None,
+    ):
         """Reinicia los listeners de atajos globales con las nuevas combinaciones."""
         self.hotkey.stop()
         self.repeat_hotkey.stop()
+        self.launcher_hotkey.stop()
         self.tray.update_hotkey()
 
         def _restart():
@@ -224,6 +241,15 @@ class EscribaApp:
             ) or ""
             if rep.strip():
                 self.repeat_hotkey.start(rep.strip())
+            if launcher_hotkey is None:
+                lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+                if lhk is None:
+                    lhk = DEFAULT_LAUNCHER_HOTKEY
+            else:
+                lhk = launcher_hotkey
+            lhk = str(lhk).strip()
+            if lhk:
+                self.launcher_hotkey.start(lhk)
 
         self.root.after(120, _restart)
 
@@ -255,6 +281,9 @@ class EscribaApp:
     def open_config(self):
         self.config_window.show()
 
+    def open_launcher(self):
+        self.launcher.show()
+
     def open_about(self):
         self.about_window.show()
 
@@ -273,8 +302,10 @@ class EscribaApp:
     def quit_app(self):
         self.hotkey.stop()
         self.repeat_hotkey.stop()
+        self.launcher_hotkey.stop()
         self.tray.stop()
         self.floating_menu.hide()
+        self.launcher.hide()
         self.tooltip.hide()
         release_single_instance()
         try:
@@ -283,6 +314,17 @@ class EscribaApp:
         except Exception:
             pass
         os._exit(0)
+
+    def _on_launcher_hotkey(self, error=False):
+        """Ejecutado al detectar el atajo del lanzador (Alt+Space por defecto)."""
+        if error:
+            lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+            if lhk is None:
+                lhk = DEFAULT_LAUNCHER_HOTKEY
+            lbl = format_hotkey_label(lhk) if str(lhk).strip() else tr("hotkey.launcher_fallback")
+            self.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            return
+        self.schedule(self.launcher.toggle)
 
     def _on_hotkey(self, error=False):
         """Ejecutado al detectar el atajo global."""
