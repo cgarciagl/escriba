@@ -15,7 +15,7 @@
 
 ---
 
-**Escriba** se ejecuta de forma silenciosa en la bandeja del sistema (o barra de menús en macOS) y se activa desde cualquier aplicación mediante un atajo global (`Win+Alt+E` en Windows, `⌃⌘E` en macOS, `Ctrl+Alt+E` en Linux, configurable).
+**Escriba** se ejecuta de forma silenciosa en la bandeja del sistema (o barra de menús en macOS) y se activa desde cualquier aplicación mediante un atajo global (`Win+Alt+E` en Windows, `⌃⌘E` en macOS, `Ctrl+Alt+E` en Linux, configurable), además de incluir un **lanzador rápido universal** (`Alt+Space`) para abrir programas instalados o portables, hacer cálculos aritméticos, ejecutar comandos del sistema y consultar la IA al instante.
 
 Selecciona un texto para transformarlo con acciones predefinidas o instrucciones libres —o invócalo **sin selección** para redactar desde cero—, previsualiza la respuesta en *streaming*, compara los cambios línea a línea, refínala con ajustes iterativos y sustituye el texto original con un solo atajo.
 
@@ -36,6 +36,16 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
       <sub><b>Filtrado instantáneo</b>: insensible a acentos y mayúsculas</sub><br><br>
       <img src="docs/capturas/menu-instruccion.png" alt="Menú usando el texto escrito como instrucción libre" width="360"><br>
       <sub><b>Instrucción libre</b>: cualquier texto se ejecuta como prompt</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/capturas/lanzador.png" alt="Lanzador rápido abierto con Alt+Space mostrando apps frecuentes, portables y comandos del sistema" width="380"><br>
+      <sub><b>Lanzador rápido (<code>Alt+Space</code>)</b>: abre programas instalados o portables, calcula y ejecuta comandos del sistema</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/capturas/lanzador-ia.png" alt="Lanzador rápido generando un comando de PowerShell inline con Gemini" width="380"><br>
+      <sub><b>IA inline en el lanzador</b>: <code>?</code> preguntas, <code>cmd</code> comandos de terminal, <code>tr</code> traducir, <code>clip</code> portapapeles, <code>/</code> acciones</sub>
     </td>
   </tr>
   <tr>
@@ -76,8 +86,8 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
       <sub><b>Editor de acciones</b>: crea, reordena, importa y exporta acciones con modo, apps, temperatura y modelo</sub>
     </td>
     <td align="center" valign="top">
-      <img src="docs/capturas/configuracion-general.png" alt="Pestaña General con atajo global, Repetir última, streaming, pegado enriquecido, historial y actualizaciones" width="360"><br>
-      <sub><b>Ajustes generales</b>: atajos, pegado enriquecido, historial persistente y actualizaciones</sub>
+      <img src="docs/capturas/configuracion-general.png" alt="Pestaña General con idioma, atajos, lanzador y portables, streaming, pegado enriquecido, historial y actualizaciones" width="360"><br>
+      <sub><b>Ajustes generales</b>: idioma, atajos, lanzador y portables, pegado enriquecido, historial persistente y actualizaciones</sub>
     </td>
   </tr>
 </table>
@@ -88,12 +98,24 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
 
 ### Flujo de escritura
 * ⌨️ **Atajo global configurable**: `Win+Alt+E` (Windows), `⌃⌘E` (macOS) o `Ctrl+Alt+E` (Linux), más un segundo atajo opcional para **repetir la última acción** sin abrir el menú.
-* 🚀 **Lanzador de aplicaciones y comandos del sistema (`Alt+Space`)**: pulsa `Alt+Space` (personalizable en **Configuración → General**) para abrir programas instalados (con índice en disco o modo solo manual para programas portables), evaluar operaciones aritméticas (`2+2`, `1500*1.16`, `sqrt(144)` — `Enter` copia el resultado) o ejecutar comandos del sistema (**Apagar equipo**, **Reiniciar equipo**, **Suspender**, **Bloquear pantalla**, **Cerrar sesión**) con confirmación integrada.
 * ✍️ **Con selección o desde cero**: si seleccionas texto, Escriba lo transforma; si no, entra en **modo redacción** para escribir correos, listas de tareas o lo que le pidas, y lo pega donde está el cursor.
 * 🧩 **Se adapta a la app activa**: puedes tener acciones que solo aparecen (y suben al principio) en ciertas aplicaciones, como Outlook o VS Code.
 * ★ **Tus acciones favoritas primero**: las más usadas suben arriba, recuerda tus últimas instrucciones libres y puedes guardarlas como acción con **★ Guardar** (`Ctrl+S`/`⌘S`).
 * 🔎 **Búsqueda instantánea e instrucción libre**: filtra sin importar acentos ni mayúsculas, o escribe cualquier instrucción (`Shift+Enter` para varias líneas).
 * ⚡ **Sustitución automática**: las acciones que lo tengan activado pegan el resultado directamente, sin ventana intermedia.
+
+### Lanzador rápido (`Alt+Space`)
+* 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso.
+* 💾 **Índice en disco y modo solo manual**: guarda el índice en `launcher_cache.json` por 24 h para arrancar al instante; en **Configuración → General** puedes desactivar el indexado automático si prefieres usar solo los programas que agregues manualmente.
+* ◆ **Programas portables y personalizados**: agrega cualquier `.exe`, `.bat`, `.cmd` o `.lnk` desde **Configuración → General → Portables…** con argumentos opcionales y directorio de trabajo (`cwd`) automático.
+* 🧮 **Calculadora aritmética integrada**: escribe operaciones como `1500 * 1.16`, `(45 + 15) / 3`, `2^10` o `sqrt(144)` y pulsa `Enter` para copiar el resultado directo al portapapeles.
+* ⏻ **Comandos del sistema (bilingües)**: ejecuta **Apagar equipo** (`apagar` / `shutdown`), **Reiniciar equipo** (`reiniciar` / `restart` / `reboot`), **Suspender** (`suspender` / `sleep`), **Bloquear pantalla** (`bloquear` / `lock`) o **Cerrar sesión** (`cerrar sesión` / `sign out`), con confirmación integrada (`Enter` confirmar, `Esc` cancelar) en acciones críticas.
+* ⚡ **Comandos de IA integrados**:
+  * `? <pregunta>` / `ai <pregunta>` (o cualquier consulta sin coincidencias): responde en **streaming inline** dentro del mismo lanzador (`Enter` copia, `Tab` abre en la ventana de resultados, `Shift+Enter` abre directo en ventana completa).
+  * `cmd <tarea>` / `> <tarea>`: genera el comando exacto para tu terminal (PowerShell/CMD/Git en Windows, zsh en macOS, bash en Linux) listo para copiar.
+  * `tr [idioma] <texto>`: traducción rápida al vuelo (`tr hola mundo`, `tr fr buenos días`).
+  * `clip <instrucción>`: procesa con IA el texto que ya tienes en el portapapeles.
+  * `/<filtro>`: ejecuta tus acciones de redacción de `actions.json` directamente.
 
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.

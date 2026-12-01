@@ -15,7 +15,7 @@
 
 ---
 
-**Escriba** runs quietly in the system tray (or menu bar on macOS) and opens from any application via a global shortcut (`Win+Alt+E` on Windows, `⌃⌘E` on macOS, `Ctrl+Alt+E` on Linux — all customizable).
+**Escriba** runs quietly in the system tray (or menu bar on macOS) and opens from any application via a global shortcut (`Win+Alt+E` on Windows, `⌃⌘E` on macOS, `Ctrl+Alt+E` on Linux — all customizable), plus a built-in **universal quick launcher** (`Alt+Space`) for apps, portable executables, arithmetic calculations, system power commands, and instant AI queries.
 
 Select text to transform it with built-in actions or free-form instructions — or invoke it **without a selection** to draft from scratch — preview the response live with *streaming*, compare changes line by line, refine iteratively, and replace the original text with a single shortcut.
 
@@ -38,6 +38,16 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
       <sub><b>Instant filtering</b>: accent- and case-insensitive</sub><br><br>
       <img src="docs/capturas/en/menu-custom.png" alt="Menu using typed text as a free-form instruction" width="360"><br>
       <sub><b>Custom instruction</b>: any typed text runs as a prompt</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/capturas/en/launcher.png" alt="Quick Launcher opened with Alt+Space showing frequent apps, portable apps, and system commands" width="380"><br>
+      <sub><b>Quick Launcher (<code>Alt+Space</code>)</b>: launch installed or portable apps, calculate, and run system commands</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/capturas/en/launcher-ai.png" alt="Quick Launcher generating a PowerShell command inline with Gemini" width="380"><br>
+      <sub><b>Inline AI in the launcher</b>: <code>?</code> quick answers, <code>cmd</code> terminal commands, <code>tr</code> translate, <code>clip</code> clipboard, <code>/</code> actions</sub>
     </td>
   </tr>
   <tr>
@@ -78,8 +88,8 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
       <sub><b>Action editor</b>: create, reorder, import, and export actions with mode, apps, temperature, and model</sub>
     </td>
     <td align="center" valign="top">
-      <img src="docs/capturas/en/settings-general.png" alt="General tab with language selector, global shortcut, Repeat last, streaming, rich paste, history, and updates" width="360"><br>
-      <sub><b>General settings</b>: language, shortcuts, rich paste, persistent history, and updates</sub>
+      <img src="docs/capturas/en/settings-general.png" alt="General tab with language selector, shortcuts, launcher settings, streaming, rich paste, history, and updates" width="360"><br>
+      <sub><b>General settings</b>: language, shortcuts, launcher & portable apps, rich paste, persistent history, and updates</sub>
     </td>
   </tr>
 </table>
@@ -96,7 +106,19 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
 * ★ **Favorites first**: frequently used actions rise to the top, recent custom prompts are remembered, and you can save any prompt with **★ Save** (`Ctrl+S`/`⌘S`).
 * 🔎 **Instant search & free-form prompts**: accent- and case-insensitive filtering, or type any instruction (`Shift+Enter` for multiline).
 * ⚡ **Auto-replace**: actions with `auto_replace` enabled paste the result directly without opening the result window.
-* 🚀 **App & system launcher (`Alt+Space`)**: press `Alt+Space` (customizable in **Settings → General**) to search and launch installed programs (with disk cache and optional manual-only mode for portable apps), evaluate arithmetic expressions (`2+2`, `1500*1.16`, `sqrt(144)` — Enter copies the result), or run system commands (**Shut down**, **Restart**, **Sleep**, **Lock**, **Sign out**) with inline confirmation.
+
+### Quick Launcher (`Alt+Space`)
+* 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking.
+* 💾 **Fast disk cache & manual-only mode**: caches the app index in `launcher_cache.json` for 24 h so startup is instant; optionally uncheck automatic indexing in **Settings → General** to use only apps you add manually.
+* ◆ **Portable & custom programs**: add any `.exe`, `.bat`, `.cmd`, or `.lnk` via **Settings → General → Portable…** with optional arguments and automatic working directory (`cwd`).
+* 🧮 **Built-in arithmetic calculator**: type expressions like `1500 * 1.16`, `(45 + 15) / 3`, `2^10`, or `sqrt(144)` and press `Enter` to copy the result straight to the clipboard.
+* ⏻ **System commands (bilingual)**: run **Shut down** (`shutdown` / `apagar`), **Restart** (`restart` / `reboot` / `reiniciar`), **Sleep** (`sleep` / `suspender`), **Lock** (`lock` / `bloquear`), or **Sign out** (`sign out` / `cerrar sesión`), with an inline confirmation bar (`Enter` to confirm, `Esc` to cancel) for destructive actions.
+* ⚡ **Built-in AI commands**:
+  * `? <question>` / `ai <question>` (or any unmatched query): streams a concise answer **inline** inside the launcher (`Enter` copies, `Tab` expands to the full Result window, `Shift+Enter` opens the full window directly).
+  * `cmd <task>` / `> <task>`: generates the exact terminal command (PowerShell/CMD/Git on Windows, zsh on macOS, bash on Linux) ready to copy.
+  * `tr [lang] <text>`: instant translation (`tr hola mundo`, `tr fr good morning`).
+  * `clip <instruction>`: processes whatever is currently in your clipboard with AI.
+  * `/<filter>`: launches your compose actions from `actions.json` directly.
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.

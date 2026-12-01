@@ -39,7 +39,7 @@ configure_styles(root)
 from history import History  # noqa: E402
 from ui_common import ThinkingWindow, TooltipNotification  # noqa: E402
 from ui_config import ConfigWindow  # noqa: E402
-from ui_menu import FloatingMenu  # noqa: E402
+from ui_menu import FloatingMenu, LauncherWindow  # noqa: E402
 from ui_result import ResultWindow  # noqa: E402
 
 OUT_DIR = args.out
@@ -151,4 +151,41 @@ with patch("ui_config.StartupManager.is_enabled", return_value=False):
     shot(cw.window, "11_config_acciones")
     nb.select(3)
     shot(cw.window, "12_config_general")
+    cw._close()
+
+# Lanzador rápido (Alt+Space)
+cfg.ConfigManager._cache.update({
+    "launcher_index_installed": True,
+    "launcher_usage": {"app:visual studio code": 5, "custom:heidisql portable": 3, "app:google chrome": 2},
+    "launcher_custom_apps": [
+        {"name": "HeidiSQL Portable", "target": r"D:\Portables\HeidiSQL\heidisql.exe"},
+    ],
+})
+_sample_apps = [
+    {"id": "app:visual studio code", "name": "Visual Studio Code", "target": r"C:\VSCode\Code.exe", "kind": "app", "subtitle": "Visual Studio Code", "keywords": "ide editor"},
+    {"id": "app:google chrome", "name": "Google Chrome", "target": r"C:\Chrome\chrome.exe", "kind": "app", "subtitle": "Google Chrome", "keywords": "browser"},
+    {"id": "app:windows terminal", "name": "Windows Terminal", "target": "Microsoft.WindowsTerminal!App", "kind": "uwp", "subtitle": "Windows App", "keywords": "terminal"},
+]
+_cmd_query = "cmd find files larger than 100MB" if args.lang == "en" else "cmd buscar archivos mayores a 100MB"
+_cmd_ans = "Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB } | Select-Object FullName, Length"
+
+with (
+    patch("ui_menu.get_foreground_window", return_value=1),
+    patch("ui_menu.get_foreground_app_name", return_value=""),
+    patch("ui_menu.bring_app_to_front"),
+    patch("ui_menu.is_ready", return_value=True),
+    patch("ui_menu.generate_text", return_value=(_cmd_ans, "Gemini", "gemini-3.5-flash-lite")),
+    patch("ui_menu.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+):
+    launcher = LauncherWindow(app, cache_path=os.path.join(_tmp_cfg_dir, "launcher_cache.json"))
+    launcher._apps_cache = _sample_apps
+    launcher._apps_loaded_at = 10**12
+    launcher.show()
+    launcher.window.geometry("+300+40")
+    shot(launcher.window, "13_lanzador")
+    launcher.search_var.set(_cmd_query)
+    launcher._on_query_change()
+    launcher._on_enter()
+    shot(launcher.window, "14_lanzador_ia")
+    launcher.hide()
 print("ok")
