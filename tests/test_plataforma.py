@@ -274,5 +274,19 @@ class TestLauncherBackend:
         assert mock_popen.call_args[0][0] == [str(portable), "--portable", "--lang", "es"]
         assert mock_popen.call_args.kwargs["cwd"] == str(tmp_path)
 
+    def test_launch_app_windows_as_admin_uses_shellexecute_runas(self, tmp_path, monkeypatch):
+        import ctypes
+
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+        exe = tmp_path / "wt.exe"
+        exe.write_text("", encoding="utf-8")
+
+        mock_shell = MagicMock(return_value=42)
+        monkeypatch.setattr(ctypes.windll.shell32, "ShellExecuteW", mock_shell, raising=False)
+        plataforma.launch_app({"name": "Terminal", "target": str(exe), "kind": "app"}, as_admin=True)
+        mock_shell.assert_called_once_with(None, "runas", str(exe), None, str(tmp_path), 1)
+
+
 
 

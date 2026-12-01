@@ -108,10 +108,12 @@ Natively compatible with **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-flash`
 * ⚡ **Auto-replace**: actions with `auto_replace` enabled paste the result directly without opening the result window.
 
 ### Quick Launcher (`Alt+Space`)
-* 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking.
+* 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking. Press **`Ctrl+Shift+Enter`** on Windows to **Run as Administrator** (UAC).
 * 💾 **Fast disk cache**: caches the app index in `launcher_cache.json` for 24 h so startup is instant, with a **Refresh applications** (`refresh` / `recargar`) command whenever you install something new.
 * ◆ **Portable & custom programs**: add any `.exe`, `.bat`, `.cmd`, or `.lnk` via **Settings → General → Portable…** with optional arguments and automatic working directory (`cwd`).
+* 🌐 **Web search & direct URLs**: search instantly with `g <query>` (Google), `yt <query>` (YouTube), `gh <query>` (GitHub), `w <query>` (Wikipedia), or type any URL (`github.com`, `localhost:3000`) to open it in your default browser.
 * 🧮 **Built-in arithmetic calculator**: type expressions like `1500 * 1.16`, `(45 + 15) / 3`, `2^10`, or `sqrt(144)` and press `Enter` to copy the result straight to the clipboard.
+* ✦ **Offline quick utilities**: `uuid` (UUID v4), `pass` / `pass 20` (secure random password), `b64 <text>` / `b64d <text>` (Base64 encode/decode), and `ts` / `ts 1700000000` (current or converted Unix timestamp) — `Enter` copies straight to the clipboard.
 * ⏻ **System commands (bilingual)**: run **Shut down** (`shutdown` / `apagar`), **Restart** (`restart` / `reboot` / `reiniciar`), **Sleep** (`sleep` / `suspender`), **Lock** (`lock` / `bloquear`), or **Sign out** (`sign out` / `cerrar sesión`), with an inline confirmation bar (`Enter` to confirm, `Esc` to cancel) for destructive actions.
 * ⚡ **Built-in AI commands**:
   * `? <question>` / `ai <question>` (or any unmatched query): streams a concise answer **inline** inside the launcher (`Enter` copies, `Tab` expands to the full Result window, `Shift+Enter` opens the full window directly).

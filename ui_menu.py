@@ -12,14 +12,22 @@ Escriba — Menú flotante tipo paleta de comandos.
 from __future__ import annotations
 
 import ast
+import base64
 import json
 import math
 import operator
 import os
+import re
+import secrets
+import string
 import threading
 import time
 import tkinter as tk
+import uuid
+import webbrowser
+from datetime import datetime
 from typing import TYPE_CHECKING
+from urllib.parse import quote_plus
 
 import pyperclip
 import ttkbootstrap as tb
@@ -991,6 +999,208 @@ def parse_launcher_ai_query(query: str, actions: list[dict] | None = None) -> li
     return []
 
 
+_DOMAIN_RE = re.compile(
+    r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,24}(?::\d{1,5})?(?:/[^\s]*)?$"
+)
+_LOCALHOST_RE = re.compile(r"^localhost(?::\d{1,5})?(?:/[^\s]*)?$", re.IGNORECASE)
+_NON_WEB_TLDS = {"exe", "lnk", "bat", "cmd", "msi", "app", "py", "js", "ts", "json", "txt", "md", "pdf", "zip"}
+
+
+def parse_launcher_web_query(query: str) -> list[dict]:
+    """Interpreta búsquedas web (`g `, `yt `, `gh `, `w `) y URLs directas."""
+    clean = (query or "").strip()
+    if not clean:
+        return []
+    low = clean.lower()
+
+    engines = (
+        ("g ", "Google", "https://www.google.com/search?q={q}"),
+        ("yt ", "YouTube", "https://www.youtube.com/results?search_query={q}"),
+        ("gh ", "GitHub", "https://github.com/search?q={q}"),
+    )
+    for pref, engine, tpl in engines:
+        if low.startswith(pref):
+            body = clean[len(pref):].strip()
+            if not body:
+                return []
+            return [{
+                "id": f"web:{engine.lower()}",
+                "kind": "web",
+                "icon": "↗",
+                "name": tr("launcher.web_search", engine=engine, query=_truncate(body, 38)),
+                "subtitle": tr("launcher.web_sub"),
+                "url": tpl.format(q=quote_plus(body)),
+                "keywords": "",
+            }]
+
+    if low.startswith("w "):
+        body = clean[2:].strip()
+        if body:
+            lang = ConfigManager.get_language()
+            return [{
+                "id": "web:wikipedia",
+                "kind": "web",
+                "icon": "↗",
+                "name": tr("launcher.web_search", engine="Wikipedia", query=_truncate(body, 38)),
+                "subtitle": tr("launcher.web_sub"),
+                "url": f"https://{lang}.wikipedia.org/wiki/Special:Search?search={quote_plus(body)}",
+                "keywords": "",
+            }]
+        return []
+
+    if " " not in clean:
+        if low.startswith(("http://", "https://")):
+            return [{
+                "id": "web:url",
+                "kind": "web",
+                "icon": "↗",
+                "name": tr("launcher.web_open", url=_truncate(clean, 44)),
+                "subtitle": tr("launcher.web_sub"),
+                "url": clean,
+                "keywords": "",
+            }]
+        if _LOCALHOST_RE.match(clean):
+            return [{
+                "id": "web:url",
+                "kind": "web",
+                "icon": "↗",
+                "name": tr("launcher.web_open", url=_truncate(clean, 44)),
+                "subtitle": tr("launcher.web_sub"),
+                "url": f"http://{clean}",
+                "keywords": "",
+            }]
+        if _DOMAIN_RE.match(clean):
+            host = clean.split("/", 1)[0].split(":", 1)[0]
+            tld = host.rsplit(".", 1)[-1].lower()
+            if tld not in _NON_WEB_TLDS:
+                return [{
+                    "id": "web:url",
+                    "kind": "web",
+                    "icon": "↗",
+                    "name": tr("launcher.web_open", url=_truncate(clean, 44)),
+                    "subtitle": tr("launcher.web_sub"),
+                    "url": f"https://{clean}",
+                    "keywords": "",
+                }]
+    return []
+
+
+def _generate_secure_password(length: int = 16) -> str:
+    length = max(8, min(64, int(length)))
+    symbols = "!@#$%&*_-+=?"
+    pools = (string.ascii_uppercase, string.ascii_lowercase, string.digits, symbols)
+    chars = [secrets.choice(p) for p in pools]
+    all_chars = "".join(pools)
+    chars.extend(secrets.choice(all_chars) for _ in range(length - len(chars)))
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
+def parse_launcher_utility_query(query: str) -> list[dict]:
+    """Utilerías rápidas 100 % offline: `uuid`, `pass [n]`, `b64 `, `b64d `, `ts [num]`."""
+    clean = (query or "").strip()
+    if not clean:
+        return []
+    low = clean.lower()
+
+    if low == "uuid":
+        val = str(uuid.uuid4())
+        return [{
+            "id": "util:uuid",
+            "kind": "util",
+            "icon": "✦",
+            "name": val,
+            "value": val,
+            "subtitle": tr("launcher.util_uuid_sub"),
+            "keywords": "",
+        }]
+
+    if low in ("pass", "pwd") or low.startswith(("pass ", "pwd ")):
+        parts = clean.split()
+        length = 16
+        if len(parts) == 2 and parts[1].isdigit():
+            length = max(8, min(64, int(parts[1])))
+        elif len(parts) > 1:
+            return []
+        val = _generate_secure_password(length)
+        return [{
+            "id": "util:pass",
+            "kind": "util",
+            "icon": "✦",
+            "name": val,
+            "value": val,
+            "subtitle": tr("launcher.util_pass_sub", length=length),
+            "keywords": "",
+        }]
+
+    if low.startswith("b64 "):
+        body = clean[4:]
+        if body:
+            val = base64.b64encode(body.encode("utf-8")).decode("ascii")
+            return [{
+                "id": "util:b64",
+                "kind": "util",
+                "icon": "✦",
+                "name": _truncate(val, 48),
+                "value": val,
+                "subtitle": tr("launcher.util_b64_sub"),
+                "keywords": "",
+            }]
+        return []
+
+    if low.startswith("b64d "):
+        body = clean[5:].strip()
+        if body:
+            try:
+                pad = (-len(body)) % 4
+                val = base64.b64decode(body + ("=" * pad), validate=True).decode("utf-8")
+                return [{
+                    "id": "util:b64d",
+                    "kind": "util",
+                    "icon": "✦",
+                    "name": _truncate(val, 48),
+                    "value": val,
+                    "subtitle": tr("launcher.util_b64d_sub"),
+                    "keywords": "",
+                }]
+            except Exception:
+                return []
+        return []
+
+    if low in ("ts", "epoch") or low.startswith(("ts ", "epoch ")):
+        parts = clean.split()
+        if len(parts) == 1:
+            now_ts = int(time.time())
+            human = datetime.fromtimestamp(now_ts).strftime("%Y-%m-%d %H:%M:%S")
+            return [{
+                "id": "util:ts",
+                "kind": "util",
+                "icon": "✦",
+                "name": str(now_ts),
+                "value": str(now_ts),
+                "subtitle": tr("launcher.util_ts_now_sub", human=human),
+                "keywords": "",
+            }]
+        if len(parts) == 2:
+            try:
+                num = float(parts[1])
+                sec = num / 1000.0 if abs(num) >= 1e12 else num
+                human = datetime.fromtimestamp(sec).strftime("%Y-%m-%d %H:%M:%S")
+                return [{
+                    "id": "util:ts_conv",
+                    "kind": "util",
+                    "icon": "✦",
+                    "name": human,
+                    "value": human,
+                    "subtitle": tr("launcher.util_ts_conv_sub", ts=parts[1]),
+                    "keywords": "",
+                }]
+            except Exception:
+                return []
+
+    return []
+
+
 def filter_launcher_items(
     apps: list[dict],
     system_commands: list[dict],
@@ -1000,7 +1210,7 @@ def filter_launcher_items(
     actions: list[dict] | None = None,
     allow_ai_fallback: bool = False,
 ) -> list[dict]:
-    """Filtra y ordena apps, comandos del sistema, calculadora y comandos de IA."""
+    """Filtra y ordena apps, comandos del sistema, calculadora, web, utilerías e IA."""
     usage = usage if isinstance(usage, dict) else {}
     clean = (query or "").strip()
     if not clean:
@@ -1033,6 +1243,14 @@ def filter_launcher_items(
     ai_items = parse_launcher_ai_query(clean, actions=actions)
     if ai_items:
         return ai_items[:limit]
+
+    web_items = parse_launcher_web_query(clean)
+    if web_items:
+        return web_items[:limit]
+
+    util_items = parse_launcher_utility_query(clean)
+    if util_items:
+        return util_items[:limit]
 
     calc_val = evaluate_math_expression(clean)
     prefix_items: list[dict] = []
@@ -1389,6 +1607,8 @@ class LauncherWindow:
         self.input.bind("<Return>", stop(self._on_enter))
         self.input.bind("<KP_Enter>", stop(self._on_enter))
         self.input.bind("<Shift-Return>", stop(self._on_shift_enter))
+        self.input.bind("<Control-Shift-Return>", stop(self._on_admin_enter))
+        self.input.bind("<Control-Shift-KP_Enter>", stop(self._on_admin_enter))
         self.input.bind("<Tab>", stop(self._on_tab))
         self.input.bind("<Escape>", stop(self._on_escape))
         self.input.bind("<KeyRelease>", lambda e: self._on_query_change())
@@ -1485,9 +1705,15 @@ class LauncherWindow:
         kind = item.get("kind")
         is_sys = kind == "system"
         is_calc = kind == "calc"
+        is_util = kind == "util"
+        is_web = kind == "web"
         is_ai = kind in ("ai_ask", "ai_cmd", "ai_clip", "ai_tr", "ai_action")
+        is_mono = is_calc or is_util
         icon = item.get("icon") or "▸"
-        icon_fg = _FM_DANGER if item.get("confirm") else (_FM_ACCENT if (is_sys or is_calc or is_ai) else _FM_ACCENT_TEXT)
+        icon_fg = (
+            _FM_DANGER if item.get("confirm")
+            else (_FM_ACCENT if (is_sys or is_calc or is_ai or is_web or is_util) else _FM_ACCENT_TEXT)
+        )
         icon_lbl = tk.Label(row, text=icon, width=2, font=(UI_FONT, 12, "bold" if is_calc else "normal"),
                             bg=_FM_BG, fg=icon_fg)
         icon_lbl.pack(side=LEFT)
@@ -1496,8 +1722,8 @@ class LauncherWindow:
         text_col.pack(side=LEFT, fill=X, expand=True, padx=(6, 8))
         name_lbl = tk.Label(
             text_col, text=_truncate(item.get("name", ""), 48),
-            font=(MONO_FONT if is_calc else UI_FONT, 11 if is_calc else 10,
-                  "bold" if (is_sys or is_calc or is_ai) else "normal"),
+            font=(MONO_FONT if is_mono else UI_FONT, 11 if is_calc else 10,
+                  "bold" if (is_sys or is_calc or is_ai or is_web) else "normal"),
             bg=_FM_BG, fg=_FM_TEXT, anchor=W,
         )
         name_lbl.pack(fill=X)
@@ -1514,6 +1740,8 @@ class LauncherWindow:
             "calc": tr("launcher.badge_calc"),
             "system": tr("launcher.badge_system"),
             "custom": tr("launcher.badge_custom"),
+            "web": tr("launcher.badge_web"),
+            "util": tr("launcher.badge_util"),
             "ai_ask": tr("launcher.badge_ai"),
             "ai_clip": tr("launcher.badge_ai"),
             "ai_cmd": tr("launcher.badge_cmd"),
@@ -1594,6 +1822,11 @@ class LauncherWindow:
             self._confirm_pending()
             return
         self._run_index(self._sel, force_window=True)
+
+    def _on_admin_enter(self):
+        if self._inline_data is not None or self._pending_confirm is not None:
+            return
+        self._run_index(self._sel, as_admin=True)
 
     def _on_tab(self):
         if self._inline_data is not None:
@@ -1698,14 +1931,14 @@ class LauncherWindow:
         except Exception:
             pass
 
-    def _run_index(self, index: int, force_window: bool = False):
+    def _run_index(self, index: int, force_window: bool = False, as_admin: bool = False):
         if not (0 <= index < len(self._items)):
             return
         item = self._items[index]
         if item.get("kind") == "system" and item.get("confirm"):
             self._show_confirm(item)
             return
-        self._execute_item(item, force_window=force_window)
+        self._execute_item(item, force_window=force_window, as_admin=as_admin)
 
     def _build_ai_request(self, item: dict) -> tuple[str, str, str, dict]:
         """Devuelve (system_prompt, user_text, label, kwargs) para un ítem de IA del lanzador."""
@@ -1840,7 +2073,7 @@ class LauncherWindow:
 
         threading.Thread(target=task, daemon=True).start()
 
-    def _execute_item(self, item: dict, force_window: bool = False):
+    def _execute_item(self, item: dict, force_window: bool = False, as_admin: bool = False):
         kind = item.get("kind")
 
         if kind in ("ai_ask", "ai_cmd", "ai_tr"):
@@ -1917,7 +2150,18 @@ class LauncherWindow:
             return
 
         self.hide()
-        if kind == "calc":
+        if kind == "web":
+            url = str(item.get("url") or "").strip()
+            if url:
+                try:
+                    webbrowser.open(url)
+                except Exception as exc:
+                    self.app.tooltip.show(
+                        tr("launcher.launch_error", name=url, error=exc),
+                        "danger",
+                    )
+            return
+        if kind in ("calc", "util"):
             value = str(item.get("value") or "")
             if value:
                 self._copy_text(value)
@@ -1940,7 +2184,7 @@ class LauncherWindow:
 
         self._record_usage(item["id"])
         try:
-            launch_app(item)
+            launch_app(item, as_admin=as_admin)
         except Exception as exc:
             self.app.tooltip.show(
                 tr("launcher.launch_error", name=item.get("name", ""), error=exc),

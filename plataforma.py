@@ -792,7 +792,7 @@ def discover_installed_apps() -> list[dict]:
     return _discover_linux_apps()
 
 
-def launch_app(app_entry: dict) -> None:
+def launch_app(app_entry: dict, as_admin: bool = False) -> None:
     """Abre una aplicación descubierta o un programa portable/personalizado."""
     target = str(app_entry.get("target") or "").strip()
     if not target:
@@ -807,6 +807,15 @@ def launch_app(app_entry: dict) -> None:
             )
             return
         cwd = os.path.dirname(target) if os.path.isfile(target) else None
+        if as_admin:
+            import ctypes as _ctypes
+
+            ret = _ctypes.windll.shell32.ShellExecuteW(
+                None, "runas", target, raw_args or None, cwd or None, 1
+            )
+            if isinstance(ret, int) and ret <= 32 and ret != 5:
+                raise OSError(f"ShellExecuteW(runas) falló con código {ret}")
+            return
         if raw_args:
             extra_args = shlex.split(raw_args, posix=False)
             subprocess.Popen([target, *extra_args], cwd=cwd or None)

@@ -105,10 +105,12 @@ Compatible de forma nativa con **Google Gemini** (`gemini-3.5-flash-lite`, `2.5-
 * ⚡ **Sustitución automática**: las acciones que lo tengan activado pegan el resultado directamente, sin ventana intermedia.
 
 ### Lanzador rápido (`Alt+Space`)
-* 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso.
+* 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso. Pulsa **`Ctrl+Shift+Enter`** en Windows para **Ejecutar como Administrador** (UAC).
 * 💾 **Índice rápido en disco**: guarda el índice en `launcher_cache.json` por 24 h para arrancar al instante, con el comando **Recargar aplicaciones** (`recargar` / `refresh`) cuando instales algo nuevo.
 * ◆ **Programas portables y personalizados**: agrega cualquier `.exe`, `.bat`, `.cmd` o `.lnk` desde **Configuración → General → Portables…** con argumentos opcionales y directorio de trabajo (`cwd`) automático.
+* 🌐 **Búsquedas web y URLs directas**: busca al instante con `g <texto>` (Google), `yt <texto>` (YouTube), `gh <texto>` (GitHub), `w <texto>` (Wikipedia) o escribe cualquier URL (`github.com`, `localhost:3000`) para abrirla en el navegador.
 * 🧮 **Calculadora aritmética integrada**: escribe operaciones como `1500 * 1.16`, `(45 + 15) / 3`, `2^10` o `sqrt(144)` y pulsa `Enter` para copiar el resultado directo al portapapeles.
+* ✦ **Utilerías rápidas 100 % offline**: `uuid` (UUID v4), `pass` / `pass 20` (contraseña segura aleatoria), `b64 <texto>` / `b64d <texto>` (codificar/decodificar Base64) y `ts` / `ts 1700000000` (timestamp Unix actual o convertido a fecha) — `Enter` copia directo al portapapeles.
 * ⏻ **Comandos del sistema (bilingües)**: ejecuta **Apagar equipo** (`apagar` / `shutdown`), **Reiniciar equipo** (`reiniciar` / `restart` / `reboot`), **Suspender** (`suspender` / `sleep`), **Bloquear pantalla** (`bloquear` / `lock`) o **Cerrar sesión** (`cerrar sesión` / `sign out`), con confirmación integrada (`Enter` confirmar, `Esc` cancelar) en acciones críticas.
 * ⚡ **Comandos de IA integrados**:
   * `? <pregunta>` / `ai <pregunta>` (o cualquier consulta sin coincidencias): responde en **streaming inline** dentro del mismo lanzador (`Enter` copia, `Tab` abre en la ventana de resultados, `Shift+Enter` abre directo en ventana completa).

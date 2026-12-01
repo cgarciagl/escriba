@@ -757,6 +757,62 @@ class TestLauncherWindow:
             assert mock_start.call_args[0][2] == "listar archivos"
             assert mock_start.call_args.kwargs.get("strip_markdown") is True
 
+    def test_launcher_web_searches_and_urls(self, app, tmp_path):
+        from ui_menu import LauncherWindow, parse_launcher_web_query
+
+        assert parse_launcher_web_query("g python asyncio")[0]["url"] == "https://www.google.com/search?q=python+asyncio"
+        assert "youtube.com/results" in parse_launcher_web_query("yt lo-fi")[0]["url"]
+        assert "github.com/search" in parse_launcher_web_query("gh escriba")[0]["url"]
+        assert "wikipedia.org" in parse_launcher_web_query("w alan turing")[0]["url"]
+        assert parse_launcher_web_query("github.com/cgarciagl")[0]["url"] == "https://github.com/cgarciagl"
+        assert parse_launcher_web_query("localhost:3000")[0]["url"] == "http://localhost:3000"
+        assert parse_launcher_web_query("notepad.exe") == []
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("g python")
+        launcher._on_query_change()
+        _pump(app.root)
+        with patch("ui_menu.webbrowser.open") as mock_open:
+            launcher._on_enter()
+        mock_open.assert_called_once_with("https://www.google.com/search?q=python")
+
+    def test_launcher_offline_utilities_and_admin_enter(self, app, tmp_path):
+        from ui_menu import LauncherWindow, parse_launcher_utility_query
+
+        u = parse_launcher_utility_query("uuid")[0]
+        assert u["kind"] == "util" and len(u["value"]) == 36
+
+        p = parse_launcher_utility_query("pass 20")[0]
+        assert p["kind"] == "util" and len(p["value"]) == 20
+
+        enc = parse_launcher_utility_query("b64 hola")[0]
+        assert enc["value"] == "aG9sYQ=="
+        dec = parse_launcher_utility_query("b64d aG9sYQ==")[0]
+        assert dec["value"] == "hola"
+
+        ts_now = parse_launcher_utility_query("ts")[0]
+        assert ts_now["value"].isdigit()
+        ts_conv = parse_launcher_utility_query("ts 1700000000")[0]
+        assert len(ts_conv["value"]) == 19  # YYYY-MM-DD HH:MM:SS
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+        launcher.show()
+        _pump(app.root)
+        launcher.search_var.set("chrome")
+        launcher._on_query_change()
+        _pump(app.root)
+        with patch("ui_menu.launch_app") as mock_launch:
+            launcher._on_admin_enter()
+        mock_launch.assert_called_once()
+        assert mock_launch.call_args.kwargs["as_admin"] is True
+
+
 
 
 
