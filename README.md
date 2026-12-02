@@ -229,7 +229,7 @@ It runs quietly in the system tray (menu bar on macOS) and works in your email c
 * 🎨 **Vector image annotation editor**: open from the quick bar or tray menu (*Image editor*), paste from the clipboard (`Ctrl+V`), open a file (`Ctrl+O`), or capture a new region from inside the editor.
 * ✏️ **Annotation tools**: **Move/Select** (`V`), **Arrow** (`A`), **Rectangle** (`R`), **Ellipse** (`E`), **Line** (`L`), **Highlighter** (`H`), **Text callout** (`T`, with auto-contrast solid pill option), **Numbered steps** (`N`: `①`, `②`, `③`…), **Blur / Pixelate** (`B` to obfuscate sensitive info), **Freehand pen** (`P`), and **Crop** (`C`).
 * 🛠️ **Full editing controls**: color palette + custom color picker, stroke width, font size, zoom (`Ctrl+wheel`, Fit, `100%`), **Undo/Redo** (`Ctrl+Z`/`Ctrl+Y`), **Copy** (`Ctrl+C`), and **Save** (`Ctrl+S` as PNG, JPEG, WebP, or BMP).
-* ⌨️ **Editor tips**: hold `Shift` while drawing to snap lines/arrows to 45° or keep shapes 1:1. The editor opens with the clipboard image (or empty if there is none) and asks before closing with uncopied/unsaved annotations.
+* ⌨️ **Editor tips**: hold `Shift` while drawing to snap lines/arrows to 45° or keep shapes 1:1. When opened from the tray menu, the editor starts empty (press `Ctrl+V` to paste from the clipboard) and asks before closing with uncopied/unsaved annotations.
 * 🪟 **Windows note (Snipping Tool)**: `Alt+PrintScreen` is used by default to avoid conflicting with the Windows 11 *Snipping Tool* on `PrintScreen`. If you prefer standalone `PrintScreen`, disable *Settings → Accessibility → Keyboard → "Use the Print screen button to open screen capture"* and select `PrintScreen` in *Settings → General*.
 
 ### Result window

@@ -87,6 +87,190 @@ _TOOLS = [
     ("crop", "editor.tool_crop", "c"),
 ]
 
+_TOOL_BY_ID = {tid: (lbl, key) for tid, lbl, key in _TOOLS}
+
+_TOOL_GROUPS = [
+    ("editor.group_select", ["select"]),
+    ("editor.group_draw", ["arrow", "rect", "ellipse", "line", "freehand"]),
+    ("editor.group_annotate", ["highlight", "text", "step", "blur"]),
+    ("editor.group_transform", ["crop"]),
+]
+
+
+def _render_editor_icon(name: str, color: str, size: int = 16) -> Image.Image:
+    """Dibuja un icono vectorial minimalista super-muestreado 4× con antialiasing."""
+    scale = 4
+    s = max(12, int(size)) * scale
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    r, g, b = _hex_to_rgb(color)
+    fg = (r, g, b, 255)
+    soft = (r, g, b, 95)
+    sw = max(2, round(s * 0.095))
+    u = s / 16.0  # unidad en rejilla 16×16
+
+    def pt(x: float, y: float) -> tuple[float, float]:
+        return (x * u, y * u)
+
+    if name == "select":
+        # Puntero de cursor vectorial clásico
+        poly = [pt(3.5, 2.0), pt(3.5, 13.0), pt(6.7, 10.2), pt(9.0, 14.2),
+                pt(10.8, 13.3), pt(8.5, 9.3), pt(12.5, 9.3)]
+        d.polygon(poly, outline=fg, fill=soft)
+        d.line(poly + [poly[0]], fill=fg, width=max(2, round(sw * 0.85)), joint="curve")
+    elif name == "arrow":
+        d.line([pt(3.0, 13.0), pt(12.2, 3.8)], fill=fg, width=sw)
+        d.polygon([pt(13.5, 2.5), pt(8.2, 3.2), pt(12.8, 7.8)], fill=fg)
+    elif name == "rect":
+        d.rounded_rectangle([pt(2.2, 3.4), pt(13.8, 12.6)], radius=1.8 * u, outline=fg, width=sw)
+    elif name == "ellipse":
+        d.ellipse([pt(2.2, 3.0), pt(13.8, 13.0)], outline=fg, width=sw)
+    elif name == "line":
+        d.line([pt(3.0, 13.0), pt(13.0, 3.0)], fill=fg, width=sw)
+        for cx, cy in ((3.0, 13.0), (13.0, 3.0)):
+            d.ellipse([pt(cx - 1.1, cy - 1.1), pt(cx + 1.1, cy + 1.1)], fill=fg)
+    elif name == "highlight":
+        # Rotulador diagonal + banda resaltada debajo
+        d.rectangle([pt(2.0, 12.6), pt(14.0, 14.4)], fill=soft)
+        d.line([pt(2.0, 13.5), pt(14.0, 13.5)], fill=fg, width=max(2, round(sw * 0.75)))
+        body = [pt(5.5, 10.5), pt(11.2, 4.8), pt(13.6, 7.2), pt(7.9, 12.9)]
+        d.polygon(body, fill=soft, outline=fg)
+        d.line(body + [body[0]], fill=fg, width=max(2, round(sw * 0.85)))
+        d.polygon([pt(4.0, 12.0), pt(5.5, 10.5), pt(7.9, 12.9), pt(5.4, 13.1)], fill=fg)
+    elif name == "text":
+        d.line([pt(3.0, 3.2), pt(13.0, 3.2)], fill=fg, width=sw)
+        d.line([pt(8.0, 3.2), pt(8.0, 13.2)], fill=fg, width=sw)
+        d.line([pt(5.8, 13.2), pt(10.2, 13.2)], fill=fg, width=max(2, round(sw * 0.85)))
+        d.line([pt(3.0, 3.2), pt(3.0, 4.8)], fill=fg, width=max(2, round(sw * 0.85)))
+        d.line([pt(13.0, 3.2), pt(13.0, 4.8)], fill=fg, width=max(2, round(sw * 0.85)))
+    elif name == "step":
+        d.ellipse([pt(2.0, 2.0), pt(14.0, 14.0)], outline=fg, width=sw)
+        d.line([pt(8.2, 5.2), pt(8.2, 11.2)], fill=fg, width=sw)
+        d.line([pt(6.5, 6.6), pt(8.2, 5.2)], fill=fg, width=max(2, round(sw * 0.85)))
+        d.line([pt(6.5, 11.2), pt(9.9, 11.2)], fill=fg, width=max(2, round(sw * 0.85)))
+    elif name == "blur":
+        # Mosaico 3×3 ajedrezado
+        cell = 3.4
+        gap = 0.6
+        start = 2.3
+        for row in range(3):
+            for col in range(3):
+                x0 = start + col * (cell + gap)
+                y0 = start + row * (cell + gap)
+                fill = fg if (row + col) % 2 == 0 else soft
+                d.rounded_rectangle(
+                    [pt(x0, y0), pt(x0 + cell, y0 + cell)], radius=0.6 * u, fill=fill
+                )
+    elif name == "freehand":
+        pts = [pt(2.5, 12.2), pt(5.0, 6.0), pt(7.8, 11.2), pt(10.6, 5.2), pt(13.5, 8.8)]
+        d.line(pts, fill=fg, width=sw, joint="curve")
+        for px, py in (pts[0], pts[-1]):
+            rad = sw * 0.45
+            d.ellipse([px - rad, py - rad, px + rad, py + rad], fill=fg)
+    elif name == "crop":
+        # Escuadras de recorte entrelazadas
+        d.line([pt(4.8, 1.8), pt(4.8, 11.2), pt(14.2, 11.2)], fill=fg, width=sw)
+        d.line([pt(1.8, 4.8), pt(11.2, 4.8), pt(11.2, 14.2)], fill=fg, width=sw)
+    elif name == "open":
+        # Carpeta minimalista
+        d.rounded_rectangle([pt(2.0, 4.5), pt(14.0, 13.0)], radius=1.4 * u, outline=fg, width=sw)
+        d.polygon([pt(2.0, 5.2), pt(2.0, 3.2), pt(6.5, 3.2), pt(8.0, 4.8)], fill=fg)
+    elif name == "paste":
+        # Portapapeles minimalista
+        d.rounded_rectangle([pt(3.2, 3.5), pt(12.8, 14.0)], radius=1.4 * u, outline=fg, width=sw)
+        d.rounded_rectangle([pt(5.8, 2.0), pt(10.2, 4.5)], radius=0.9 * u, fill=fg)
+        d.line([pt(5.5, 7.6), pt(10.5, 7.6)], fill=fg, width=max(2, round(sw * 0.75)))
+        d.line([pt(5.5, 10.4), pt(9.5, 10.4)], fill=fg, width=max(2, round(sw * 0.75)))
+    elif name == "capture":
+        # Visor de cámara / captura de región
+        d.rounded_rectangle([pt(2.0, 4.2), pt(14.0, 12.8)], radius=1.6 * u, outline=fg, width=sw)
+        d.polygon([pt(5.5, 4.2), pt(6.6, 2.5), pt(9.4, 2.5), pt(10.5, 4.2)], fill=fg)
+        d.ellipse([pt(5.8, 6.2), pt(10.2, 10.6)], outline=fg, width=sw)
+    elif name == "undo":
+        d.arc([pt(4.0, 5.5), pt(13.2, 13.5)], start=250, end=85, fill=fg, width=sw)
+        d.line([pt(4.0, 6.2), pt(8.8, 6.2)], fill=fg, width=sw)
+        d.polygon([pt(2.2, 6.2), pt(5.8, 3.4), pt(5.8, 9.0)], fill=fg)
+    elif name == "redo":
+        d.arc([pt(2.8, 5.5), pt(12.0, 13.5)], start=95, end=290, fill=fg, width=sw)
+        d.line([pt(7.2, 6.2), pt(12.0, 6.2)], fill=fg, width=sw)
+        d.polygon([pt(13.8, 6.2), pt(10.2, 3.4), pt(10.2, 9.0)], fill=fg)
+    elif name == "clear":
+        # Papelera minimalista
+        d.line([pt(2.8, 4.5), pt(13.2, 4.5)], fill=fg, width=sw)
+        d.line([pt(6.0, 2.8), pt(10.0, 2.8)], fill=fg, width=sw)
+        d.rounded_rectangle([pt(4.0, 4.5), pt(12.0, 13.5)], radius=1.2 * u, outline=fg, width=sw)
+        d.line([pt(6.6, 7.0), pt(6.6, 11.2)], fill=fg, width=max(2, round(sw * 0.75)))
+        d.line([pt(9.4, 7.0), pt(9.4, 11.2)], fill=fg, width=max(2, round(sw * 0.75)))
+    elif name == "save":
+        # Disquete minimalista
+        d.rounded_rectangle([pt(2.4, 2.4), pt(13.6, 13.6)], radius=1.2 * u, outline=fg, width=sw)
+        d.rectangle([pt(5.0, 2.6), pt(10.5, 6.4)], outline=fg, width=max(2, round(sw * 0.8)))
+        d.rectangle([pt(5.0, 9.2), pt(11.0, 13.4)], outline=fg, width=max(2, round(sw * 0.8)))
+    elif name == "copy":
+        # Dos hojas superpuestas
+        d.rounded_rectangle([pt(5.2, 2.4), pt(13.4, 10.8)], radius=1.2 * u, outline=fg, width=sw)
+        d.rounded_rectangle([pt(2.6, 5.2), pt(10.8, 13.6)], radius=1.2 * u, fill=soft, outline=fg, width=sw)
+    elif name == "palette":
+        # Círculo cromático minimalista
+        d.ellipse([pt(2.0, 2.0), pt(14.0, 14.0)], outline=fg, width=sw)
+        dots = [(6.0, 5.8), (10.2, 5.8), (5.5, 9.6), (10.2, 9.8)]
+        dot_colors = [
+            (239, 68, 68, 255),
+            (250, 204, 21, 255),
+            (56, 189, 248, 255),
+            (168, 85, 247, 255),
+        ]
+        for (cx, cy), dc in zip(dots, dot_colors):
+            d.ellipse([pt(cx - 1.3, cy - 1.3), pt(cx + 1.3, cy + 1.3)], fill=dc)
+
+    return img.resize((max(12, int(size)), max(12, int(size))), Image.Resampling.LANCZOS)
+
+
+def _render_color_swatch(
+    hex_col: str,
+    selected: bool,
+    bg_hex: str,
+    size: int = 22,
+    border_hex: str = _FM_BORDER,
+) -> Image.Image:
+    """Dibuja un swatch circular antialiaseado con anillo exterior cuando está activo."""
+    scale = 4
+    s = max(16, int(size)) * scale
+    bg_rgb = (*_hex_to_rgb(bg_hex), 255)
+    img = Image.new("RGBA", (s, s), bg_rgb)
+    d = ImageDraw.Draw(img)
+    col_rgb = (*_hex_to_rgb(hex_col), 255)
+
+    if selected:
+        # Anillo exterior en blanco/acento según contraste con el propio color
+        ring = (255, 255, 255, 255) if hex_col.lower() == _FM_ACCENT.lower() else (*_hex_to_rgb(_FM_ACCENT), 255)
+        pad_ring = 2
+        d.ellipse([pad_ring, pad_ring, s - pad_ring, s - pad_ring], outline=ring, width=round(scale * 1.9))
+        inner = round(scale * 4.0)
+        d.ellipse([inner, inner, s - inner, s - inner], fill=col_rgb)
+    else:
+        inner = round(scale * 2.5)
+        d.ellipse(
+            [inner, inner, s - inner, s - inner],
+            fill=col_rgb,
+            outline=(*_hex_to_rgb(border_hex), 255),
+            width=max(2, round(scale * 1.1)),
+        )
+
+    return img.resize((max(16, int(size)), max(16, int(size))), Image.Resampling.LANCZOS)
+
+
+def _render_stroke_dot(diameter: int, color: str, size: int = 16) -> Image.Image:
+    """Dibuja un punto circular centrado para representar el grosor de trazo."""
+    scale = 4
+    s = max(12, int(size)) * scale
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    r_px = min((s // 2) - scale, max(scale * 1.5, (diameter * scale) / 2.0))
+    cx = cy = s / 2.0
+    d.ellipse([cx - r_px, cy - r_px, cx + r_px, cy + r_px], fill=(*_hex_to_rgb(color), 255))
+    return img.resize((max(12, int(size)), max(12, int(size))), Image.Resampling.LANCZOS)
+
 
 # ─────────────────────────────────────────────────────────────
 # Motor de renderizado vectorial (PIL puro, sin Tk)
@@ -717,7 +901,11 @@ class CaptureQuickBar:
 class ImageEditorWindow:
     """Editor vectorial de capturas e imágenes del portapapeles o disco."""
 
-    WIDTH, HEIGHT = 1040, 720
+    WIDTH, HEIGHT = 1080, 740
+    _CANVAS_BG = "#12141a"
+    _CANVAS_PAD = 28
+    _KEYCAP_ACTIVE_BG = "#c84108"
+    _DISABLED_FG = "#5a6170"
 
     def __init__(self, app: EscribaApp):
         self.app = app
@@ -726,6 +914,9 @@ class ImageEditorWindow:
         self._rendered_image: Image.Image | None = None
         self._photo = None
         self._canvas_img_id = None
+        self._img_offset_x = 0.0
+        self._img_offset_y = 0.0
+        self._resize_after_id = None
 
         self._annotations: list[dict] = []
         self._undo_stack: list[tuple[Image.Image | None, list[dict], int]] = []
@@ -744,11 +935,48 @@ class ImageEditorWindow:
         self._drag_last: tuple[float, float] | None = None
         self._freehand_pts: list[tuple[float, float]] = []
         self._preview_ids: list[int] = []
-        self._tool_buttons: dict[str, tk.Button] = {}
-        self._color_buttons: dict[str, tk.Button] = {}
+        self._icon_cache: dict[tuple, ImageTk.PhotoImage] = {}
+        self._tool_buttons: dict[str, dict] = {}
+        self._color_buttons: dict[str, tk.Label] = {}
+        self._stroke_buttons: dict[int, dict] = {}
+        self._history_buttons: dict[str, dict] = {}
+        self._hovered_tool: str | None = None
 
     def _alive(self) -> bool:
         return bool(self.window and self.window.winfo_exists())
+
+    def _icon(self, name: str, color: str, size: int = 16) -> ImageTk.PhotoImage:
+        px = scaled(self.window, size) if self._alive() else size
+        key = ("icon", name, color, px)
+        img = self._icon_cache.get(key)
+        if img is None:
+            pil_img = _render_editor_icon(name, color, size=px)
+            img = ImageTk.PhotoImage(pil_img, master=self.window)
+            self._icon_cache[key] = img
+        return img
+
+    def _swatch_photo(self, hex_col: str, selected: bool, size: int = 22) -> ImageTk.PhotoImage:
+        px = scaled(self.window, size) if self._alive() else size
+        key = ("swatch", hex_col.lower(), selected, px)
+        img = self._icon_cache.get(key)
+        if img is None:
+            pil_img = _render_color_swatch(hex_col, selected=selected, bg_hex=_FM_BG, size=px)
+            img = ImageTk.PhotoImage(pil_img, master=self.window)
+            self._icon_cache[key] = img
+        return img
+
+    def _stroke_photo(self, width_px: int, active: bool, size: int = 16) -> ImageTk.PhotoImage:
+        px = scaled(self.window, size) if self._alive() else size
+        dot_map = {2: 4, 4: 6, 6: 9, 10: 12}
+        diameter = dot_map.get(width_px, max(4, min(12, width_px)))
+        color = _FM_ACCENT_FG if active else _FM_TEXT
+        key = ("dot", diameter, color, px)
+        img = self._icon_cache.get(key)
+        if img is None:
+            pil_img = _render_stroke_dot(diameter, color, size=px)
+            img = ImageTk.PhotoImage(pil_img, master=self.window)
+            self._icon_cache[key] = img
+        return img
 
     def show(self, image: Image.Image | None = None):
         if not self._alive():
@@ -761,6 +989,7 @@ class ImageEditorWindow:
             self._selected_idx = None
             self._step_counter = 1
             self._dirty = False
+            self._icon_cache.clear()
             self._build_window()
         else:
             self.window.deiconify()
@@ -770,13 +999,7 @@ class ImageEditorWindow:
         if image is not None:
             self.load_image(image)
         elif self._base_image is None:
-            clip = get_clipboard_image()
-            if clip is not None:
-                self.load_image(clip)
-                w, h = clip.size
-                self._set_status(tr("capture.loaded_clipboard", w=w, h=h))
-            else:
-                self._refresh_canvas()
+            self._refresh_canvas()
 
     def load_image(self, image: Image.Image, status_msg: str | None = None):
         self._base_image = image.convert("RGBA").copy()
@@ -791,178 +1014,343 @@ class ImageEditorWindow:
         if status_msg:
             self._set_status(status_msg)
 
+    # ── Helpers de construcción de controles ────────────────
+    def _make_flat_action(
+        self,
+        parent: tk.Widget,
+        icon_name: str,
+        label: str,
+        command,
+        icon_size: int = 15,
+    ) -> dict:
+        """Crea un botón plano con icono vectorial PIL y hover suave."""
+        frame = tk.Frame(
+            parent, bg=_FM_CARD, padx=9, pady=5, cursor="hand2",
+            highlightthickness=1, highlightbackground=_FM_CARD,
+        )
+        ico = tk.Label(
+            frame, image=self._icon(icon_name, _FM_MUTED, icon_size),
+            bg=_FM_CARD, bd=0, cursor="hand2",
+        )
+        ico.pack(side=LEFT, padx=(0, 6))
+        lbl = tk.Label(
+            frame, text=label, font=(UI_FONT, 9), bg=_FM_CARD, fg=_FM_TEXT, cursor="hand2",
+        )
+        lbl.pack(side=LEFT)
+
+        info = {
+            "frame": frame,
+            "ico": ico,
+            "lbl": lbl,
+            "icon_name": icon_name,
+            "icon_size": icon_size,
+            "enabled": True,
+            "command": command,
+        }
+
+        def _set_bg(bg: str, border: str, ico_color: str, fg: str):
+            frame.configure(bg=bg, highlightbackground=border)
+            ico.configure(bg=bg, image=self._icon(icon_name, ico_color, icon_size))
+            lbl.configure(bg=bg, fg=fg)
+
+        def _on_enter(_e):
+            if info["enabled"]:
+                _set_bg(_FM_HOVER, _FM_BORDER, _FM_TEXT, _FM_TEXT)
+
+        def _on_leave(_e):
+            if info["enabled"]:
+                _set_bg(_FM_CARD, _FM_CARD, _FM_MUTED, _FM_TEXT)
+
+        def _on_click(_e):
+            if info["enabled"]:
+                command()
+
+        for w in (frame, ico, lbl):
+            w.bind("<Enter>", _on_enter)
+            w.bind("<Leave>", _on_leave)
+            w.bind("<Button-1>", _on_click)
+        return info
+
+    def _set_flat_action_enabled(self, info: dict, enabled: bool):
+        info["enabled"] = enabled
+        cursor = "hand2" if enabled else "arrow"
+        ico_col = _FM_MUTED if enabled else self._DISABLED_FG
+        fg = _FM_TEXT if enabled else self._DISABLED_FG
+        info["frame"].configure(bg=_FM_CARD, highlightbackground=_FM_CARD, cursor=cursor)
+        info["ico"].configure(
+            bg=_FM_CARD,
+            image=self._icon(info["icon_name"], ico_col, info["icon_size"]),
+            cursor=cursor,
+        )
+        info["lbl"].configure(bg=_FM_CARD, fg=fg, cursor=cursor)
+
+    def _update_history_buttons(self):
+        if not self._history_buttons:
+            return
+        self._set_flat_action_enabled(self._history_buttons["undo"], bool(self._undo_stack))
+        self._set_flat_action_enabled(self._history_buttons["redo"], bool(self._redo_stack))
+        self._set_flat_action_enabled(self._history_buttons["clear"], bool(self._annotations))
+
     # ── Construcción de la ventana ──────────────────────────
     def _build_window(self):
         win = tb.Toplevel(self.app.root)
         self.window = win
         win.title(tr("editor.title", app=APP_NAME))
-        win.minsize(scaled(win, 780), scaled(win, 520))
+        win.minsize(scaled(win, 820), scaled(win, 540))
         apply_dark_style(win)
         center_window(win, self.WIDTH, self.HEIGHT)
         win.protocol("WM_DELETE_WINDOW", self._close)
 
-        # ── Barra superior: Archivo / Portapapeles / Acciones ──
-        top_bar = tk.Frame(win, bg=_FM_CARD, padx=10, pady=7)
+        # ── Barra superior: Origen / Historial / Exportar ───
+        top_bar = tk.Frame(win, bg=_FM_CARD, padx=12, pady=7)
         top_bar.pack(side=TOP, fill=X)
 
-        tb.Button(
-            top_bar, text=tr("editor.btn_open"), style="Escriba.TButton",
-            command=self._open_file,
-        ).pack(side=LEFT, padx=(0, 5), ipady=2)
-        tb.Button(
-            top_bar, text=tr("editor.btn_paste"), style="Escriba.TButton",
-            command=self._paste_clipboard,
-        ).pack(side=LEFT, padx=(0, 5), ipady=2)
-        tb.Button(
-            top_bar, text=tr("editor.btn_capture"), style="Escriba.TButton",
-            command=self._capture_new,
-        ).pack(side=LEFT, padx=(0, 10), ipady=2)
+        for key, icon_name, tr_key, cmd in (
+            ("open", "open", "editor.btn_open", self._open_file),
+            ("paste", "paste", "editor.btn_paste", self._paste_clipboard),
+            ("capture", "capture", "editor.btn_capture", self._capture_new),
+        ):
+            item = self._make_flat_action(top_bar, icon_name, tr(tr_key), cmd)
+            item["frame"].pack(side=LEFT, padx=(0, 3))
 
-        tk.Frame(top_bar, bg=_FM_SEP, width=1, height=22).pack(side=LEFT, padx=(0, 10))
+        tk.Frame(top_bar, bg=_FM_SEP, width=1, height=22).pack(side=LEFT, padx=8)
 
-        tb.Button(
-            top_bar, text=tr("editor.btn_undo"), style="Escriba.TButton",
-            command=self._undo,
-        ).pack(side=LEFT, padx=(0, 5), ipady=2)
-        tb.Button(
-            top_bar, text=tr("editor.btn_redo"), style="Escriba.TButton",
-            command=self._redo,
-        ).pack(side=LEFT, padx=(0, 5), ipady=2)
-        tb.Button(
-            top_bar, text=tr("editor.btn_clear"), style="Escriba.TButton",
-            command=self._clear_annotations,
-        ).pack(side=LEFT, ipady=2)
+        self._history_buttons.clear()
+        for key, icon_name, tr_key, cmd in (
+            ("undo", "undo", "editor.btn_undo", self._undo),
+            ("redo", "redo", "editor.btn_redo", self._redo),
+            ("clear", "clear", "editor.btn_clear", self._clear_annotations),
+        ):
+            item = self._make_flat_action(top_bar, icon_name, tr(tr_key), cmd)
+            item["frame"].pack(side=LEFT, padx=(0, 3))
+            self._history_buttons[key] = item
 
         tb.Button(
-            top_bar, text=tr("editor.btn_copy"), bootstyle="warning",
+            top_bar,
+            text=f" {tr('editor.btn_copy')}",
+            image=self._icon("copy", _FM_ACCENT_FG, 15),
+            compound=LEFT,
+            bootstyle="warning",
             command=self._copy_to_clipboard,
         ).pack(side=RIGHT, padx=(6, 0), ipady=2)
         tb.Button(
-            top_bar, text=tr("editor.btn_save"), style="Escriba.TButton",
+            top_bar,
+            text=f" {tr('editor.btn_save')}",
+            image=self._icon("save", _FM_TEXT, 15),
+            compound=LEFT,
+            style="Escriba.TButton",
             command=self._save_file,
         ).pack(side=RIGHT, ipady=2)
 
         tk.Frame(win, bg=_FM_SEP, height=1).pack(side=TOP, fill=X)
 
-        # ── Barra de propiedades: Colores, Grosor, Fuente, Zoom ──
-        prop_bar = tk.Frame(win, bg=_FM_BG, padx=10, pady=6)
+        # ── Barra de propiedades: Colores, Trazo, Texto, Zoom ─
+        prop_bar = tk.Frame(win, bg=_FM_BG, padx=12, pady=6)
         prop_bar.pack(side=TOP, fill=X)
 
         tk.Label(
-            prop_bar, text=tr("editor.color_label"), font=(UI_FONT, 8, "bold"),
+            prop_bar, text=tr("editor.color_label"), font=(UI_FONT, 7, "bold"),
             bg=_FM_BG, fg=_FM_MUTED,
-        ).pack(side=LEFT, padx=(0, 6))
+        ).pack(side=LEFT, padx=(0, 8))
 
         self._color_buttons.clear()
         for hex_col in EDITOR_COLORS:
-            btn = tk.Button(
-                prop_bar, text="", width=2, height=1, bg=hex_col, activebackground=hex_col,
-                relief="flat", bd=0, cursor="hand2",
-                highlightthickness=2,
-                highlightbackground=_FM_ACCENT if hex_col == self._color else _FM_BORDER,
-                command=lambda c=hex_col: self._set_color(c),
+            sw_lbl = tk.Label(
+                prop_bar,
+                image=self._swatch_photo(hex_col, hex_col == self._color),
+                bg=_FM_BG, bd=0, cursor="hand2",
             )
-            btn.pack(side=LEFT, padx=2)
-            self._color_buttons[hex_col] = btn
+            sw_lbl.pack(side=LEFT, padx=2)
+            sw_lbl.bind("<Button-1>", lambda _e, c=hex_col: self._set_color(c))
+            self._color_buttons[hex_col] = sw_lbl
 
-        self._custom_color_btn = tk.Button(
-            prop_bar, text="🎨", font=(UI_FONT, 9), bg=_FM_CARD, fg=_FM_TEXT,
-            activebackground=_FM_HOVER, relief="flat", bd=0, padx=5, cursor="hand2",
+        self._custom_color_btn = tk.Label(
+            prop_bar,
+            image=self._icon("palette", _FM_MUTED, 16),
+            bg=_FM_CARD, bd=0, padx=5, pady=3, cursor="hand2",
             highlightthickness=1, highlightbackground=_FM_BORDER,
-            command=self._pick_custom_color,
         )
-        self._custom_color_btn.pack(side=LEFT, padx=(4, 14))
+        self._custom_color_btn.pack(side=LEFT, padx=(6, 0))
+        self._custom_color_btn.bind("<Button-1>", lambda _e: self._pick_custom_color())
+        self._custom_color_btn.bind(
+            "<Enter>",
+            lambda _e: self._custom_color_btn.configure(bg=_FM_HOVER, highlightbackground=_FM_ACCENT),
+        )
+        self._custom_color_btn.bind(
+            "<Leave>",
+            lambda _e: self._custom_color_btn.configure(
+                bg=_FM_CARD,
+                highlightbackground=_FM_ACCENT if self._color not in EDITOR_COLORS else _FM_BORDER,
+            ),
+        )
+
+        tk.Frame(prop_bar, bg=_FM_SEP, width=1, height=20).pack(side=LEFT, padx=12)
 
         tk.Label(
-            prop_bar, text=tr("editor.width_label"), font=(UI_FONT, 8, "bold"),
+            prop_bar, text=tr("editor.width_label"), font=(UI_FONT, 7, "bold"),
             bg=_FM_BG, fg=_FM_MUTED,
-        ).pack(side=LEFT, padx=(0, 5))
+        ).pack(side=LEFT, padx=(0, 8))
+
         self._width_var = tk.StringVar(value=f"{self._stroke_width} px")
-        w_combo = tb.Combobox(
-            prop_bar, textvariable=self._width_var,
-            values=[f"{w} px" for w in STROKE_WIDTHS],
-            state="readonly", style="Escriba.TCombobox", width=6, font=(MONO_FONT, 9),
+        stroke_pill = tk.Frame(
+            prop_bar, bg=_FM_CARD, highlightthickness=1, highlightbackground=_FM_BORDER,
+            padx=2, pady=2,
         )
-        w_combo.pack(side=LEFT, padx=(0, 14))
-        w_combo.bind("<<ComboboxSelected>>", self._on_width_changed)
+        stroke_pill.pack(side=LEFT)
+        self._stroke_buttons.clear()
+        for w_val in STROKE_WIDTHS:
+            cell = tk.Label(
+                stroke_pill,
+                image=self._stroke_photo(w_val, w_val == self._stroke_width),
+                bg=_FM_ACCENT if w_val == self._stroke_width else _FM_CARD,
+                padx=5, pady=2, bd=0, cursor="hand2",
+            )
+            cell.pack(side=LEFT, padx=1)
+            cell.bind("<Button-1>", lambda _e, v=w_val: self._set_stroke_width(v))
+            cell.bind(
+                "<Enter>",
+                lambda _e, v=w_val, c=cell: c.configure(bg=_FM_HOVER) if v != self._stroke_width else None,
+            )
+            cell.bind(
+                "<Leave>",
+                lambda _e, v=w_val, c=cell: c.configure(bg=_FM_CARD) if v != self._stroke_width else None,
+            )
+            self._stroke_buttons[w_val] = {"widget": cell}
+
+        tk.Frame(prop_bar, bg=_FM_SEP, width=1, height=20).pack(side=LEFT, padx=12)
 
         tk.Label(
-            prop_bar, text=tr("editor.font_label"), font=(UI_FONT, 8, "bold"),
+            prop_bar, text=tr("editor.font_label"), font=(UI_FONT, 7, "bold"),
             bg=_FM_BG, fg=_FM_MUTED,
-        ).pack(side=LEFT, padx=(0, 5))
+        ).pack(side=LEFT, padx=(0, 7))
         self._font_var = tk.StringVar(value=f"{self._font_size} pt")
         f_combo = tb.Combobox(
             prop_bar, textvariable=self._font_var,
             values=[f"{s} pt" for s in FONT_SIZES],
             state="readonly", style="Escriba.TCombobox", width=6, font=(MONO_FONT, 9),
         )
-        f_combo.pack(side=LEFT, padx=(0, 14))
+        f_combo.pack(side=LEFT)
         f_combo.bind("<<ComboboxSelected>>", self._on_font_changed)
 
-        # Controles de zoom a la derecha
-        tb.Button(
-            prop_bar, text="+", style="Escriba.TButton", width=3,
-            command=lambda: self._adjust_zoom(1.2),
-        ).pack(side=RIGHT, padx=(3, 0))
-        tb.Button(
-            prop_bar, text="100%", style="Escriba.TButton", width=5,
-            command=lambda: self._set_zoom(1.0),
-        ).pack(side=RIGHT, padx=(3, 0))
-        tb.Button(
-            prop_bar, text=tr("editor.zoom_fit"), style="Escriba.TButton",
-            command=self._fit_and_refresh,
-        ).pack(side=RIGHT, padx=(3, 0))
-        tb.Button(
-            prop_bar, text="−", style="Escriba.TButton", width=3,
-            command=lambda: self._adjust_zoom(1 / 1.2),
-        ).pack(side=RIGHT)
+        # Controles de zoom agrupados en una cápsula unificada a la derecha
+        zoom_wrap = tk.Frame(
+            prop_bar, bg=_FM_CARD, highlightthickness=1, highlightbackground=_FM_BORDER,
+            padx=2, pady=2,
+        )
+        zoom_wrap.pack(side=RIGHT)
+
+        def _make_zoom_btn(parent, text, cmd, width=None, textvariable=None):
+            lbl = tk.Label(
+                parent,
+                text=text if textvariable is None else None,
+                textvariable=textvariable,
+                font=(MONO_FONT if textvariable or text in ("−", "+") else UI_FONT, 9),
+                bg=_FM_CARD, fg=_FM_TEXT, padx=7, pady=2, cursor="hand2",
+                width=width if width else 0,
+            )
+            lbl.pack(side=LEFT)
+            lbl.bind("<Button-1>", lambda _e: cmd())
+            lbl.bind("<Enter>", lambda _e: lbl.configure(bg=_FM_HOVER))
+            lbl.bind("<Leave>", lambda _e: lbl.configure(bg=_FM_CARD))
+            return lbl
+
+        self._zoom_var = tk.StringVar(value="100%")
+        _make_zoom_btn(zoom_wrap, "−", lambda: self._adjust_zoom(1 / 1.2))
+        tk.Frame(zoom_wrap, bg=_FM_SEP, width=1, height=16).pack(side=LEFT)
+        _make_zoom_btn(zoom_wrap, "", lambda: self._set_zoom(1.0), width=5, textvariable=self._zoom_var)
+        tk.Frame(zoom_wrap, bg=_FM_SEP, width=1, height=16).pack(side=LEFT)
+        _make_zoom_btn(zoom_wrap, "+", lambda: self._adjust_zoom(1.2))
+        tk.Frame(zoom_wrap, bg=_FM_SEP, width=1, height=16).pack(side=LEFT)
+        _make_zoom_btn(zoom_wrap, tr("editor.zoom_fit"), self._fit_and_refresh)
 
         tk.Frame(win, bg=_FM_SEP, height=1).pack(side=TOP, fill=X)
 
-        # ── Barra de estado inferior ──
+        # ── Barra de estado inferior ────────────────────────
+        tk.Frame(win, bg=_FM_SEP, height=1).pack(side=BOTTOM, fill=X)
         status_bar = tk.Frame(win, bg=_FM_BADGE, padx=12, pady=5)
         status_bar.pack(side=BOTTOM, fill=X)
         self._status_var = tk.StringVar(value=tr("editor.status_empty"))
         tk.Label(
             status_bar, textvariable=self._status_var, font=(UI_FONT, 8),
-            bg=_FM_BADGE, fg=_FM_MUTED, anchor=W,
+            bg=_FM_BADGE, fg=_FM_TEXT, anchor=W,
         ).pack(side=LEFT, fill=X, expand=True)
+        tk.Label(
+            status_bar, text=tr("editor.status_hints"), font=(UI_FONT, 8),
+            bg=_FM_BADGE, fg=_FM_MUTED, anchor="e",
+        ).pack(side=RIGHT)
 
-        # ── Área principal: Paleta izquierda + Lienzo con scroll ──
+        # ── Área principal: Paleta lateral + Lienzo con scroll ─
         main = tk.Frame(win, bg=_FM_BG)
         main.pack(fill=BOTH, expand=True)
 
-        left_panel = tk.Frame(main, bg=_FM_CARD, padx=6, pady=8, width=scaled(win, 148))
+        left_panel = tk.Frame(main, bg=_FM_CARD, padx=10, pady=10, width=scaled(win, 184))
         left_panel.pack(side=LEFT, fill=Y)
         left_panel.pack_propagate(False)
 
         self._tool_buttons.clear()
-        for tool_id, label_key, _shortcut in _TOOLS:
-            btn = tk.Button(
-                left_panel,
-                text=tr(label_key),
-                font=(UI_FONT, 9),
-                anchor=W,
-                padx=8,
-                pady=6,
-                relief="flat",
-                bd=0,
-                cursor="hand2",
-                command=lambda t=tool_id: self._select_tool(t),
-            )
-            btn.pack(fill=X, pady=2)
-            self._tool_buttons[tool_id] = btn
+        self._hovered_tool = None
+        for g_idx, (group_key, tool_ids) in enumerate(_TOOL_GROUPS):
+            if g_idx > 0:
+                tk.Frame(left_panel, bg=_FM_SEP, height=1).pack(fill=X, pady=(8, 6))
+            tk.Label(
+                left_panel, text=tr(group_key), font=(UI_FONT, 7, "bold"),
+                bg=_FM_CARD, fg=_FM_MUTED, anchor=W, padx=6,
+            ).pack(fill=X, pady=(0, 4))
+
+            for tool_id in tool_ids:
+                label_key, shortcut = _TOOL_BY_ID[tool_id]
+                row = tk.Frame(left_panel, bg=_FM_CARD, padx=6, pady=5, cursor="hand2")
+                row.pack(fill=X, pady=1)
+
+                ico_box = tk.Frame(
+                    row, bg=_FM_CARD, width=scaled(win, 22), height=scaled(win, 18), cursor="hand2"
+                )
+                ico_box.pack(side=LEFT, padx=(2, 8))
+                ico_box.pack_propagate(False)
+
+                ico_lbl = tk.Label(
+                    ico_box, image=self._icon(tool_id, _FM_MUTED, 15),
+                    bg=_FM_CARD, bd=0, cursor="hand2",
+                )
+                ico_lbl.pack(expand=True)
+
+                text_lbl = tk.Label(
+                    row, text=tr(label_key), font=(UI_FONT, 9),
+                    bg=_FM_CARD, fg=_FM_TEXT, anchor=W, cursor="hand2",
+                )
+                text_lbl.pack(side=LEFT, fill=X, expand=True)
+
+                keycap = tk.Label(
+                    row, text=shortcut.upper(), font=(MONO_FONT, 8, "bold"),
+                    bg=_FM_BADGE, fg=_FM_MUTED, width=2, pady=1, cursor="hand2",
+                )
+                keycap.pack(side=RIGHT, padx=(4, 0))
+
+                self._tool_buttons[tool_id] = {
+                    "row": row,
+                    "ico_box": ico_box,
+                    "ico_lbl": ico_lbl,
+                    "text_lbl": text_lbl,
+                    "keycap": keycap,
+                }
+
+                for widget in (row, ico_box, ico_lbl, text_lbl, keycap):
+                    widget.bind("<Button-1>", lambda _e, t=tool_id: self._select_tool(t))
+                    widget.bind("<Enter>", lambda _e, t=tool_id: self._on_tool_hover(t, True))
+                    widget.bind("<Leave>", lambda _e, t=tool_id: self._on_tool_hover(t, False))
+
         self._update_tool_buttons()
+        self._update_history_buttons()
 
         tk.Frame(main, bg=_FM_SEP, width=1).pack(side=LEFT, fill=Y)
 
-        canvas_wrap = tk.Frame(main, bg="#111318")
+        canvas_wrap = tk.Frame(main, bg=self._CANVAS_BG)
         canvas_wrap.pack(side=LEFT, fill=BOTH, expand=True)
 
         self.v_scroll = tb.Scrollbar(canvas_wrap, orient="vertical", style="Escriba.Vertical.TScrollbar")
-        self.h_scroll = tb.Scrollbar(canvas_wrap, orient="horizontal")
+        self.h_scroll = tb.Scrollbar(canvas_wrap, orient="horizontal", style="Escriba.Horizontal.TScrollbar")
         self.canvas = tk.Canvas(
-            canvas_wrap, bg="#111318", highlightthickness=0, bd=0,
+            canvas_wrap, bg=self._CANVAS_BG, highlightthickness=0, bd=0,
             xscrollcommand=self.h_scroll.set, yscrollcommand=self.v_scroll.set,
         )
         self.v_scroll.configure(command=self.canvas.yview)
@@ -971,7 +1359,8 @@ class ImageEditorWindow:
         self.h_scroll.pack(side=BOTTOM, fill=X)
         self.canvas.pack(side=LEFT, fill=BOTH, expand=True)
 
-        # Eventos de dibujo en el lienzo
+        # Eventos de dibujo y redimensionado en el lienzo
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
         self.canvas.bind("<ButtonPress-1>", self._on_canvas_press)
         self.canvas.bind("<B1-Motion>", self._on_canvas_drag)
         self.canvas.bind("<ButtonRelease-1>", self._on_canvas_release)
@@ -1013,6 +1402,47 @@ class ImageEditorWindow:
             return
         self._select_tool(tool_id)
 
+    def _on_tool_hover(self, tool_id: str, entering: bool):
+        if entering:
+            self._hovered_tool = tool_id
+        elif self._hovered_tool == tool_id:
+            self._hovered_tool = None
+        self._style_tool_row(tool_id)
+
+    def _style_tool_row(self, tool_id: str):
+        parts = self._tool_buttons.get(tool_id)
+        if not parts:
+            return
+        active = tool_id == self._tool
+        hovered = tool_id == self._hovered_tool and not active
+        if active:
+            row_bg = _FM_ACCENT
+            ico_col = _FM_ACCENT_FG
+            txt_fg = _FM_ACCENT_FG
+            txt_weight = "bold"
+            cap_bg = self._KEYCAP_ACTIVE_BG
+            cap_fg = _FM_ACCENT_FG
+        elif hovered:
+            row_bg = _FM_HOVER
+            ico_col = _FM_TEXT
+            txt_fg = _FM_TEXT
+            txt_weight = "normal"
+            cap_bg = _FM_BG
+            cap_fg = _FM_TEXT
+        else:
+            row_bg = _FM_CARD
+            ico_col = _FM_MUTED
+            txt_fg = _FM_TEXT
+            txt_weight = "normal"
+            cap_bg = _FM_BADGE
+            cap_fg = _FM_MUTED
+
+        parts["row"].configure(bg=row_bg)
+        parts["ico_box"].configure(bg=row_bg)
+        parts["ico_lbl"].configure(bg=row_bg, image=self._icon(tool_id, ico_col, 15))
+        parts["text_lbl"].configure(bg=row_bg, fg=txt_fg, font=(UI_FONT, 9, txt_weight))
+        parts["keycap"].configure(bg=cap_bg, fg=cap_fg)
+
     def _select_tool(self, tool_id: str):
         self._tool = tool_id
         if tool_id != "select":
@@ -1024,20 +1454,19 @@ class ImageEditorWindow:
             self._refresh_canvas()
 
     def _update_tool_buttons(self):
-        for tid, btn in self._tool_buttons.items():
-            active = tid == self._tool
-            btn.configure(
-                bg=_FM_ACCENT if active else _FM_CARD,
-                fg=_FM_ACCENT_FG if active else _FM_TEXT,
-                activebackground=_FM_ACCENT if active else _FM_HOVER,
-                activeforeground=_FM_ACCENT_FG if active else _FM_TEXT,
-                font=(UI_FONT, 9, "bold" if active else "normal"),
-            )
+        for tid in self._tool_buttons:
+            self._style_tool_row(tid)
 
     def _set_color(self, hex_col: str):
         self._color = hex_col
-        for col, btn in self._color_buttons.items():
-            btn.configure(highlightbackground=_FM_ACCENT if col == hex_col else _FM_BORDER)
+        for col, lbl in self._color_buttons.items():
+            lbl.configure(image=self._swatch_photo(col, col == hex_col))
+        if hasattr(self, "_custom_color_btn"):
+            is_custom = hex_col not in EDITOR_COLORS
+            self._custom_color_btn.configure(
+                highlightbackground=_FM_ACCENT if is_custom else _FM_BORDER,
+                image=self._swatch_photo(hex_col, True, size=18) if is_custom else self._icon("palette", _FM_MUTED, 16),
+            )
         if self._selected_idx is not None and 0 <= self._selected_idx < len(self._annotations):
             self._push_undo()
             self._annotations[self._selected_idx]["color"] = hex_col
@@ -1048,15 +1477,26 @@ class ImageEditorWindow:
         if hex_col:
             self._set_color(hex_col)
 
-    def _on_width_changed(self, _event=None):
-        try:
-            self._stroke_width = int(self._width_var.get().split()[0])
-        except Exception:
-            pass
+    def _set_stroke_width(self, width_px: int):
+        self._stroke_width = int(width_px)
+        if hasattr(self, "_width_var"):
+            self._width_var.set(f"{self._stroke_width} px")
+        for w_val, info in self._stroke_buttons.items():
+            active = w_val == self._stroke_width
+            info["widget"].configure(
+                bg=_FM_ACCENT if active else _FM_CARD,
+                image=self._stroke_photo(w_val, active),
+            )
         if self._selected_idx is not None and 0 <= self._selected_idx < len(self._annotations):
             self._push_undo()
             self._annotations[self._selected_idx]["width"] = self._stroke_width
             self._refresh_canvas()
+
+    def _on_width_changed(self, _event=None):
+        try:
+            self._set_stroke_width(int(self._width_var.get().split()[0]))
+        except Exception:
+            pass
 
     def _on_font_changed(self, _event=None):
         try:
@@ -1069,13 +1509,23 @@ class ImageEditorWindow:
             self._refresh_canvas()
 
     # ── Zoom y renderizado en lienzo ────────────────────────
+    def _on_canvas_configure(self, _event=None):
+        if not self._alive():
+            return
+        if self._resize_after_id is not None:
+            try:
+                self.window.after_cancel(self._resize_after_id)
+            except Exception:
+                pass
+        self._resize_after_id = self.window.after(45, self._refresh_canvas)
+
     def _fit_zoom(self):
         if not self._base_image or not self._alive():
             self._zoom = 1.0
             return
         self.window.update_idletasks()
-        cw = max(400, self.canvas.winfo_width() - 32)
-        ch = max(300, self.canvas.winfo_height() - 32)
+        cw = max(400, self.canvas.winfo_width() - self._CANVAS_PAD * 2)
+        ch = max(300, self.canvas.winfo_height() - self._CANVAS_PAD * 2)
         iw, ih = self._base_image.size
         ratio = min(cw / max(1, iw), ch / max(1, ih), 1.0)
         self._zoom = max(0.15, round(ratio, 3))
@@ -1107,25 +1557,38 @@ class ImageEditorWindow:
         return "break"
 
     def _canvas_to_img(self, cx: float, cy: float) -> tuple[float, float]:
-        return cx / self._zoom, cy / self._zoom
+        return (cx - self._img_offset_x) / self._zoom, (cy - self._img_offset_y) / self._zoom
 
     def _img_to_canvas(self, ix: float, iy: float) -> tuple[float, float]:
-        return ix * self._zoom, iy * self._zoom
+        return ix * self._zoom + self._img_offset_x, iy * self._zoom + self._img_offset_y
 
     def _refresh_canvas(self):
         if not self._alive():
             return
+        self._resize_after_id = None
         self.canvas.delete("all")
         self._preview_ids.clear()
+        self._update_history_buttons()
+
+        cw = max(400, self.canvas.winfo_width())
+        ch = max(300, self.canvas.winfo_height())
 
         if self._base_image is None:
-            cw = max(400, self.canvas.winfo_width())
-            ch = max(300, self.canvas.winfo_height())
+            self._img_offset_x = 0.0
+            self._img_offset_y = 0.0
+            if hasattr(self, "_zoom_var"):
+                self._zoom_var.set("100%")
+            cx, cy = cw // 2, ch // 2
+            bw, bh = scaled(self.window, 380), scaled(self.window, 120)
+            self.canvas.create_rectangle(
+                cx - bw // 2, cy - bh // 2, cx + bw // 2, cy + bh // 2,
+                fill=_FM_BG, outline=_FM_SEP, width=1,
+            )
             self.canvas.create_text(
-                cw // 2, ch // 2,
+                cx, cy,
                 text=tr("editor.empty_hint"),
                 fill=_FM_MUTED,
-                font=(UI_FONT, 11),
+                font=(UI_FONT, 10),
                 justify="center",
             )
             self._set_status(tr("editor.status_empty"))
@@ -1140,9 +1603,26 @@ class ImageEditorWindow:
             if (dw == iw and dh == ih)
             else self._rendered_image.resize((dw, dh), Image.Resampling.LANCZOS)
         )
+
+        # Centrar la imagen en el lienzo manteniendo siempre un margen mínimo
+        pad = self._CANVAS_PAD
+        ox = max(pad, (cw - dw) // 2)
+        oy = max(pad, (ch - dh) // 2)
+        self._img_offset_x = float(ox)
+        self._img_offset_y = float(oy)
+
+        # Sombra sutil y borde de 1 px para separar la captura del fondo
+        self.canvas.create_rectangle(
+            ox + 4, oy + 5, ox + dw + 4, oy + dh + 5,
+            fill="#090b0f", outline="",
+        )
         self._photo = ImageTk.PhotoImage(display_img, master=self.window)
-        self._canvas_img_id = self.canvas.create_image(0, 0, anchor="nw", image=self._photo)
-        self.canvas.configure(scrollregion=(0, 0, dw + 24, dh + 24))
+        self._canvas_img_id = self.canvas.create_image(ox, oy, anchor="nw", image=self._photo)
+        self.canvas.create_rectangle(
+            ox - 1, oy - 1, ox + dw, oy + dh,
+            outline=_FM_SEP, width=1,
+        )
+        self.canvas.configure(scrollregion=(0, 0, max(cw, dw + ox + pad), max(ch, dh + oy + pad)))
 
         # Dibujar marco de selección si hay una anotación seleccionada
         if self._selected_idx is not None and 0 <= self._selected_idx < len(self._annotations):
@@ -1153,13 +1633,16 @@ class ImageEditorWindow:
                 cx1, cy1, cx2, cy2, outline=_FM_ACCENT, width=2, dash=(5, 3)
             )
 
-        tool_lbl = next((tr(k) for tid, k, _ in _TOOLS if tid == self._tool), self._tool)
+        zoom_pct = int(round(self._zoom * 100))
+        if hasattr(self, "_zoom_var"):
+            self._zoom_var.set(f"{zoom_pct}%")
+        tool_lbl = tr(_TOOL_BY_ID[self._tool][0]) if self._tool in _TOOL_BY_ID else self._tool
         self._set_status(
             tr(
                 "editor.status",
                 w=iw,
                 h=ih,
-                zoom=int(round(self._zoom * 100)),
+                zoom=zoom_pct,
                 tool=tool_lbl,
                 count=len(self._annotations),
             )

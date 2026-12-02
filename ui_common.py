@@ -579,6 +579,10 @@ def configure_styles(root):
                     bordercolor=_FM_CARD, lightcolor=_FM_BORDER, darkcolor=_FM_BORDER,
                     arrowcolor=_FM_MUTED, gripcount=0, relief="flat")
     style.map("Escriba.Vertical.TScrollbar", background=[("active", _FM_ACCENT)])
+    style.configure("Escriba.Horizontal.TScrollbar", troughcolor=_FM_CARD, background=_FM_BORDER,
+                    bordercolor=_FM_CARD, lightcolor=_FM_BORDER, darkcolor=_FM_BORDER,
+                    arrowcolor=_FM_MUTED, gripcount=0, relief="flat")
+    style.map("Escriba.Horizontal.TScrollbar", background=[("active", _FM_ACCENT)])
 
     # Casillas y opciones sobre el fondo de Escriba
     style.configure("Escriba.TRadiobutton", background=_FM_BG, foreground=_FM_TEXT,
