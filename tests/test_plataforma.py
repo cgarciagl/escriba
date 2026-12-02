@@ -325,3 +325,92 @@ class TestLauncherBackend:
 
 
 
+
+
+class TestWinSetClipboard:
+    """`_win_set_clipboard` con la API de Windows simulada (corre en cualquier sistema)."""
+
+    @staticmethod
+    def _api(open_results=(True,), set_ok=lambda fmt: True, alloc_ok=True):
+        fake_ctypes = MagicMock()
+        user32 = MagicMock()
+        kernel32 = MagicMock()
+        user32.OpenClipboard.side_effect = list(open_results)
+        user32.RegisterClipboardFormatW.side_effect = lambda name: {"HTML Format": 49300, "PNG": 49301}[name]
+        user32.SetClipboardData.side_effect = lambda fmt, handle: 1 if set_ok(fmt) else 0
+        kernel32.GlobalAlloc.side_effect = lambda flags, size: 0x7FF000000000 + size if alloc_ok else 0
+        kernel32.GlobalLock.side_effect = lambda handle: handle + 16
+        return fake_ctypes, user32, kernel32
+
+    def _run(self, monkeypatch, api, items, **kwargs):
+        monkeypatch.setattr(plataforma, "_win_clipboard_api", lambda: api)
+        monkeypatch.setattr(plataforma.time, "sleep", lambda s: None)
+        return plataforma._win_set_clipboard(items, **kwargs)
+
+    def test_stores_all_formats_and_closes(self, monkeypatch):
+        api = self._api()
+        fake_ctypes, user32, kernel32 = api
+        assert self._run(monkeypatch, api, [(13, b"a\x00\x00"), ("HTML Format", b"<p>")]) is True
+        user32.EmptyClipboard.assert_called_once()
+        assert [c.args[0] for c in user32.SetClipboardData.call_args_list] == [13, 49300]
+        # Los punteros de 64 bits llegan intactos a memmove (sin truncar a 32 bits).
+        assert fake_ctypes.memmove.call_args_list[0].args[0] == 0x7FF000000000 + 3 + 16
+        kernel32.GlobalFree.assert_not_called()
+        user32.CloseClipboard.assert_called_once()
+
+    def test_required_format_failure_returns_false(self, monkeypatch):
+        api = self._api(set_ok=lambda fmt: fmt != 8)
+        _, user32, kernel32 = api
+        assert self._run(monkeypatch, api, [(8, b"dib"), ("PNG", b"png")]) is False
+        kernel32.GlobalFree.assert_called_once()
+        user32.CloseClipboard.assert_called_once()
+
+    def test_optional_format_failure_is_ignored_and_freed(self, monkeypatch):
+        api = self._api(set_ok=lambda fmt: fmt != 49301)
+        _, _, kernel32 = api
+        assert self._run(monkeypatch, api, [(8, b"dib"), ("PNG", b"png")]) is True
+        kernel32.GlobalFree.assert_called_once()
+
+    def test_alloc_failure_on_required_returns_false(self, monkeypatch):
+        api = self._api(alloc_ok=False)
+        assert self._run(monkeypatch, api, [(13, b"x")]) is False
+
+    def test_retries_when_clipboard_is_busy(self, monkeypatch):
+        api = self._api(open_results=(False, False, True))
+        _, user32, _ = api
+        assert self._run(monkeypatch, api, [(13, b"x")]) is True
+        assert user32.OpenClipboard.call_count == 3
+
+    def test_gives_up_when_clipboard_stays_busy(self, monkeypatch):
+        api = self._api(open_results=(False,) * 5)
+        _, user32, _ = api
+        assert self._run(monkeypatch, api, [(13, b"x")]) is False
+        user32.EmptyClipboard.assert_not_called()
+        user32.CloseClipboard.assert_not_called()
+
+    def test_copy_rich_text_uses_helper_on_windows(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        with patch.object(plataforma, "_win_set_clipboard", return_value=True) as mock_set:
+            assert plataforma.copy_rich_text("**Hola**") is True
+        items = mock_set.call_args.args[0]
+        assert items[0] == (13, "**Hola**".encode("utf-16-le") + b"\x00\x00")
+        assert items[1][0] == "HTML Format" and b"<strong>Hola</strong>" in items[1][1]
+
+    def test_copy_rich_text_falls_back_when_helper_fails(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        with (
+            patch.object(plataforma, "_win_set_clipboard", return_value=False),
+            patch("pyperclip.copy") as mock_copy,
+        ):
+            assert plataforma.copy_rich_text("**Hola**") is False
+        mock_copy.assert_called_once_with("**Hola**")
+
+    def test_copy_image_uses_dib_then_png(self, monkeypatch):
+        from PIL import Image
+
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        with patch.object(plataforma, "_win_set_clipboard", return_value=True) as mock_set:
+            assert plataforma.copy_image_to_clipboard(Image.new("RGB", (4, 3), "red")) is True
+        (fmt_dib, dib), (fmt_png, png) = mock_set.call_args.args[0]
+        assert fmt_dib == 8 and dib[:4] == (40).to_bytes(4, "little")  # BITMAPINFOHEADER
+        assert fmt_png == "PNG" and png.startswith(b"\x89PNG")

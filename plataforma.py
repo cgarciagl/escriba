@@ -442,44 +442,92 @@ def _build_win_cf_html(fragment: str) -> bytes:
     return header + prefix.encode("utf-8") + frag_bytes + suffix.encode("utf-8") + b"\x00"
 
 
+_CF_UNICODETEXT = 13
+_CF_DIB = 8
+_GMEM_MOVEABLE = 0x0002
+
+
+def _win_clipboard_api():
+    """Devuelve (ctypes, user32, kernel32) con los tipos de 64 bits declarados.
+
+    Sin `restype`, ctypes trata los HGLOBAL y punteros como `int` de 32 bits y los
+    trunca en Windows de 64 bits.
+    """
+    import ctypes as _ctypes
+
+    user32 = _ctypes.windll.user32
+    kernel32 = _ctypes.windll.kernel32
+    kernel32.GlobalAlloc.argtypes = [_ctypes.c_uint, _ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = _ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [_ctypes.c_void_p]
+    kernel32.GlobalLock.restype = _ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [_ctypes.c_void_p]
+    kernel32.GlobalUnlock.restype = _ctypes.c_int
+    kernel32.GlobalFree.argtypes = [_ctypes.c_void_p]
+    kernel32.GlobalFree.restype = _ctypes.c_void_p
+    user32.SetClipboardData.argtypes = [_ctypes.c_uint, _ctypes.c_void_p]
+    user32.SetClipboardData.restype = _ctypes.c_void_p
+    return _ctypes, user32, kernel32
+
+
+def _win_set_clipboard(items: list[tuple[int | str, bytes]], required: int = 1, retries: int = 5) -> bool:
+    """Sustituye el contenido del portapapeles de Windows por los formatos dados.
+
+    `items` es una lista de (formato, bytes); el formato puede ser un id (`CF_*`)
+    o el nombre de un formato registrado (p. ej. "HTML Format"). Los `required`
+    primeros son obligatorios: si alguno falla devuelve False. Reintenta abrir el
+    portapapeles si otra aplicación lo tiene ocupado.
+    """
+    _ctypes, user32, kernel32 = _win_clipboard_api()
+
+    def _alloc(raw: bytes):
+        h = kernel32.GlobalAlloc(_GMEM_MOVEABLE, len(raw))
+        if not h:
+            return None
+        ptr = kernel32.GlobalLock(h)
+        if not ptr:
+            kernel32.GlobalFree(h)
+            return None
+        _ctypes.memmove(ptr, raw, len(raw))
+        kernel32.GlobalUnlock(h)
+        return h
+
+    for attempt in range(retries):
+        if user32.OpenClipboard(None):
+            break
+        if attempt < retries - 1:
+            time.sleep(0.03)
+    else:
+        return False
+    try:
+        user32.EmptyClipboard()
+        for index, (fmt, raw) in enumerate(items):
+            if isinstance(fmt, str):
+                fmt = user32.RegisterClipboardFormatW(fmt)
+            stored = False
+            if fmt:
+                handle = _alloc(raw)
+                if handle:
+                    # Si SetClipboardData acepta el bloque, pasa a ser del sistema; si no, se libera.
+                    stored = bool(user32.SetClipboardData(fmt, handle))
+                    if not stored:
+                        kernel32.GlobalFree(handle)
+            if not stored and index < required:
+                return False
+        return True
+    finally:
+        user32.CloseClipboard()
+
+
 def copy_rich_text(plain_text: str, html_text: str | None = None) -> bool:
     """Copia texto plano y HTML simultáneamente al portapapeles; vuelve a texto plano si falla."""
     fragment = markdown_to_html(plain_text) if html_text is None else html_text
     if IS_WINDOWS:
         try:
-            import ctypes as _ctypes
-
-            user32 = _ctypes.windll.user32
-            kernel32 = _ctypes.windll.kernel32
-            html_bytes = _build_win_cf_html(fragment)
             uni_bytes = (plain_text or "").encode("utf-16-le") + b"\x00\x00"
-            html_fmt = user32.RegisterClipboardFormatW("HTML Format")
-
-            def _alloc(raw: bytes):
-                h = kernel32.GlobalAlloc(0x0002, len(raw))
-                if not h:
-                    return None
-                ptr = kernel32.GlobalLock(h)
-                if not ptr:
-                    kernel32.GlobalFree(h)
-                    return None
-                _ctypes.memmove(ptr, raw, len(raw))
-                kernel32.GlobalUnlock(h)
-                return h
-
-            if user32.OpenClipboard(None):
-                try:
-                    user32.EmptyClipboard()
-                    h_uni = _alloc(uni_bytes)
-                    if h_uni:
-                        user32.SetClipboardData(13, h_uni)
-                    if html_fmt:
-                        h_html = _alloc(html_bytes)
-                        if h_html:
-                            user32.SetClipboardData(html_fmt, h_html)
-                    return True
-                finally:
-                    user32.CloseClipboard()
+            # El texto plano es obligatorio; el HTML es un extra opcional.
+            if _win_set_clipboard([(_CF_UNICODETEXT, uni_bytes), ("HTML Format", _build_win_cf_html(fragment))]):
+                return True
         except Exception:
             pass
     elif IS_MAC:
@@ -1107,8 +1155,6 @@ def copy_image_to_clipboard(image) -> bool:
 
     if IS_WINDOWS:
         try:
-            import ctypes as _ctypes
-
             rgb = image.convert("RGB")
             bmp_buf = io.BytesIO()
             rgb.save(bmp_buf, "BMP")
@@ -1116,58 +1162,8 @@ def copy_image_to_clipboard(image) -> bool:
 
             png_buf = io.BytesIO()
             image.save(png_buf, "PNG")
-            png_bytes = png_buf.getvalue()
-
-            user32 = _ctypes.windll.user32
-            kernel32 = _ctypes.windll.kernel32
-            kernel32.GlobalAlloc.argtypes = [_ctypes.c_uint, _ctypes.c_size_t]
-            kernel32.GlobalAlloc.restype = _ctypes.c_void_p
-            kernel32.GlobalLock.argtypes = [_ctypes.c_void_p]
-            kernel32.GlobalLock.restype = _ctypes.c_void_p
-            kernel32.GlobalUnlock.argtypes = [_ctypes.c_void_p]
-            kernel32.GlobalUnlock.restype = _ctypes.c_int
-            kernel32.GlobalFree.argtypes = [_ctypes.c_void_p]
-            kernel32.GlobalFree.restype = _ctypes.c_void_p
-            user32.SetClipboardData.argtypes = [_ctypes.c_uint, _ctypes.c_void_p]
-            user32.SetClipboardData.restype = _ctypes.c_void_p
-
-            png_fmt = user32.RegisterClipboardFormatW("PNG")
-
-            def _alloc(raw: bytes):
-                h = kernel32.GlobalAlloc(0x0002, len(raw))  # GMEM_MOVEABLE
-                if not h:
-                    return None
-                ptr = kernel32.GlobalLock(h)
-                if not ptr:
-                    kernel32.GlobalFree(h)
-                    return None
-                _ctypes.memmove(ptr, raw, len(raw))
-                kernel32.GlobalUnlock(h)
-                return h
-
-            opened = False
-            for _ in range(5):
-                if user32.OpenClipboard(None):
-                    opened = True
-                    break
-                time.sleep(0.03)
-            if not opened:
-                return False
-            try:
-                user32.EmptyClipboard()
-                h_dib = _alloc(dib_bytes)
-                if not h_dib:
-                    return False
-                if not user32.SetClipboardData(8, h_dib):  # CF_DIB
-                    kernel32.GlobalFree(h_dib)
-                    return False
-                if png_fmt:
-                    h_png = _alloc(png_bytes)
-                    if h_png and not user32.SetClipboardData(png_fmt, h_png):
-                        kernel32.GlobalFree(h_png)
-                return True
-            finally:
-                user32.CloseClipboard()
+            # CF_DIB es obligatorio; PNG es un extra opcional para apps que lo prefieren.
+            return _win_set_clipboard([(_CF_DIB, dib_bytes), ("PNG", png_buf.getvalue())])
         except Exception:
             return False
 

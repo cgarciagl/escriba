@@ -323,3 +323,54 @@ class TestUpdateWithoutSha256:
             eapp.start_update(self._info("ab" * 32))
         mock_open.assert_not_called()
         mock_thread.return_value.start.assert_called_once()
+
+
+class TestHotkeyResolution:
+    @pytest.mark.parametrize(
+        "value, default, expected",
+        [
+            (None, "Alt+Space", "Alt+Space"),
+            ("", "Alt+Space", ""),
+            ("  Ctrl+K  ", "Alt+Space", "Ctrl+K"),
+            (None, "", ""),
+        ],
+    )
+    def test_resolve_hotkey(self, value, default, expected):
+        assert escriba.resolve_hotkey(value, default) == expected
+
+    def test_start_hotkeys_applies_same_rule_to_all(self, app):
+        eapp, _, _, _ = app
+        with (
+            patch.object(escriba, "_SECONDARY_HOTKEYS", (
+                ("repeat_hotkey", "Ctrl+Shift+R"),
+                ("launcher_hotkey", "Alt+Space"),
+                ("capture_hotkey", "Alt+PrintScreen"),
+            )),
+        ):
+            eapp._start_hotkeys({"repeat_hotkey": "", "capture_hotkey": " Ctrl+P "})
+        # "" desactiva aunque haya un atajo por defecto (antes repeat_hotkey volvía al predeterminado).
+        eapp.repeat_hotkey.start.assert_not_called()
+        eapp.launcher_hotkey.start.assert_called_once_with("Alt+Space")
+        eapp.capture_hotkey.start.assert_called_once_with("Ctrl+P")
+
+    def test_reload_hotkey_uses_overrides_then_config(self, app):
+        eapp, _, _, _ = app
+        config = {"launcher_hotkey": "", "capture_hotkey": "Ctrl+Shift+S"}
+        with patch.object(escriba.ConfigManager, "get", side_effect=lambda key, default=None: config.get(key, default)):
+            eapp.reload_hotkey("Win+Alt+E", repeat_hotkey="Ctrl+Shift+R")
+            for name in ("hotkey", "repeat_hotkey", "launcher_hotkey", "capture_hotkey"):
+                getattr(eapp, name).stop.assert_called_once()
+            delay, restart = eapp.root.after.call_args.args
+            assert delay == 120
+            restart()
+        eapp.hotkey.start.assert_called_once_with("Win+Alt+E")
+        eapp.repeat_hotkey.start.assert_called_once_with("Ctrl+Shift+R")
+        eapp.launcher_hotkey.start.assert_not_called()
+        eapp.capture_hotkey.start.assert_called_once_with("Ctrl+Shift+S")
+
+    def test_capture_error_label_uses_default_when_unset(self, app):
+        eapp, _, _, _ = app
+        with patch.object(escriba.ConfigManager, "get", return_value=None):
+            eapp._on_capture_hotkey(error=True)
+        msg = eapp.tooltip.show.call_args.args[0]
+        assert escriba.format_hotkey_label(escriba.DEFAULT_CAPTURE_HOTKEY) in msg

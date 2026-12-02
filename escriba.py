@@ -49,6 +49,26 @@ _UPDATE_RECHECK_MS = 60 * 60 * 1000
 # ─────────────────────────────────────────────────────────────
 # Aplicación Principal
 # ─────────────────────────────────────────────────────────────
+# Atajos secundarios: (nombre del atributo HotkeyManager = clave en config.json, atajo por defecto)
+_SECONDARY_HOTKEYS = (
+    ("repeat_hotkey", DEFAULT_REPEAT_HOTKEY),
+    ("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY),
+    ("capture_hotkey", DEFAULT_CAPTURE_HOTKEY),
+)
+
+
+def resolve_hotkey(value, default: str) -> str:
+    """Normaliza un atajo configurado: `None` (sin configurar) usa el predeterminado y `""` lo desactiva."""
+    if value is None:
+        value = default
+    return str(value).strip()
+
+
+def configured_hotkey(key: str, default: str) -> str:
+    """Atajo vigente de `config.json` para `key`, ya normalizado con `resolve_hotkey`."""
+    return resolve_hotkey(ConfigManager.get(key), default)
+
+
 class EscribaApp:
     """Orquestador principal: conecta hotkey, tray, y ventanas UI."""
 
@@ -106,21 +126,10 @@ class EscribaApp:
 
     def _start_hotkeys(self, config: dict):
         self.hotkey.start(config.get("hotkey"))
-        rep = (config.get("repeat_hotkey") or DEFAULT_REPEAT_HOTKEY or "").strip()
-        if rep:
-            self.repeat_hotkey.start(rep)
-        launcher_hk = config.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
-        if launcher_hk is None:
-            launcher_hk = DEFAULT_LAUNCHER_HOTKEY
-        launcher_hk = str(launcher_hk).strip()
-        if launcher_hk:
-            self.launcher_hotkey.start(launcher_hk)
-        cap_hk = config.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
-        if cap_hk is None:
-            cap_hk = DEFAULT_CAPTURE_HOTKEY
-        cap_hk = str(cap_hk).strip()
-        if cap_hk:
-            self.capture_hotkey.start(cap_hk)
+        for key, default in _SECONDARY_HOTKEYS:
+            combo = resolve_hotkey(config.get(key), default)
+            if combo:
+                getattr(self, key).start(combo)
 
     def _poll_clipboard(self):
         """Registra periódicamente el texto copiado en el historial en memoria (`cb`)."""
@@ -259,39 +268,24 @@ class EscribaApp:
         capture_hotkey: str | None = None,
     ):
         """Reinicia los listeners de atajos globales con las nuevas combinaciones."""
+        # Valores explícitos de la llamada; None significa "leer de config.json".
+        overrides = {
+            "repeat_hotkey": repeat_hotkey,
+            "launcher_hotkey": launcher_hotkey,
+            "capture_hotkey": capture_hotkey,
+        }
         self.hotkey.stop()
-        self.repeat_hotkey.stop()
-        self.launcher_hotkey.stop()
-        self.capture_hotkey.stop()
+        for key, _default in _SECONDARY_HOTKEYS:
+            getattr(self, key).stop()
         self.tray.update_hotkey()
 
         def _restart():
             self.hotkey.start(hotkey)
-            rep = (
-                ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY)
-                if repeat_hotkey is None
-                else repeat_hotkey
-            ) or ""
-            if rep.strip():
-                self.repeat_hotkey.start(rep.strip())
-            if launcher_hotkey is None:
-                lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
-                if lhk is None:
-                    lhk = DEFAULT_LAUNCHER_HOTKEY
-            else:
-                lhk = launcher_hotkey
-            lhk = str(lhk).strip()
-            if lhk:
-                self.launcher_hotkey.start(lhk)
-            if capture_hotkey is None:
-                chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
-                if chk is None:
-                    chk = DEFAULT_CAPTURE_HOTKEY
-            else:
-                chk = capture_hotkey
-            chk = str(chk).strip()
-            if chk:
-                self.capture_hotkey.start(chk)
+            for key, default in _SECONDARY_HOTKEYS:
+                value = overrides[key]
+                combo = configured_hotkey(key, default) if value is None else resolve_hotkey(value, default)
+                if combo:
+                    getattr(self, key).start(combo)
 
         self.root.after(120, _restart)
 
@@ -395,10 +389,8 @@ class EscribaApp:
     def _on_capture_hotkey(self, error=False):
         """Ejecutado al detectar el atajo de captura de pantalla (Alt+ImprPant por defecto)."""
         if error:
-            chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
-            if chk is None:
-                chk = DEFAULT_CAPTURE_HOTKEY
-            lbl = format_hotkey_label(chk) if str(chk).strip() else tr("hotkey.capture_fallback")
+            chk = configured_hotkey("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
+            lbl = format_hotkey_label(chk) if chk else tr("hotkey.capture_fallback")
             self.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         self.schedule(self.start_screen_capture)
@@ -406,10 +398,8 @@ class EscribaApp:
     def _on_launcher_hotkey(self, error=False):
         """Ejecutado al detectar el atajo del lanzador (Alt+Space por defecto)."""
         if error:
-            lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
-            if lhk is None:
-                lhk = DEFAULT_LAUNCHER_HOTKEY
-            lbl = format_hotkey_label(lhk) if str(lhk).strip() else tr("hotkey.launcher_fallback")
+            lhk = configured_hotkey("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
+            lbl = format_hotkey_label(lhk) if lhk else tr("hotkey.launcher_fallback")
             self.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         self.schedule(self.launcher.toggle)
@@ -447,8 +437,8 @@ class EscribaApp:
     def _on_repeat_hotkey(self, error=False):
         """Reejecuta la última acción sobre la selección actual sin abrir el menú."""
         if error:
-            rep = ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY) or ""
-            lbl = format_hotkey_label(rep) if rep else tr("hotkey.repeat_fallback")
+            rep_hk = configured_hotkey("repeat_hotkey", DEFAULT_REPEAT_HOTKEY)
+            lbl = format_hotkey_label(rep_hk) if rep_hk else tr("hotkey.repeat_fallback")
             self.tooltip.show(
                 tr("hotkey.error", hotkey=lbl),
                 "danger", 6000,
