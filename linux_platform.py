@@ -72,6 +72,35 @@ def wl_paste() -> str | None:
         return None
 
 
+# Tipo MIME con el que KeePassXC y otros gestores marcan contraseñas (valor "secret").
+SENSITIVE_MIME_TYPES = frozenset({"x-kde-passwordmanagerhint"})
+
+
+def has_sensitive_type(types) -> bool:
+    """Indica si alguno de los tipos del portapapeles marca el contenido como privado."""
+    return any(str(t).strip().lower() in SENSITIVE_MIME_TYPES for t in (types or []))
+
+
+def _clipboard_types() -> list[str]:
+    """Lista los tipos MIME ofrecidos por el portapapeles (wl-paste en Wayland, xclip en X11)."""
+    if is_wayland() and shutil.which("wl-paste"):
+        cmd = ["wl-paste", "--list-types"]
+    elif shutil.which("xclip"):
+        cmd = ["xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"]
+    else:
+        return []
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=1)
+    except Exception:
+        return []
+    return res.stdout.splitlines() if res.returncode == 0 else []
+
+
+def clipboard_is_sensitive() -> bool:
+    """Indica si el portapapeles contiene datos marcados como privados (p. ej. contraseñas)."""
+    return has_sensitive_type(_clipboard_types())
+
+
 # ─────────────────────────────────────────────────────────────
 # Arranque / Foco de la app
 # ─────────────────────────────────────────────────────────────

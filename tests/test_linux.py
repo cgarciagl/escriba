@@ -242,3 +242,41 @@ class TestWaylandAndForegroundApp:
         linux_platform.activate_window(handle)
         assert ["swaymsg", "[con_id=77]", "focus"] in calls
 
+
+
+class TestClipboardIsSensitive:
+    def test_has_sensitive_type(self):
+        assert linux_platform.has_sensitive_type(["text/plain", "x-kde-passwordManagerHint"]) is True
+        assert linux_platform.has_sensitive_type(["TARGETS", "UTF8_STRING", "text/plain"]) is False
+        assert linux_platform.has_sensitive_type(None) is False
+
+    def test_uses_wl_paste_list_types_on_wayland(self, monkeypatch):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="text/plain\nx-kde-passwordManagerHint\n")
+
+        monkeypatch.setattr(linux_platform, "is_wayland", lambda: True)
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(linux_platform.subprocess, "run", fake_run)
+        assert linux_platform.clipboard_is_sensitive() is True
+        assert calls == [["wl-paste", "--list-types"]]
+
+    def test_uses_xclip_targets_on_x11(self, monkeypatch):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="TARGETS\nUTF8_STRING\n")
+
+        monkeypatch.setattr(linux_platform, "is_wayland", lambda: False)
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(linux_platform.subprocess, "run", fake_run)
+        assert linux_platform.clipboard_is_sensitive() is False
+        assert calls == [["xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"]]
+
+    def test_without_tools_is_not_sensitive(self, monkeypatch):
+        monkeypatch.setattr(linux_platform, "is_wayland", lambda: False)
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: None)
+        assert linux_platform.clipboard_is_sensitive() is False

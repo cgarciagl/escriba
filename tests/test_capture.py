@@ -40,7 +40,9 @@ def test_cross_platform_printscreen_parsing():
     assert macos._to_pynput("Alt+PrintScreen") == "<alt>+<print_screen>"
     assert macos._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
     assert plataforma.format_hotkey_label("PrintScreen") == "ImprPant"
-    assert plataforma.format_hotkey_label("Alt+PrintScreen") == "Alt + ImprPant"
+    # macOS muestra los modificadores con símbolos (⌥), el resto con texto.
+    alt = "⌥" if plataforma.IS_MAC else "Alt"
+    assert plataforma.format_hotkey_label("Alt+PrintScreen") == f"{alt} + ImprPant"
 
 
 def test_render_all_annotation_kinds():

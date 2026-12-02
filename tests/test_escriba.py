@@ -323,3 +323,27 @@ class TestUpdateWithoutSha256:
             eapp.start_update(self._info("ab" * 32))
         mock_open.assert_not_called()
         mock_thread.return_value.start.assert_called_once()
+
+
+class TestPollClipboardSensitive:
+    def test_skips_sensitive_clipboard(self, app):
+        eapp, mock_pyperclip, _, _ = app
+        mock_pyperclip.paste.return_value = "contraseña-secreta"
+        with (
+            patch("escriba.clipboard_has_non_text", return_value=False),
+            patch("escriba.clipboard_is_sensitive", return_value=True),
+            patch("escriba.clipboard_paste", return_value=None),
+        ):
+            eapp._poll_clipboard()
+        assert len(eapp.clipboard_history) == 0
+
+    def test_records_normal_clipboard(self, app):
+        eapp, mock_pyperclip, _, _ = app
+        mock_pyperclip.paste.return_value = "texto normal"
+        with (
+            patch("escriba.clipboard_has_non_text", return_value=False),
+            patch("escriba.clipboard_is_sensitive", return_value=False),
+            patch("escriba.clipboard_paste", return_value=None),
+        ):
+            eapp._poll_clipboard()
+        assert [e.text for e in eapp.clipboard_history.entries()] == ["texto normal"]

@@ -147,3 +147,24 @@ class TestHotkeyManager:
         root.after.assert_called_once()
         root.after.call_args[0][1]()
         callback.assert_called_once_with(error=True)
+
+
+class TestClipboardIsSensitive:
+    def test_has_sensitive_type(self):
+        assert macos.has_sensitive_type(["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]) is True
+        assert macos.has_sensitive_type(["org.nspasteboard.TransientType"]) is True
+        assert macos.has_sensitive_type(["public.utf8-plain-text"]) is False
+        assert macos.has_sensitive_type(None) is False
+
+    def test_reads_general_pasteboard_types(self):
+        pasteboard = MagicMock()
+        pasteboard.types.return_value = ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]
+        appkit = SimpleNamespace(NSPasteboard=SimpleNamespace(generalPasteboard=lambda: pasteboard))
+        with patch.dict(sys.modules, {"AppKit": appkit}):
+            assert macos.clipboard_is_sensitive() is True
+            pasteboard.types.return_value = ["public.utf8-plain-text"]
+            assert macos.clipboard_is_sensitive() is False
+
+    def test_errors_are_not_sensitive(self):
+        with patch.dict(sys.modules, {"AppKit": None}):
+            assert macos.clipboard_is_sensitive() is False
