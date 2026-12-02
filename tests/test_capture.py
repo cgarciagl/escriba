@@ -2,6 +2,9 @@
 
 from PIL import Image
 
+import sys
+
+import constants
 import hotkey
 import linux_platform
 import macos
@@ -14,9 +17,16 @@ from ui_capture import (
 )
 
 
+def test_default_capture_hotkey():
+    if sys.platform != "darwin":
+        assert constants.DEFAULT_CAPTURE_HOTKEY == "Alt+PrintScreen"
+    assert constants.DEFAULT_CAPTURE_HOTKEY in constants.CAPTURE_HOTKEY_PRESETS
+
+
 def test_parse_hotkey_printscreen_and_standalone():
     assert hotkey.parse_hotkey("PrintScreen") == (0, 0x2C)
     assert hotkey.parse_hotkey("ImprPant") == (0, 0x2C)
+    assert hotkey.parse_hotkey("Alt+PrintScreen") == (hotkey._MOD_ALT, 0x2C)
     assert hotkey.parse_hotkey("Ctrl+PrintScreen") == (hotkey._MOD_CONTROL, 0x2C)
     assert hotkey.parse_hotkey("F12") == (0, 0x7B)
     # Espacio solo no debe registrarse sin modificador
@@ -25,9 +35,12 @@ def test_parse_hotkey_printscreen_and_standalone():
 
 def test_cross_platform_printscreen_parsing():
     assert linux_platform._to_pynput("PrintScreen") == "<print_screen>"
+    assert linux_platform._to_pynput("Alt+PrintScreen") == "<alt>+<print_screen>"
     assert linux_platform._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
+    assert macos._to_pynput("Alt+PrintScreen") == "<alt>+<print_screen>"
     assert macos._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
     assert plataforma.format_hotkey_label("PrintScreen") == "ImprPant"
+    assert plataforma.format_hotkey_label("Alt+PrintScreen") == "Alt + ImprPant"
 
 
 def test_render_all_annotation_kinds():

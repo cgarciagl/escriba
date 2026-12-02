@@ -23,7 +23,7 @@ It runs quietly in the system tray (menu bar on macOS) and works in your email c
 
 | 🖊️ **Transform** | 🚀 **Launch** | 📸 **Capture** |
 | :--- | :--- | :--- |
-| Rewrite, translate, summarize, fix SQL, refactor code or run your own prompts on the selected text — or draft from scratch with no selection. | A universal launcher (`Alt+Space`): apps, folders, clipboard history, calculator, converters, system commands and instant AI answers. | A Greenshot-style screen capture and annotation editor (`PrintScreen`): arrows, steps, blur, crop, copy or save. |
+| Rewrite, translate, summarize, fix SQL, refactor code or run your own prompts on the selected text — or draft from scratch with no selection. | A universal launcher (`Alt+Space`): apps, folders, clipboard history, calculator, converters, system commands and instant AI answers. | A Greenshot-style screen capture and annotation editor (`Alt+PrintScreen`): arrows, steps, blur, crop, copy or save. |
 
 ### Why Escriba?
 
@@ -134,7 +134,7 @@ It runs quietly in the system tray (menu bar on macOS) and works in your email c
   </tr>
 </table>
 
-### 📸 Screen capture &amp; image editor (`PrintScreen`)
+### 📸 Screen capture &amp; image editor (`Alt+PrintScreen`)
 
 <div align="center">
   <img src="docs/capturas/en/editor.png" alt="Image editor with annotation tools: arrows, rectangles, steps and text" width="720"><br>
@@ -223,14 +223,14 @@ It runs quietly in the system tray (menu bar on macOS) and works in your email c
 
 </details>
 
-### Screen Capture & Image Editor (`PrintScreen`)
-* 📷 **Multi-monitor region capture**: press **`PrintScreen`** (`Ctrl+Shift+4` on macOS, customizable in *Settings → General*) to freeze the screen, drag to select any region with live `W × H px` dimensions (`Shift` for 1:1 square, `Enter` for full screen, `Esc` to cancel), and copy it straight to the clipboard (`CF_DIB` + `PNG`).
+### Screen Capture & Image Editor (`Alt+PrintScreen`)
+* 📷 **Multi-monitor region capture**: press **`Alt+PrintScreen`** (`Ctrl+Shift+4` on macOS, customizable in *Settings → General*) to freeze the screen, drag to select any region with live `W × H px` dimensions (`Shift` for 1:1 square, `Enter` for full screen, `Esc` to cancel), and copy it straight to the clipboard (`CF_DIB` + `PNG`).
 * ⚡ **Post-capture quick bar**: immediately offers **Edit** (`E`/`Enter`) and **Save…** (`S`) right next to your selection — or configure *Settings → General → After capturing* to copy only (with an *Edit* toast) or always open the editor.
 * 🎨 **Vector image annotation editor**: open from the quick bar or tray menu (*Image editor*), paste from the clipboard (`Ctrl+V`), open a file (`Ctrl+O`), or capture a new region from inside the editor.
 * ✏️ **Annotation tools**: **Move/Select** (`V`), **Arrow** (`A`), **Rectangle** (`R`), **Ellipse** (`E`), **Line** (`L`), **Highlighter** (`H`), **Text callout** (`T`, with auto-contrast solid pill option), **Numbered steps** (`N`: `①`, `②`, `③`…), **Blur / Pixelate** (`B` to obfuscate sensitive info), **Freehand pen** (`P`), and **Crop** (`C`).
 * 🛠️ **Full editing controls**: color palette + custom color picker, stroke width, font size, zoom (`Ctrl+wheel`, Fit, `100%`), **Undo/Redo** (`Ctrl+Z`/`Ctrl+Y`), **Copy** (`Ctrl+C`), and **Save** (`Ctrl+S` as PNG, JPEG, WebP, or BMP).
 * ⌨️ **Editor tips**: hold `Shift` while drawing to snap lines/arrows to 45° or keep shapes 1:1. The editor opens with the clipboard image (or empty if there is none) and asks before closing with uncopied/unsaved annotations.
-* 🪟 **Windows note (Snipping Tool)**: on Windows 11 the *Snipping Tool* can also claim `PrintScreen` (*Settings → Accessibility → Keyboard → "Use the Print screen button to open screen capture"*). If both tools react to the key, turn that option off or pick another shortcut for Escriba in *Settings → General* (e.g. `Ctrl+PrintScreen`).
+* 🪟 **Windows note (Snipping Tool)**: `Alt+PrintScreen` is used by default to avoid conflicting with the Windows 11 *Snipping Tool* on `PrintScreen`. If you prefer standalone `PrintScreen`, disable *Settings → Accessibility → Keyboard → "Use the Print screen button to open screen capture"* and select `PrintScreen` in *Settings → General*.
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.

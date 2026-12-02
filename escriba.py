@@ -393,7 +393,7 @@ class EscribaApp:
         os._exit(0)
 
     def _on_capture_hotkey(self, error=False):
-        """Ejecutado al detectar el atajo de captura de pantalla (ImprPant por defecto)."""
+        """Ejecutado al detectar el atajo de captura de pantalla (Alt+ImprPant por defecto)."""
         if error:
             chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
             if chk is None:

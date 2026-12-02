@@ -23,7 +23,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 
 | 🖊️ **Transformar** | 🚀 **Lanzar** | 📸 **Capturar** |
 | :--- | :--- | :--- |
-| Reescribe, traduce, resume, formatea SQL, refactoriza código o ejecuta tus propios prompts sobre el texto seleccionado, o redacta desde cero sin selección. | Un lanzador universal (`Alt+Space`): apps, carpetas, historial de portapapeles, calculadora, conversores, comandos del sistema y respuestas de IA al instante. | Captura de pantalla y editor de anotaciones estilo Greenshot (`ImprPant`): flechas, pasos, desenfoque, recorte, copiar o guardar. |
+| Reescribe, traduce, resume, formatea SQL, refactoriza código o ejecuta tus propios prompts sobre el texto seleccionado, o redacta desde cero sin selección. | Un lanzador universal (`Alt+Space`): apps, carpetas, historial de portapapeles, calculadora, conversores, comandos del sistema y respuestas de IA al instante. | Captura de pantalla y editor de anotaciones estilo Greenshot (`Alt+ImprPant`): flechas, pasos, desenfoque, recorte, copiar o guardar. |
 
 ### ¿Por qué Escriba?
 
@@ -134,7 +134,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
   </tr>
 </table>
 
-### 📸 Captura de pantalla y editor de imágenes (`ImprPant`)
+### 📸 Captura de pantalla y editor de imágenes (`Alt+ImprPant`)
 
 <div align="center">
   <img src="docs/capturas/editor-imagen.png" alt="Editor de imágenes con herramientas de anotación: flechas, rectángulos, pasos y texto" width="720"><br>
@@ -222,14 +222,14 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 
 </details>
 
-### Captura de pantalla y Editor de imágenes (`ImprPant`)
-* 📷 **Captura de región multi-monitor**: pulsa **`ImprPant`** (`Ctrl+Shift+4` en macOS, configurable en *Configuración → General*) para congelar la pantalla, arrastrar y seleccionar cualquier región con dimensiones en vivo (`W × H px`, `Shift` para proporción 1:1, `Enter` pantalla completa, `Esc` cancelar) y copiarla al instante al portapapeles (`CF_DIB` + `PNG`).
+### Captura de pantalla y Editor de imágenes (`Alt+ImprPant`)
+* 📷 **Captura de región multi-monitor**: pulsa **`Alt+ImprPant`** (`Ctrl+Shift+4` en macOS, configurable en *Configuración → General*) para congelar la pantalla, arrastrar y seleccionar cualquier región con dimensiones en vivo (`W × H px`, `Shift` para proporción 1:1, `Enter` pantalla completa, `Esc` cancelar) y copiarla al instante al portapapeles (`CF_DIB` + `PNG`).
 * ⚡ **Barra rápida post-captura**: ofrece al momento **Editar** (`E`/`Enter`) y **Guardar…** (`S`) junto a tu selección; desde *Configuración → General → Al capturar región* también puedes elegir solo copiar (con aviso y botón *Editar*) o abrir siempre el editor.
 * 🎨 **Editor vectorial de anotaciones**: ábrelo desde la barra rápida o el menú de la bandeja (*Editor de imágenes*), carga cualquier imagen del portapapeles (`Ctrl+V`), abre un archivo (`Ctrl+O`) o realiza una nueva captura desde el propio editor.
 * ✏️ **Herramientas de anotación**: **Mover/Seleccionar** (`V`), **Flecha** (`A`), **Recuadro** (`R`), **Elipse** (`E`), **Línea** (`L`), **Resaltador** (`H`), **Texto / Etiqueta** (`T`, con fondo sólido de contraste automático), **Pasos numerados** (`N`: `①`, `②`, `③`…), **Difuminar / Pixelar** (`B` para ocultar datos sensibles), **Lápiz libre** (`P`) y **Recortar** (`C`).
 * 🛠️ **Controles completos**: paleta de colores + selector personalizado, grosor de trazo, tamaño de fuente, zoom (`Ctrl+rueda`, Ajustar, `100%`), **Deshacer/Rehacer** (`Ctrl+Z`/`Ctrl+Y`), **Copiar** (`Ctrl+C`) y **Guardar** (`Ctrl+S` en PNG, JPEG, WebP o BMP).
 * ⌨️ **Consejos del editor**: mantén `Shift` al dibujar para ajustar líneas/flechas a 45° o mantener las formas 1:1. El editor se abre con la imagen del portapapeles (o vacío si no hay) y pregunta antes de cerrar si hay anotaciones sin copiar ni guardar.
-* 🪟 **Nota para Windows (Herramienta de recortes)**: en Windows 11 la *Herramienta de recortes* también puede reclamar `ImprPant` (*Configuración → Accesibilidad → Teclado → "Usar el botón Impr Pant para abrir la captura de pantalla"*). Si ambas herramientas reaccionan a la tecla, desactiva esa opción o elige otro atajo para Escriba en *Configuración → General* (p. ej. `Ctrl+ImprPant`).
+* 🪟 **Nota para Windows (Herramienta de recortes)**: se usa `Alt+ImprPant` por defecto para evitar conflictos con la *Herramienta de recortes* de Windows 11 en `ImprPant`. Si prefieres usar `ImprPant` sola, desactiva *Configuración → Accesibilidad → Teclado → "Usar el botón Impr Pant para abrir la captura de pantalla"* y selecciona `PrintScreen` en *Configuración → General*.
 
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.

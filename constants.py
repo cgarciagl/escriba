@@ -41,8 +41,8 @@ elif sys.platform == "win32":
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Alt+R", "Ctrl+Shift+R", "Win+Shift+R"]
     DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Win+Space", ""]
-    DEFAULT_CAPTURE_HOTKEY = "PrintScreen"
-    CAPTURE_HOTKEY_PRESETS = ["PrintScreen", "Ctrl+PrintScreen", "Alt+PrintScreen", "Ctrl+Shift+S", ""]
+    DEFAULT_CAPTURE_HOTKEY = "Alt+PrintScreen"
+    CAPTURE_HOTKEY_PRESETS = ["Alt+PrintScreen", "PrintScreen", "Ctrl+PrintScreen", "Ctrl+Shift+S", ""]
 else:
     DEFAULT_HOTKEY = "Ctrl+Alt+E"
     HOTKEY_PRESETS = ["Ctrl+Alt+E", "Ctrl+Shift+E", "Super+Alt+E", "Ctrl+Alt+Space"]
@@ -50,8 +50,8 @@ else:
     REPEAT_HOTKEY_PRESETS = ["", "Ctrl+Alt+R", "Ctrl+Shift+R", "Super+Alt+R"]
     DEFAULT_LAUNCHER_HOTKEY = "Alt+Space"
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Super+Space", ""]
-    DEFAULT_CAPTURE_HOTKEY = "PrintScreen"
-    CAPTURE_HOTKEY_PRESETS = ["PrintScreen", "Ctrl+PrintScreen", "Ctrl+Alt+S", ""]
+    DEFAULT_CAPTURE_HOTKEY = "Alt+PrintScreen"
+    CAPTURE_HOTKEY_PRESETS = ["Alt+PrintScreen", "PrintScreen", "Ctrl+PrintScreen", "Ctrl+Alt+S", ""]
 
 DEFAULT_CAPTURE_ACTION = "menu"  # "menu" | "copy" | "editor"
 
@@ -645,7 +645,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "launcher.folder_removed": "🗑️ Carpeta eliminada.",
         "launcher.folder_error": "⚠️ No se pudo abrir «{name}»: {error}",
         # Captura de pantalla y editor de imágenes (estilo Greenshot)
-        "hotkey.capture_fallback": "ImprPant",
+        "hotkey.capture_fallback": "Alt + ImprPant",
         "tray.capture_region": "📷 Capturar región ({hotkey})",
         "tray.capture_region_plain": "📷 Capturar región",
         "tray.image_editor": "🎨 Editor de imágenes",
@@ -1012,7 +1012,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "launcher.folder_removed": "🗑️ Folder removed.",
         "launcher.folder_error": "⚠️ Could not open “{name}”: {error}",
         # Screen capture and image editor (Greenshot-style)
-        "hotkey.capture_fallback": "PrintScreen",
+        "hotkey.capture_fallback": "Alt + PrintScreen",
         "tray.capture_region": "📷 Capture region ({hotkey})",
         "tray.capture_region_plain": "📷 Capture region",
         "tray.image_editor": "🎨 Image editor",
