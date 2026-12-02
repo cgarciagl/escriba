@@ -1,10 +1,10 @@
 [
   {
     "date": "2026-12-02",
-    "updatedAt": "2026-12-02T03:12:59.136765Z",
-    "total": 45,
+    "updatedAt": "2026-12-02T05:01:20.137802Z",
+    "total": 47,
     "platforms": {
-      "windows": 20,
+      "windows": 22,
       "macos": 14,
       "linux": 11,
       "other": 0
@@ -15,8 +15,8 @@
     "openIssues": 0,
     "releases": {
       "v1.5.5": {
-        "total": 3,
-        "windows": 1,
+        "total": 5,
+        "windows": 3,
         "macos": 1,
         "linux": 1,
         "updater": 0
@@ -98,6 +98,12 @@
         "linux": 0,
         "updater": 0
       }
+    },
+    "traffic": {
+      "views14d": 14,
+      "uniqueVisitors14d": 1,
+      "clones14d": 500,
+      "uniqueCloners14d": 129
     }
   }
 ]

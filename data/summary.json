@@ -1,14 +1,14 @@
 {
   "repo": "cgarciagl/escriba",
   "repoUrl": "https://github.com/cgarciagl/escriba",
-  "updatedAt": "2026-12-02T03:12:59.136765Z",
+  "updatedAt": "2026-12-02T05:01:20.137802Z",
   "historyDays": 1,
   "firstDate": "2026-12-02",
   "lastDate": "2026-12-02",
   "totals": {
-    "downloads": 45,
+    "downloads": 47,
     "platforms": {
-      "windows": 20,
+      "windows": 22,
       "macos": 14,
       "linux": 11,
       "other": 0
@@ -23,7 +23,151 @@
     "openIssues": 0,
     "watchers": 0
   },
-  "traffic": null,
+  "traffic": {
+    "views14d": 14,
+    "uniqueVisitors14d": 1,
+    "clones14d": 500,
+    "uniqueCloners14d": 129,
+    "referrers": [],
+    "paths": [
+      {
+        "path": "/cgarciagl/escriba",
+        "title": "Overview",
+        "count": 4,
+        "uniques": 1
+      },
+      {
+        "path": "/cgarciagl/escriba/blob/main/README.es.md",
+        "title": "/blob/main/README.es.md",
+        "count": 3,
+        "uniques": 1
+      },
+      {
+        "path": "/cgarciagl/escriba/blob/main/docs/capturas/en/result.png",
+        "title": "/blob/main/docs/capturas/en/result.png",
+        "count": 3,
+        "uniques": 1
+      },
+      {
+        "path": "/cgarciagl/escriba/blob/main/docs/capturas/en/menu-filtered.png",
+        "title": "/blob/main/docs/capturas/en/menu-filtered.png",
+        "count": 2,
+        "uniques": 1
+      },
+      {
+        "path": "/cgarciagl/escriba/blob/main/docs/capturas/en/menu.png",
+        "title": "/blob/main/docs/capturas/en/menu.png",
+        "count": 1,
+        "uniques": 1
+      },
+      {
+        "path": "/cgarciagl/escriba/blob/main/docs/capturas/en/settings-alternative.png",
+        "title": "/blob/main/docs/capturas/en/settings-alternative.png",
+        "count": 1,
+        "uniques": 1
+      }
+    ],
+    "daily": [
+      {
+        "date": "2026-11-17",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 69,
+        "uniqueCloners": 9
+      },
+      {
+        "date": "2026-11-18",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 91,
+        "uniqueCloners": 25
+      },
+      {
+        "date": "2026-11-19",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 42,
+        "uniqueCloners": 22
+      },
+      {
+        "date": "2026-11-20",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 0,
+        "uniqueCloners": 0
+      },
+      {
+        "date": "2026-11-21",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 74,
+        "uniqueCloners": 21
+      },
+      {
+        "date": "2026-11-22",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 13,
+        "uniqueCloners": 5
+      },
+      {
+        "date": "2026-11-23",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 49,
+        "uniqueCloners": 21
+      },
+      {
+        "date": "2026-11-24",
+        "views": 14,
+        "uniqueVisitors": 1,
+        "clones": 79,
+        "uniqueCloners": 18
+      },
+      {
+        "date": "2026-11-25",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 40,
+        "uniqueCloners": 14
+      },
+      {
+        "date": "2026-11-26",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 2,
+        "uniqueCloners": 2
+      },
+      {
+        "date": "2026-11-27",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 0,
+        "uniqueCloners": 0
+      },
+      {
+        "date": "2026-11-28",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 27,
+        "uniqueCloners": 3
+      },
+      {
+        "date": "2026-11-29",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 13,
+        "uniqueCloners": 8
+      },
+      {
+        "date": "2026-11-30",
+        "views": 0,
+        "uniqueVisitors": 0,
+        "clones": 1,
+        "uniqueCloners": 1
+      }
+    ]
+  },
   "deltas": {
     "lastDay": null,
     "last7d": null,
@@ -34,12 +178,12 @@
     "name": "Escriba v1.5.5",
     "publishedAt": "2026-12-01T20:55:31Z",
     "ageDays": 1,
-    "downloadsPerDay": 3.0,
+    "downloadsPerDay": 5.0,
     "prerelease": false,
     "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.5.5",
-    "total": 3,
+    "total": 5,
     "platforms": {
-      "windows": 1,
+      "windows": 3,
       "macos": 1,
       "linux": 1,
       "other": 0
@@ -69,7 +213,7 @@
       },
       {
         "name": "Escriba.exe",
-        "downloads": 1,
+        "downloads": 3,
         "size": 21288560,
         "kind": "binary",
         "platform": "windows",
@@ -82,7 +226,7 @@
   "formats": [
     {
       "format": "Windows (.exe)",
-      "downloads": 20
+      "downloads": 22
     },
     {
       "format": "macOS (.zip)",
@@ -99,12 +243,12 @@
       "name": "Escriba v1.5.5",
       "publishedAt": "2026-12-01T20:55:31Z",
       "ageDays": 1,
-      "downloadsPerDay": 3.0,
+      "downloadsPerDay": 5.0,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.5.5",
-      "total": 3,
+      "total": 5,
       "platforms": {
-        "windows": 1,
+        "windows": 3,
         "macos": 1,
         "linux": 1,
         "other": 0
@@ -134,7 +278,7 @@
         },
         {
           "name": "Escriba.exe",
-          "downloads": 1,
+          "downloads": 3,
           "size": 21288560,
           "kind": "binary",
           "platform": "windows",
@@ -248,8 +392,8 @@
       "tag": "v1.0.6",
       "name": "Escriba v1.0.6",
       "publishedAt": "2026-11-24T16:54:03Z",
-      "ageDays": 7,
-      "downloadsPerDay": 0.71,
+      "ageDays": 8,
+      "downloadsPerDay": 0.62,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.6",
       "total": 5,
