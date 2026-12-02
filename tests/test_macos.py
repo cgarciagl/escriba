@@ -1,6 +1,7 @@
 """Pruebas de macos.py con las APIs del sistema simuladas (corren en cualquier SO)."""
 
 import plistlib
+import subprocess
 import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -156,15 +157,23 @@ class TestClipboardIsSensitive:
         assert macos.has_sensitive_type(["public.utf8-plain-text"]) is False
         assert macos.has_sensitive_type(None) is False
 
-    def test_reads_general_pasteboard_types(self):
-        pasteboard = MagicMock()
-        pasteboard.types.return_value = ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]
-        appkit = SimpleNamespace(NSPasteboard=SimpleNamespace(generalPasteboard=lambda: pasteboard))
-        with patch.dict(sys.modules, {"AppKit": appkit}):
+    def test_reads_types_with_osascript(self):
+        out = "public.utf8-plain-text\norg.nspasteboard.ConcealedType\n"
+        done = subprocess.CompletedProcess([], 0, stdout=out)
+        with patch.object(macos.subprocess, "run", return_value=done) as mock_run:
             assert macos.clipboard_is_sensitive() is True
-            pasteboard.types.return_value = ["public.utf8-plain-text"]
+        cmd = mock_run.call_args[0][0]
+        assert cmd[:3] == ["osascript", "-l", "JavaScript"]
+        # El separador debe llegar a JavaScript como la secuencia de escape \n, no como salto real.
+        assert '.join("\\n")' in cmd[-1]
+
+    def test_normal_clipboard_is_not_sensitive(self):
+        done = subprocess.CompletedProcess([], 0, stdout="public.utf8-plain-text\n")
+        with patch.object(macos.subprocess, "run", return_value=done):
             assert macos.clipboard_is_sensitive() is False
 
-    def test_errors_are_not_sensitive(self):
-        with patch.dict(sys.modules, {"AppKit": None}):
+    def test_osascript_failure_is_not_sensitive(self):
+        with patch.object(macos.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, stdout="")):
+            assert macos.clipboard_is_sensitive() is False
+        with patch.object(macos.subprocess, "run", side_effect=OSError("sin osascript")):
             assert macos.clipboard_is_sensitive() is False

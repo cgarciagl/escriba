@@ -347,3 +347,21 @@ class TestPollClipboardSensitive:
         ):
             eapp._poll_clipboard()
         assert [e.text for e in eapp.clipboard_history.entries()] == ["texto normal"]
+
+    def test_checks_sensitivity_only_when_text_changes(self, app):
+        eapp, mock_pyperclip, _, _ = app
+        mock_pyperclip.paste.return_value = "secreto"
+        with (
+            patch("escriba.clipboard_has_non_text", return_value=False),
+            patch("escriba.clipboard_is_sensitive", return_value=True) as mock_sensitive,
+            patch("escriba.clipboard_paste", return_value=None),
+        ):
+            eapp._poll_clipboard()
+            eapp._poll_clipboard()
+            assert mock_sensitive.call_count == 1
+            assert len(eapp.clipboard_history) == 0
+            mock_pyperclip.paste.return_value = "otro texto"
+            mock_sensitive.return_value = False
+            eapp._poll_clipboard()
+            assert mock_sensitive.call_count == 2
+        assert [e.text for e in eapp.clipboard_history.entries()] == ["otro texto"]

@@ -55,13 +55,20 @@ jobs:
       - run: codesign --force --deep --sign - dist/Escriba.app
       - name: Prueba de humo (la app arranca y sigue viva)
         run: |
-          dist/Escriba.app/Contents/MacOS/Escriba > smoke.log 2>&1 &
+          PYTHONFAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > smoke.log 2>&1 &
           PID=$!
-          sleep 10
+          for i in $(seq 1 10); do sleep 1; kill -0 $PID 2>/dev/null || { echo "Murió a los ${i}s"; break; }; done
           if kill -0 $PID 2>/dev/null; then
             echo "La app sigue en ejecución"; kill $PID
           else
-            echo "La app terminó antes de tiempo:"; cat smoke.log; exit 1
+            echo "La app terminó antes de tiempo:"; cat smoke.log
+            # Informe de fallo de macOS (traza nativa del hilo que provocó el cierre)
+            sleep 10
+            for f in ~/Library/Logs/DiagnosticReports/*Escriba* /Library/Logs/DiagnosticReports/*Escriba*; do
+              [ -e "$f" ] || continue
+              echo "===== $f ====="; head -c 60000 "$f"
+            done
+            exit 1
           fi
       - run: ditto -c -k --keepParent dist/Escriba.app Escriba-macos.zip
       - uses: actions/upload-artifact@v7
