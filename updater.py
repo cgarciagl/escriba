@@ -32,6 +32,7 @@ _GITHUB_API_LATEST = f"https://api.github.com/repos/{GITHUB_REPO}/releases/lates
 _REQUEST_TIMEOUT = 8
 _DOWNLOAD_TIMEOUT = 60
 _CHUNK_SIZE = 65536
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 class UpdateCancelled(Exception):
@@ -85,6 +86,26 @@ def _macos_app_bundle(executable_path: str | None = None) -> str | None:
     # .../Escriba.app/Contents/MacOS/Escriba -> .../Escriba.app
     bundle = os.path.abspath(os.path.join(os.path.dirname(exe), "..", ".."))
     return bundle if bundle.endswith(".app") else None
+
+
+def _parse_sha256_digest(digest) -> str:
+    """Extrae el hash de un `digest` de GitHub (`sha256:<64 hex>`); devuelve "" si falta o es inválido."""
+    if not isinstance(digest, str):
+        return ""
+    digest = digest.strip().lower()
+    if not digest.startswith("sha256:"):
+        return ""
+    value = digest.split(":", 1)[1]
+    return value if _SHA256_RE.fullmatch(value) else ""
+
+
+def can_auto_install(info: ReleaseInfo | None) -> bool:
+    """Indica si se puede instalar la versión automáticamente.
+
+    Requiere que la app pueda reemplazarse y que GitHub publique el SHA-256 del binario.
+    Sin hash verificable no se bloquea la actualización: se ofrece la descarga manual.
+    """
+    return bool(info and info.asset_sha256) and can_self_update()
 
 
 def can_self_update() -> bool:
@@ -145,8 +166,7 @@ def check_for_update() -> tuple[ReleaseInfo | None, str | None]:
     if not matched or not matched.get("browser_download_url"):
         return None, None
 
-    digest = (matched.get("digest") or "").strip()
-    sha256_hex = digest.split("sha256:", 1)[1].lower() if digest.startswith("sha256:") else ""
+    sha256_hex = _parse_sha256_digest(matched.get("digest"))
 
     return ReleaseInfo(
         version=tag.lstrip("vV"),
@@ -166,6 +186,8 @@ def download_and_prepare(
     cancel_event: threading.Event | None = None,
 ) -> str:
     """Descarga el artefacto del release, valida su integridad y lo prepara en temp."""
+    if not info.asset_sha256:
+        raise RuntimeError("La versión no publica un SHA-256 verificable; descárgala manualmente.")
     staging_dir = tempfile.mkdtemp(prefix="escriba_update_")
     download_path = os.path.join(staging_dir, info.asset_name)
     hasher = hashlib.sha256()
@@ -199,7 +221,7 @@ def download_and_prepare(
         if actual_size == 0 or (info.asset_size > 0 and actual_size != info.asset_size):
             raise RuntimeError("El archivo descargado está incompleto.")
 
-        if info.asset_sha256 and hasher.hexdigest().lower() != info.asset_sha256:
+        if hasher.hexdigest().lower() != info.asset_sha256:
             raise RuntimeError("La verificación SHA-256 de la descarga falló.")
 
         return _extract_prepared_target(download_path, staging_dir)

@@ -12,6 +12,7 @@ from updater import (
     ReleaseInfo,
     UpdateCancelled,
     apply_update_and_restart,
+    can_auto_install,
     check_for_update,
     download_and_prepare,
     is_newer_version,
@@ -85,7 +86,7 @@ class TestCheckForUpdate:
                     "name": platform_asset_name(),
                     "browser_download_url": "https://example.com/asset",
                     "size": 1234,
-                    "digest": "sha256:abcdef",
+                    "digest": "sha256:" + "ab" * 32,
                 }
             ],
         }
@@ -103,7 +104,7 @@ class TestCheckForUpdate:
         assert info is not None
         assert info.version == "9.9.9"
         assert info.asset_url == "https://example.com/asset"
-        assert info.asset_sha256 == "abcdef"
+        assert info.asset_sha256 == "ab" * 32
         assert "Mejora importante" in info.release_notes
         mock_set.assert_called_once()
 
@@ -227,6 +228,7 @@ class TestDownloadAndPrepare:
             html_url="https://example.com",
             asset_name="Escriba-linux.tar.gz",
             asset_url="https://example.com/Escriba-linux.tar.gz",
+            asset_sha256="ab" * 32,
         )
         cancel = threading.Event()
         cancel.set()
@@ -335,3 +337,68 @@ class TestApplyUpdateAndRestart:
         assert "_PYI_APPLICATION_HOME_DIR" not in kwargs["env"]
         assert "_MEIPASS2" not in kwargs["env"]
         on_quit.assert_called_once()
+
+
+class TestSha256Required:
+    """Sin SHA-256 verificable no se instala sola, pero tampoco se bloquea: queda la descarga manual."""
+
+    @staticmethod
+    def _info(sha: str = "") -> ReleaseInfo:
+        return ReleaseInfo(
+            version="9.9.9",
+            tag="v9.9.9",
+            html_url="https://example.com/release",
+            asset_name="Escriba-linux.tar.gz",
+            asset_url="https://example.com/Escriba-linux.tar.gz",
+            asset_size=10,
+            asset_sha256=sha,
+        )
+
+    @pytest.mark.parametrize(
+        "digest, expected",
+        [
+            ("sha256:" + "AB" * 32, "ab" * 32),
+            ("sha256:abcdef", ""),
+            ("md5:" + "ab" * 32, ""),
+            ("", ""),
+            (None, ""),
+            (123, ""),
+        ],
+    )
+    def test_parse_digest(self, digest, expected):
+        assert updater._parse_sha256_digest(digest) == expected
+
+    def test_release_without_digest_is_still_offered(self):
+        payload = {
+            "tag_name": "v9.9.9",
+            "draft": False,
+            "prerelease": False,
+            "assets": [{"name": platform_asset_name(), "browser_download_url": "https://example.com/a", "size": 1}],
+        }
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = payload
+        mock_resp.raise_for_status.return_value = None
+        with (
+            patch("updater.requests.get", return_value=mock_resp),
+            patch.object(updater.ConfigManager, "set"),
+        ):
+            info, err = check_for_update()
+
+        assert err is None
+        assert info is not None and info.version == "9.9.9"
+        assert info.asset_sha256 == ""
+        assert info.html_url
+
+    def test_can_auto_install_requires_sha256(self):
+        with patch("updater.can_self_update", return_value=True):
+            assert can_auto_install(self._info("ab" * 32)) is True
+            assert can_auto_install(self._info("")) is False
+            assert can_auto_install(None) is False
+        with patch("updater.can_self_update", return_value=False):
+            assert can_auto_install(self._info("ab" * 32)) is False
+
+    def test_download_refuses_without_sha256(self):
+        with patch("updater.requests.get") as mock_get:
+            with pytest.raises(RuntimeError):
+                download_and_prepare(self._info(""))
+        mock_get.assert_not_called()

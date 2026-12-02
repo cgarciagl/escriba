@@ -289,3 +289,37 @@ class TestLauncherHotkey:
         eapp.tooltip.show.assert_called_once()
         assert eapp.tooltip.show.call_args[0][1] == "danger"
 
+
+
+class TestUpdateWithoutSha256:
+    @staticmethod
+    def _info(sha: str):
+        return escriba.ReleaseInfo(
+            version="9.9.9", tag="v9.9.9", html_url="https://example.com/release",
+            asset_name="Escriba.exe", asset_url="https://example.com/Escriba.exe", asset_sha256=sha,
+        )
+
+    def test_start_update_without_sha256_opens_download_page(self, app):
+        eapp, _, _, _ = app
+        with (
+            patch("updater.can_self_update", return_value=True),
+            patch("escriba.webbrowser.open") as mock_open,
+            patch("escriba.download_and_prepare") as mock_download,
+            patch("escriba.ThinkingWindow") as mock_thinking,
+        ):
+            eapp.start_update(self._info(""))
+        mock_open.assert_called_once_with("https://example.com/release")
+        mock_download.assert_not_called()
+        mock_thinking.assert_not_called()
+
+    def test_start_update_with_sha256_downloads(self, app):
+        eapp, _, _, _ = app
+        with (
+            patch("updater.can_self_update", return_value=True),
+            patch("escriba.webbrowser.open") as mock_open,
+            patch("escriba.ThinkingWindow"),
+            patch("escriba.threading.Thread") as mock_thread,
+        ):
+            eapp.start_update(self._info("ab" * 32))
+        mock_open.assert_not_called()
+        mock_thread.return_value.start.assert_called_once()

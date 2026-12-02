@@ -38,7 +38,7 @@ from plataforma import (
     release_single_instance, send_copy,
 )
 from updater import (
-    ReleaseInfo, UpdateCancelled, apply_update_and_restart, can_self_update,
+    ReleaseInfo, UpdateCancelled, apply_update_and_restart, can_auto_install,
     check_for_update, download_and_prepare, should_auto_check,
 )
 
@@ -187,7 +187,7 @@ class EscribaApp:
         UpdateDialog(
             self.root, info,
             on_confirm=lambda: self.start_update(info),
-            can_install=can_self_update(),
+            can_install=can_auto_install(info),
         ).show()
 
     def _notify_update(self, info: ReleaseInfo):
@@ -195,7 +195,7 @@ class EscribaApp:
         self.pending_update = info
         self.tray.refresh()
         msg = tr("update.available_notify", app=APP_NAME, version=info.version, current=APP_VERSION)
-        if can_self_update():
+        if can_auto_install(info):
             action = (tr("update.now"), lambda: self.start_update(info))
         else:
             action = (tr("update.view_notes"), lambda: self.show_update_dialog(info))
@@ -204,7 +204,7 @@ class EscribaApp:
 
     def start_update(self, info: ReleaseInfo):
         """Descarga la actualización con barra de progreso y reinicia la app."""
-        if not can_self_update():
+        if not can_auto_install(info):
             webbrowser.open(info.html_url)
             return
 

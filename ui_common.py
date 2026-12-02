@@ -461,7 +461,9 @@ class UpdateDialog:
 
         if not (self.can_install and self.on_confirm):
             tk.Label(
-                frame, text=tr("update.cannot_install", app=APP_NAME),
+                frame,
+                text=tr("update.cannot_install" if getattr(self.info, "asset_sha256", "") else "update.unverified",
+                        app=APP_NAME),
                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED,
                 wraplength=scaled(win, self.WIDTH - 40), justify=LEFT,
             ).pack(anchor=W, pady=(0, 8))

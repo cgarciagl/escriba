@@ -164,3 +164,18 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Escriba ${GITHUB_REF_NAME}" \
             --generate-notes
+      - name: Verificar SHA-256 publicados por GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # El actualizador solo instala automáticamente si el asset trae `digest: sha256:...`.
+          # Si GitHub no lo publica, los usuarios tendrían que descargar a mano: avisar aquí.
+          for asset in Escriba.exe Escriba-macos.zip Escriba-linux.tar.gz; do
+            digest=$(gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets \
+              --jq ".assets[] | select(.name == \"${asset}\") | .digest // \"\"")
+            if ! echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+              echo "::error::${asset} no tiene digest SHA-256 válido (valor: '${digest}'). La auto-actualización caerá a descarga manual."
+              exit 1
+            fi
+            echo "${asset}: ${digest}"
+          done
