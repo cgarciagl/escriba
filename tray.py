@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 from config import ConfigManager, tr
 from constants import (
     APP_NAME, APP_VERSION, BASE_DIR, DEFAULT_CAPTURE_HOTKEY, DEFAULT_LAUNCHER_HOTKEY,
+    RESOURCE_DIR,
 )
 from plataforma import IS_MAC, active_hotkey_label, format_hotkey_label
 
@@ -30,14 +31,16 @@ class TrayIconManager:
 
     @staticmethod
     def _build_image() -> Image.Image:
-        for name in ("escriba_logo.png", "escriba.ico"):
-            path = os.path.join(BASE_DIR, name)
-            if os.path.exists(path):
-                try:
-                    img = Image.open(path)
-                    return img.convert("RGBA").resize((64, 64), Image.LANCZOS)
-                except Exception:
-                    pass
+        search_dirs = (RESOURCE_DIR,) if RESOURCE_DIR == BASE_DIR else (RESOURCE_DIR, BASE_DIR)
+        for directory in search_dirs:
+            for name in ("escriba_logo.png", "escriba.ico"):
+                path = os.path.join(directory, name)
+                if os.path.exists(path):
+                    try:
+                        img = Image.open(path)
+                        return img.convert("RGBA").resize((64, 64), Image.LANCZOS)
+                    except Exception:
+                        pass
         # Fallback generado
         size = 64
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))

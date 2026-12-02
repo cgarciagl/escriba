@@ -40,6 +40,26 @@ class TestAppConstants:
         assert GEMINI_DEFAULT_MODEL == "gemini-3.5-flash-lite"
         assert "gemini-3.5-flash-lite" in GEMINI_FALLBACK_MODELS
 
+    def test_resource_dir_uses_meipass_when_frozen(self, monkeypatch):
+        import importlib
+        import os
+        import sys
+        import constants as c
+
+        assert c.RESOURCE_DIR == c.BASE_DIR
+        assert os.path.exists(os.path.join(c.RESOURCE_DIR, "escriba_logo.png"))
+        assert os.path.exists(os.path.join(c.RESOURCE_DIR, "escriba.ico"))
+
+        try:
+            monkeypatch.setattr(sys, "frozen", True, raising=False)
+            monkeypatch.setattr(sys, "_MEIPASS", "/tmp/fake_meipass", raising=False)
+            importlib.reload(c)
+            assert c.RESOURCE_DIR == "/tmp/fake_meipass"
+            assert c.BASE_DIR == os.path.dirname(sys.executable)
+        finally:
+            monkeypatch.undo()
+            importlib.reload(c)
+
 
 class TestAIActions:
     def test_total_count(self):

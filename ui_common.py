@@ -14,7 +14,7 @@ from ttkbootstrap.constants import *
 
 import os
 from config import tr
-from constants import APP_NAME, APP_VERSION, BASE_DIR, GITHUB_REPO
+from constants import APP_NAME, APP_VERSION, BASE_DIR, GITHUB_REPO, RESOURCE_DIR
 from plataforma import IS_LINUX, IS_MAC, active_hotkey_label, clamp_to_area, monitor_workarea
 
 # Fuentes del sistema (Segoe UI no existe en macOS ni en Linux)
@@ -92,12 +92,16 @@ def apply_dark_style(window):
     window.option_add('*Label.foreground', _FM_TEXT, 'userDefault')
     window.option_add('*Label.background', _FM_BG, 'userDefault')
     window.option_add('*Frame.background', _FM_BG, 'userDefault')
-    ico_path = os.path.join(BASE_DIR, "escriba.ico")
-    if os.path.exists(ico_path) and hasattr(window, "iconbitmap"):
-        try:
-            window.iconbitmap(ico_path)
-        except Exception:
-            pass
+    if hasattr(window, "iconbitmap"):
+        search_dirs = (RESOURCE_DIR,) if RESOURCE_DIR == BASE_DIR else (RESOURCE_DIR, BASE_DIR)
+        for directory in search_dirs:
+            ico_path = os.path.join(directory, "escriba.ico")
+            if os.path.exists(ico_path):
+                try:
+                    window.iconbitmap(ico_path)
+                    break
+                except Exception:
+                    pass
 
 
 def scale_factor(widget) -> float:
