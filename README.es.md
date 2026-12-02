@@ -228,6 +228,8 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * 🎨 **Editor vectorial de anotaciones**: ábrelo desde la barra rápida o el menú de la bandeja (*Editor de imágenes*), carga cualquier imagen del portapapeles (`Ctrl+V`), abre un archivo (`Ctrl+O`) o realiza una nueva captura desde el propio editor.
 * ✏️ **Herramientas de anotación**: **Mover/Seleccionar** (`V`), **Flecha** (`A`), **Recuadro** (`R`), **Elipse** (`E`), **Línea** (`L`), **Resaltador** (`H`), **Texto / Etiqueta** (`T`, con fondo sólido de contraste automático), **Pasos numerados** (`N`: `①`, `②`, `③`…), **Difuminar / Pixelar** (`B` para ocultar datos sensibles), **Lápiz libre** (`P`) y **Recortar** (`C`).
 * 🛠️ **Controles completos**: paleta de colores + selector personalizado, grosor de trazo, tamaño de fuente, zoom (`Ctrl+rueda`, Ajustar, `100%`), **Deshacer/Rehacer** (`Ctrl+Z`/`Ctrl+Y`), **Copiar** (`Ctrl+C`) y **Guardar** (`Ctrl+S` en PNG, JPEG, WebP o BMP).
+* ⌨️ **Consejos del editor**: mantén `Shift` al dibujar para ajustar líneas/flechas a 45° o mantener las formas 1:1. El editor se abre con la imagen del portapapeles (o vacío si no hay) y pregunta antes de cerrar si hay anotaciones sin copiar ni guardar.
+* 🪟 **Nota para Windows (Herramienta de recortes)**: en Windows 11 la *Herramienta de recortes* también puede reclamar `ImprPant` (*Configuración → Accesibilidad → Teclado → "Usar el botón Impr Pant para abrir la captura de pantalla"*). Si ambas herramientas reaccionan a la tecla, desactiva esa opción o elige otro atajo para Escriba en *Configuración → General* (p. ej. `Ctrl+ImprPant`).
 
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.

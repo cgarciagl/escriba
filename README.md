@@ -229,6 +229,8 @@ It runs quietly in the system tray (menu bar on macOS) and works in your email c
 * 🎨 **Vector image annotation editor**: open from the quick bar or tray menu (*Image editor*), paste from the clipboard (`Ctrl+V`), open a file (`Ctrl+O`), or capture a new region from inside the editor.
 * ✏️ **Annotation tools**: **Move/Select** (`V`), **Arrow** (`A`), **Rectangle** (`R`), **Ellipse** (`E`), **Line** (`L`), **Highlighter** (`H`), **Text callout** (`T`, with auto-contrast solid pill option), **Numbered steps** (`N`: `①`, `②`, `③`…), **Blur / Pixelate** (`B` to obfuscate sensitive info), **Freehand pen** (`P`), and **Crop** (`C`).
 * 🛠️ **Full editing controls**: color palette + custom color picker, stroke width, font size, zoom (`Ctrl+wheel`, Fit, `100%`), **Undo/Redo** (`Ctrl+Z`/`Ctrl+Y`), **Copy** (`Ctrl+C`), and **Save** (`Ctrl+S` as PNG, JPEG, WebP, or BMP).
+* ⌨️ **Editor tips**: hold `Shift` while drawing to snap lines/arrows to 45° or keep shapes 1:1. The editor opens with the clipboard image (or empty if there is none) and asks before closing with uncopied/unsaved annotations.
+* 🪟 **Windows note (Snipping Tool)**: on Windows 11 the *Snipping Tool* can also claim `PrintScreen` (*Settings → Accessibility → Keyboard → "Use the Print screen button to open screen capture"*). If both tools react to the key, turn that option off or pick another shortcut for Escriba in *Settings → General* (e.g. `Ctrl+PrintScreen`).
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.
