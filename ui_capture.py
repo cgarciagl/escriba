@@ -16,7 +16,7 @@ import datetime
 import math
 import os
 import tkinter as tk
-from tkinter import colorchooser, filedialog
+from tkinter import colorchooser, filedialog, messagebox
 from typing import TYPE_CHECKING
 
 import ttkbootstrap as tb
@@ -203,11 +203,16 @@ def annotation_bbox(ann: dict) -> tuple[float, float, float, float]:
     if kind == "text":
         x1, y1 = float(ann.get("x1", 0)), float(ann.get("y1", 0))
         txt = str(ann.get("text") or "")
-        fs = max(10, int(ann.get("font_size", 22)))
-        lines = txt.splitlines() or [""]
-        est_w = max(len(line) for line in lines) * fs * 0.62 + 20
-        est_h = len(lines) * fs * 1.35 + 14
-        return (x1, y1, x1 + max(40.0, est_w), y1 + max(28.0, est_h))
+        fs = max(12, int(ann.get("font_size", 22)))
+        try:
+            probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+            bx = probe.multiline_textbbox((x1, y1), txt or " ", font=_load_font(fs), spacing=4)
+            return (bx[0] - 10, bx[1] - 6, bx[2] + 10, bx[3] + 6)
+        except Exception:
+            lines = txt.splitlines() or [""]
+            est_w = max(len(line) for line in lines) * fs * 0.62 + 20
+            est_h = len(lines) * fs * 1.35 + 14
+            return (x1, y1, x1 + max(40.0, est_w), y1 + max(28.0, est_h))
     x1, y1 = float(ann.get("x1", 0)), float(ann.get("y1", 0))
     x2, y2 = float(ann.get("x2", x1)), float(ann.get("y2", y1))
     pad = max(6, ann.get("width", 4))
@@ -727,6 +732,7 @@ class ImageEditorWindow:
         self._redo_stack: list[tuple[Image.Image | None, list[dict], int]] = []
         self._selected_idx: int | None = None
         self._step_counter = 1
+        self._dirty = False
 
         self._tool = "arrow"
         self._color = EDITOR_COLORS[0]
@@ -746,6 +752,15 @@ class ImageEditorWindow:
 
     def show(self, image: Image.Image | None = None):
         if not self._alive():
+            # Ventana nueva: no arrastrar la imagen de la sesión anterior
+            self._base_image = None
+            self._rendered_image = None
+            self._annotations = []
+            self._undo_stack.clear()
+            self._redo_stack.clear()
+            self._selected_idx = None
+            self._step_counter = 1
+            self._dirty = False
             self._build_window()
         else:
             self.window.deiconify()
@@ -770,6 +785,7 @@ class ImageEditorWindow:
         self._redo_stack.clear()
         self._selected_idx = None
         self._step_counter = 1
+        self._dirty = False
         self._fit_zoom()
         self._refresh_canvas()
         if status_msg:
@@ -961,6 +977,11 @@ class ImageEditorWindow:
         self.canvas.bind("<ButtonRelease-1>", self._on_canvas_release)
         self.canvas.bind("<MouseWheel>", self._on_mouse_wheel)
         self.canvas.bind("<Control-MouseWheel>", self._on_ctrl_wheel)
+        # Linux (X11) emite Button-4/5 en lugar de MouseWheel
+        self.canvas.bind("<Button-4>", lambda e: self._on_mouse_wheel(e, 1))
+        self.canvas.bind("<Button-5>", lambda e: self._on_mouse_wheel(e, -1))
+        self.canvas.bind("<Control-Button-4>", lambda e: self._on_ctrl_wheel(e, 1))
+        self.canvas.bind("<Control-Button-5>", lambda e: self._on_ctrl_wheel(e, -1))
 
         # Atajos de teclado
         win.bind(tk_shortcut("c"), lambda e: self._copy_to_clipboard())
@@ -1070,15 +1091,19 @@ class ImageEditorWindow:
     def _adjust_zoom(self, factor: float):
         self._set_zoom(self._zoom * factor)
 
-    def _on_mouse_wheel(self, event):
-        delta = -1 if event.delta > 0 else 1
+    def _on_mouse_wheel(self, event, direction: int | None = None):
+        if direction is None:
+            direction = 1 if event.delta > 0 else -1
+        delta = -direction
         if event.state & 0x0001:  # Shift = scroll horizontal
             self.canvas.xview_scroll(delta * 3, "units")
         else:
             self.canvas.yview_scroll(delta * 3, "units")
 
-    def _on_ctrl_wheel(self, event):
-        self._adjust_zoom(1.15 if event.delta > 0 else 1 / 1.15)
+    def _on_ctrl_wheel(self, event, direction: int | None = None):
+        if direction is None:
+            direction = 1 if event.delta > 0 else -1
+        self._adjust_zoom(1.15 if direction > 0 else 1 / 1.15)
         return "break"
 
     def _canvas_to_img(self, cx: float, cy: float) -> tuple[float, float]:
@@ -1146,6 +1171,7 @@ class ImageEditorWindow:
 
     # ── Undo / Redo ─────────────────────────────────────────
     def _push_undo(self):
+        self._dirty = True
         snap_img = self._base_image.copy() if self._base_image is not None else None
         self._undo_stack.append((snap_img, copy.deepcopy(self._annotations), self._step_counter))
         if len(self._undo_stack) > 40:
@@ -1216,8 +1242,7 @@ class ImageEditorWindow:
             self._selected_idx = found
             self._drag_start = (ix, iy) if found is not None else None
             self._drag_last = self._drag_start
-            if found is not None:
-                self._push_undo()
+            self._drag_moved = False
             self._refresh_canvas()
             return
 
@@ -1255,12 +1280,17 @@ class ImageEditorWindow:
         if self._tool == "select" and self._selected_idx is not None and self._drag_last is not None:
             dx = ix - self._drag_last[0]
             dy = iy - self._drag_last[1]
+            if not getattr(self, "_drag_moved", False):
+                self._push_undo()
+                self._drag_moved = True
             move_annotation(self._annotations[self._selected_idx], dx, dy)
             self._drag_last = (ix, iy)
             self._refresh_canvas()
             return
 
         x1, y1 = self._drag_start
+        if event.state & 0x0001:
+            ix, iy = self._constrain(x1, y1, ix, iy)
         cx1, cy1 = self._img_to_canvas(x1, y1)
         cx2, cy2 = self._img_to_canvas(ix, iy)
         lw = max(1, int(round(self._stroke_width * self._zoom)))
@@ -1307,6 +1337,16 @@ class ImageEditorWindow:
             )
             self._preview_ids.append(pid)
 
+    def _constrain(self, x1: float, y1: float, x2: float, y2: float) -> tuple[float, float]:
+        """Con Shift: líneas/flechas a múltiplos de 45° y formas con proporción 1:1."""
+        dx, dy = x2 - x1, y2 - y1
+        if self._tool in ("line", "arrow"):
+            length = math.hypot(dx, dy)
+            ang = round(math.atan2(dy, dx) / (math.pi / 4)) * (math.pi / 4)
+            return x1 + length * math.cos(ang), y1 + length * math.sin(ang)
+        side = max(abs(dx), abs(dy))
+        return x1 + (side if dx >= 0 else -side), y1 + (side if dy >= 0 else -side)
+
     def _on_canvas_release(self, event):
         if self._base_image is None or self._drag_start is None:
             return
@@ -1317,6 +1357,8 @@ class ImageEditorWindow:
         self._drag_start = None
         self._drag_last = None
         self._clear_preview()
+        if event.state & 0x0001 and self._tool not in ("select", "freehand", "crop"):
+            ix, iy = self._constrain(x1, y1, ix, iy)
 
         if self._tool == "select":
             return
@@ -1490,6 +1532,7 @@ class ImageEditorWindow:
             return
         composed = render_annotated_image(self._base_image, self._annotations)
         if copy_image_to_clipboard(composed):
+            self._dirty = False
             self._set_status(tr("editor.copied_ok"))
             self.app.tooltip.show(tr("editor.copied_ok"), "success", 2500)
         else:
@@ -1502,6 +1545,7 @@ class ImageEditorWindow:
         try:
             saved = save_image_dialog(self.window, composed)
             if saved:
+                self._dirty = False
                 msg = tr("capture.saved", file=os.path.basename(saved))
                 self._set_status(msg)
                 self.app.tooltip.show(msg, "success", 3000)
@@ -1509,6 +1553,11 @@ class ImageEditorWindow:
             self._set_status(tr("capture.save_error", error=exc))
 
     def _close(self):
+        if self._alive() and self._dirty and self._annotations:
+            if not messagebox.askyesno(
+                tr("editor.discard_title"), tr("editor.discard_msg"), parent=self.window
+            ):
+                return
         if self._alive():
             self.window.destroy()
         self.window = None
