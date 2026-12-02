@@ -32,7 +32,7 @@ from ui_windows import (
 from tray import TrayIconManager
 from plataforma import (
     HotkeyManager, StartupManager, acquire_single_instance, active_hotkey_label,
-    clipboard_copy, clipboard_has_non_text, clipboard_is_sensitive, clipboard_paste, copy_image_to_clipboard,
+    clipboard_copy, clipboard_has_non_text, clipboard_paste, copy_image_to_clipboard,
     enable_dpi_awareness, format_hotkey_label, get_foreground_app_name,
     get_foreground_window, has_wayland_tools, init_app, is_wayland,
     release_single_instance, send_copy,
@@ -63,7 +63,6 @@ class EscribaApp:
         persist_hist = bool(ConfigManager.get("persist_history", True))
         self.history = History(storage_path=HISTORY_FILE if persist_hist else None)
         self.clipboard_history = ClipboardHistory()
-        self._last_clipboard_seen: str | None = None
         self.config_window = ConfigWindow(self)
         self.about_window = AboutWindow(self.root)
         self.floating_menu = FloatingMenu(self)
@@ -124,20 +123,14 @@ class EscribaApp:
             self.capture_hotkey.start(cap_hk)
 
     def _poll_clipboard(self):
-        """Registra periódicamente el texto copiado en el historial en memoria (`cb`).
-
-        Omite lo que los gestores de contraseñas marcan como privado. Esa comprobación
-        solo se hace cuando cambia el texto (en macOS/Linux lanza un proceso).
-        """
+        """Registra periódicamente el texto copiado en el historial en memoria (`cb`)."""
         try:
             if not self._lock.locked() and not clipboard_has_non_text():
                 current = clipboard_paste()
                 if current is None:
                     current = pyperclip.paste()
-                if isinstance(current, str) and current.strip() and current != self._last_clipboard_seen:
-                    self._last_clipboard_seen = current
-                    if not clipboard_is_sensitive():
-                        self.clipboard_history.record(current)
+                if isinstance(current, str) and current.strip():
+                    self.clipboard_history.record(current)
         except Exception:
             pass
         try:

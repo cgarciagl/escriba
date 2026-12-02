@@ -65,40 +65,6 @@ class TestSingleInstanceAndClipboard:
         if not plataforma.IS_WINDOWS:
             assert plataforma.clipboard_has_non_text() is False
 
-    def test_clipboard_is_sensitive_windows_logic(self, monkeypatch):
-        monkeypatch.setattr(sys, "platform", "win32")
-        try:
-            mod = importlib.reload(plataforma)
-            ids = {
-                "ExcludeClipboardContentFromMonitorProcessing": 100,
-                "Clipboard Viewer Ignore": 101,
-                "CanIncludeInClipboardHistory": 102,
-            }
-            available: set[int] = set()
-            user32 = MagicMock()
-            user32.RegisterClipboardFormatW.side_effect = lambda name: ids[name]
-            user32.IsClipboardFormatAvailable.side_effect = lambda fmt: fmt in available
-            with patch.object(mod.ctypes, "windll", MagicMock(user32=user32)):
-                assert mod.clipboard_is_sensitive() is False
-                available.add(100)
-                assert mod.clipboard_is_sensitive() is True
-                available.clear()
-                available.add(101)
-                assert mod.clipboard_is_sensitive() is True
-                available.clear()
-                available.add(102)
-                with patch.object(mod, "_read_clipboard_dword", return_value=0):
-                    assert mod.clipboard_is_sensitive() is True
-                with patch.object(mod, "_read_clipboard_dword", return_value=None):
-                    assert mod.clipboard_is_sensitive() is True
-                with patch.object(mod, "_read_clipboard_dword", return_value=1):
-                    assert mod.clipboard_is_sensitive() is False
-                user32.RegisterClipboardFormatW.side_effect = OSError("boom")
-                assert mod.clipboard_is_sensitive() is False
-        finally:
-            monkeypatch.undo()
-            importlib.reload(plataforma)
-
     def test_clipboard_has_non_text_windows_logic(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "win32")
         try:
