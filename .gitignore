@@ -1,6 +1,9 @@
 # Compilación PyInstaller
 build/
 dist/
+
+# Capturas generadas por tools/capturas.py
+shots/
 *.spec.bak
 
 # Config generado en runtime

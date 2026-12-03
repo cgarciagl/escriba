@@ -1,3 +1,6 @@
+import os
+import re
+
 from escriba.core.constants import (
     AI_ACTIONS,
     APP_NAME,
@@ -149,3 +152,44 @@ class TestAIActions:
         to_en = [a for a in AI_ACTIONS if "inglés" in a["label"]][0]
         assert "traducir" in to_es["prompt"].lower()
         assert "translate" in to_en["prompt"].lower()
+
+
+_SRC_PKG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "escriba")
+
+
+def _package_modules() -> list[tuple[str, str]]:
+    """(nombre de módulo, ruta) de cada archivo del paquete `escriba`, sin `__main__`."""
+    out = []
+    src_dir = os.path.dirname(_SRC_PKG)
+    for base, _dirs, files in os.walk(_SRC_PKG):
+        if "__pycache__" in base:
+            continue
+        for name in files:
+            if name.endswith(".py") and name != "__main__.py":
+                path = os.path.join(base, name)
+                mod = os.path.relpath(path, src_dir)[:-3].replace(os.sep, ".")
+                out.append((mod.removesuffix(".__init__"), path))
+    return out
+
+
+class TestPackagingAndI18n:
+    def test_spec_hiddenimports_cover_all_modules(self):
+        # AGENTS.md: todo módulo nuevo debe figurar en `hiddenimports` de Escriba.spec
+        spec_path = os.path.join(os.path.dirname(os.path.dirname(_SRC_PKG)), "Escriba.spec")
+        with open(spec_path, encoding="utf-8") as fh:
+            listed = set(re.findall(r"'(escriba(?:\.\w+)*)'", fh.read()))
+        packages = {m for m, p in _package_modules() if p.endswith("__init__.py")}
+        missing = sorted(m for m, _ in _package_modules() if m not in listed and m not in packages)
+        assert not missing, f"Faltan en hiddenimports de Escriba.spec: {missing}"
+
+    def test_all_tr_keys_exist_in_both_languages(self):
+        from escriba.core.i18n import TRANSLATIONS
+
+        missing = []
+        for _mod, path in _package_modules():
+            with open(path, encoding="utf-8") as fh:
+                for key in re.findall(r'\btr\(\s*["\']([a-z_]+\.[a-z0-9_.]+)["\']', fh.read()):
+                    for lang in ("es", "en"):
+                        if key not in TRANSLATIONS[lang]:
+                            missing.append((lang, key, os.path.relpath(path, _SRC_PKG)))
+        assert not missing, missing
