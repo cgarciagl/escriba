@@ -101,7 +101,10 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | **`ui/`** | **UI compartida** |
 | `src/escriba/ui/windows.py` | Fachada que reexporta las ventanas de la UI (`ui.common`, `ui.settings`, `assistant.menu`, `assistant.result`, `launcher.window`, `capture.overlay`, `capture.editor`). |
 | `src/escriba/ui/common.py` | Paleta `_FM_*`, estilos ttk `Escriba.*`, DPI awareness, `TooltipNotification`, `ThinkingWindow`, `SplashBanner`, `AboutWindow`, `UpdateDialog`. |
-| `src/escriba/ui/settings.py` | `ConfigWindow` (ventana contenedora, pestañas Gemini / Alternativo / General, validación de conflictos `resolve_hotkey_conflicts` y guardado atómico). |
+| `src/escriba/ui/settings.py` | `ConfigWindow`: ventana contenedora (cabecera, pie, cuaderno de pestañas), helpers de maquetación (`_card`, `_field_row`, `_secret_row`…) y `_save`, que orquesta el guardado de cada pestaña; reexporta `resolve_hotkey_conflicts`. |
+| `src/escriba/ui/settings_ai.py` | `AiTabMixin`: pestaña IA (proveedor principal y respaldo, Gemini, proveedor alternativo OpenAI-compatible), carga de modelos y validación/guardado de esos valores. |
+| `src/escriba/ui/settings_modules.py` | `ModuleTabsMixin`: pestañas Asistente / Lanzador / Captura, activación de módulos (`_sync_module_controls`), `resolve_hotkey_conflicts` y guardado de atajos con recarga en caliente. |
+| `src/escriba/ui/settings_general.py` | `GeneralTabMixin`: pestaña General (idioma, inicio automático, actualizaciones) y su guardado. |
 | `src/escriba/ui/settings_actions.py` | `ActionsTabMixin`: pestaña y editor visual de acciones de IA (lista, formulario con `apps`, importar/exportar, abrir/restablecer `actions.json`). |
 | `src/escriba/ui/settings_dialogs.py` | `LauncherDialogsMixin`: diálogos secundarios de gestión de apps portables/personalizadas y carpetas favoritas del lanzador. |
 | `src/escriba/ui/tray.py` | `TrayIconManager` — ícono, menú (lanzador, captura, editor de imágenes, historial, configuración) y tooltip dinámico en la bandeja del sistema via `pystray`. |
@@ -298,7 +301,10 @@ escriba/
 │   └── ui/                      # UI compartida
 │       ├── windows.py           # Fachada de ventanas
 │       ├── common.py            # Paleta oscura, estilos ttk, DPI awareness y notificaciones
-│       ├── settings.py          # Configuración por pestañas, validación y guardado atómico
+│       ├── settings.py          # Ventana de configuración y orquestación del guardado
+│       ├── settings_ai.py       # Pestaña IA: proveedores, claves y modelos (AiTabMixin)
+│       ├── settings_modules.py  # Pestañas Asistente / Lanzador / Captura (ModuleTabsMixin)
+│       ├── settings_general.py  # Pestaña General: idioma, arranque y actualizaciones
 │       ├── settings_actions.py  # Editor visual de acciones IA (ActionsTabMixin)
 │       ├── settings_dialogs.py  # Diálogos de apps portables y carpetas (LauncherDialogsMixin)
 │       └── tray.py              # Ícono y menú dinámico en bandeja / barra de menús

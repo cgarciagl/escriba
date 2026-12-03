@@ -28,7 +28,8 @@ COMMON_IMPORTS = [
     'escriba.capture.engine', 'escriba.capture.overlay', 'escriba.capture.editor',
     'escriba.capture.editor_toolbar', 'escriba.capture.editor_canvas',
     'escriba.ui.windows', 'escriba.ui.common', 'escriba.ui.settings',
-    'escriba.ui.settings_actions', 'escriba.ui.settings_dialogs', 'escriba.ui.tray',
+    'escriba.ui.settings_actions', 'escriba.ui.settings_ai', 'escriba.ui.settings_dialogs',
+    'escriba.ui.settings_general', 'escriba.ui.settings_modules', 'escriba.ui.tray',
 ]
 if IS_MAC:
     PLATFORM_IMPORTS = ['escriba.plataforma.macos', 'pynput.keyboard._darwin', 'pynput.mouse._darwin',

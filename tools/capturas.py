@@ -140,7 +140,7 @@ app.tooltip.show("Gemini HTTP 400: API key not valid. Please pass a valid API ke
 shot(app.tooltip.window, "8_error")
 app.tooltip.hide()
 
-with patch("escriba.ui.settings.StartupManager.is_enabled", return_value=False):
+with patch("escriba.ui.settings_general.StartupManager.is_enabled", return_value=False):
     cw = ConfigWindow(app)
     cw.show(welcome=True)
     shot(cw.window, "9_config_bienvenida")

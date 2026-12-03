@@ -347,7 +347,7 @@ class TestWindowsBuild:
     def test_config_window_builds_with_welcome(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
-        monkeypatch.setattr("escriba.ui.settings.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
         cw = ConfigWindow(app)
         cw.show(welcome=True)
         _pump(app.root)
@@ -358,16 +358,16 @@ class TestWindowsBuild:
     def test_config_save_persists_dirty_actions(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
-        monkeypatch.setattr("escriba.ui.settings.StartupManager.is_enabled", lambda: False)
-        monkeypatch.setattr("escriba.ui.settings.StartupManager.disable", lambda: None)
-        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set", lambda *a, **kw: None)
-        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_api_key", lambda *a, **kw: None)
-        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)
         cw._act_label_var.set("✎  Editada")
-        with patch("escriba.ui.settings.save_actions", return_value=[]) as mock_save_actions:
+        with patch("escriba.ui.settings_actions.save_actions", return_value=[]) as mock_save_actions:
             cw._save()
         mock_save_actions.assert_called_once()
         cw._close()
@@ -376,11 +376,11 @@ class TestWindowsBuild:
         from escriba.ui.settings import ConfigWindow
 
         saved = {}
-        monkeypatch.setattr("escriba.ui.settings.StartupManager.is_enabled", lambda: False)
-        monkeypatch.setattr("escriba.ui.settings.StartupManager.disable", lambda: None)
-        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set", lambda k, v: saved.__setitem__(k, v))
-        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_api_key", lambda *a, **kw: None)
-        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set", lambda k, v: saved.__setitem__(k, v))
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)

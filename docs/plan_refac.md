@@ -248,7 +248,7 @@ escriba/
 
 ## Fase 10 — Dividir los archivos grandes que quedan
 
-**Complejidad:** Media · **Riesgo:** Bajo-Medio · **Estado:** En curso (10.1 ✅, 10.2 ✅, 10.3 ✅)
+**Complejidad:** Media · **Riesgo:** Bajo-Medio · **Estado:** ✅ Completada (10.1 ✅, 10.2 ✅, 10.3 ✅, 10.4 ✅)
 
 Tras la fase 9 siguen cuatro archivos con más de 900 líneas o clases de más de 750. Se abordan de menor a mayor riesgo, una subfase por PR, manteniendo las re-exportaciones del módulo original para no romper imports ni `patch`/`monkeypatch`:
 
@@ -291,8 +291,13 @@ No se dividen (tamaño justificado): `core/i18n.py` (casi todo es el diccionario
 **Resultado:** `window.py` pasa de 990 a 840 líneas (`inline_ai.py`: 196). Métodos movidos idénticos por AST salvo los dos cambios indicados; `ruff`, `pytest` (336 lógica + 50 UI), capturas y `dist\Escriba.exe` correctos. Pendiente: regenerar `docs/capturas/lanzador-ia.png` (ES/EN) desde el artefacto «capturas» de la CI.
 
 ### 10.4 — Separar pestañas de `ui/settings.py`
-- [ ] `ui/settings_ai.py` (pestañas Gemini / Alternativo) y `ui/settings_general.py` (pestaña General), como mixins al estilo de la fase 5.
-- [ ] Repartir `_save` para que cada pestaña recoja y valide sus propios valores.
+- [x] `ui/settings_ai.py` → `AiTabMixin`: pestaña «IA» (proveedor principal y respaldo, Gemini y proveedor alternativo; en la UI actual son una sola pestaña) y la carga de modelos en segundo plano.
+- [x] `ui/settings_general.py` → `GeneralTabMixin`: idioma, inicio automático y comprobación manual de actualizaciones.
+- [x] `ui/settings_modules.py` → `ModuleTabsMixin` (no previsto en el plan): pestañas Asistente / Lanzador / Captura, `_sync_module_controls` y `resolve_hotkey_conflicts` (reexportado desde `ui.settings`). Sin él, `settings.py` habría seguido rondando las 600 líneas.
+- [x] `_save` (116 líneas) pasa a ~20 que orquestan: `_validate_ai_settings`, `_save_pending_actions` (en `settings_actions.py`), `_apply_language`, `_save_ai_settings`, `_save_assistant_settings`, `_save_module_settings` (devuelve el aviso de conflictos) y `_save_general_settings` (devuelve `False` si falla el arranque automático). El helper `_saved_hotkey` sustituye las cuatro copias de «`None` → atajo predeterminado».
+- [x] Parches de tests y `tools/capturas.py` movidos: `StartupManager` → `escriba.ui.settings_general`, `save_actions` → `escriba.ui.settings_actions`, `ConfigManager.*` → `escriba.core.config`.
+
+**Resultado:** `settings.py` pasa de 904 a 319 líneas (`settings_ai.py`: 212, `settings_modules.py`: 349, `settings_general.py`: 122). Comparación diferencial de `_save` contra el original con Tk real (120 combinaciones de proveedor, claves, módulos, atajos en conflicto, idioma y errores de acciones/arranque): mismos efectos (`ConfigManager.set`, recargas, `StartupManager`, mensaje de estado). Lo único que cambia es el orden de algunos `ConfigManager.set`, y eso no se nota en el comportamiento. `ruff`, `pytest`, capturas y `dist\Escriba.exe` correctos.
 
 ---
 

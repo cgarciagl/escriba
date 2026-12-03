@@ -361,3 +361,21 @@ class ActionsTabMixin:
             self._status(tr("config.reset_err", error=e), _FM_DANGER)
 
     # ── Programas portables / personalizados del lanzador ───
+
+    def _save_pending_actions(self) -> str | None:
+        """Guarda las acciones editadas si hay cambios.
+
+        Devuelve el aviso a mostrar (vacío si no hay), o `None` si falló el guardado.
+        """
+        if not (self._commit_current_action() or self._actions_dirty):
+            return ""
+        try:
+            warnings = save_actions(self._edited_actions)
+            self._edited_actions, _ = load_actions()
+            self._actions_dirty = False
+            if self._alive():
+                self._refresh_actions_listbox()
+        except Exception as e:
+            self._status(tr("config.act_save_err", error=e), _FM_DANGER)
+            return None
+        return tr("config.actions_warn", warning=warnings[0]) if warnings else ""
