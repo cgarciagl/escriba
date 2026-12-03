@@ -400,3 +400,45 @@ class TestSecretServiceSecrets:
         ConfigManager._secret_service_cache = {}
         monkeypatch.setattr("escriba.core.config._secret_service_available", lambda: False)
         assert ConfigManager.get_api_key() == ""
+
+
+class TestUnreadableConfig:
+    def test_corrupt_config_is_backed_up_not_overwritten(self, tmp_path, monkeypatch):
+        cfg = tmp_path / "config.json"
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(cfg))
+        cfg.write_text('{"api_key_enc": "AAA", "model": "x"', encoding="utf-8")  # JSON truncado
+
+        data = ConfigManager.load()
+
+        backups = list(tmp_path.glob("config.json.corrupt-*"))
+        assert len(backups) == 1
+        assert '"api_key_enc": "AAA"' in backups[0].read_text(encoding="utf-8")
+        assert "language" in data  # se recrea la configuración por defecto
+
+    def test_non_object_json_is_treated_as_unreadable(self, tmp_path, monkeypatch):
+        cfg = tmp_path / "config.json"
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(cfg))
+        cfg.write_text("[1, 2, 3]", encoding="utf-8")
+
+        assert isinstance(ConfigManager.load(), dict)
+        assert ConfigManager.get("model")  # no lanza AttributeError
+        assert list(tmp_path.glob("config.json.corrupt-*"))
+
+
+class TestFailedSecretMigration:
+    def test_failed_secret_service_migration_is_not_retried_on_every_read(self, tmp_path, monkeypatch):
+        calls = []
+
+        def failing_set(name, value):
+            calls.append(name)
+            raise OSError("llavero bloqueado")
+
+        cfg = tmp_path / "config.json"
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(cfg))
+        monkeypatch.setattr("escriba.core.config._secret_service_available", lambda: True)
+        monkeypatch.setattr("escriba.core.config.secret_service_set", failing_set)
+        cfg.write_text(json.dumps({"api_key": "plana"}), encoding="utf-8")
+
+        for _ in range(5):
+            assert ConfigManager.get_api_key() == "plana"
+        assert calls == ["api_key"]

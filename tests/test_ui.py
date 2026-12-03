@@ -245,6 +245,28 @@ class TestResultWindow:
             _paste_to_origin(app, 123, "**Negrita**")
         mock_rich.assert_called_once_with("**Negrita**")
 
+    @pytest.mark.parametrize(("previous", "non_text", "restored"), [
+        ("texto previo", False, "texto previo"),
+        ("", False, ""),          # portapapeles vacío: se vuelve a dejar vacío
+        ("", True, None),         # había una imagen: no se borra con ""
+    ])
+    def test_paste_to_origin_restores_clipboard_without_wiping_images(self, app, previous, non_text, restored):
+        from escriba.assistant.result import _paste_to_origin
+
+        with (
+            patch("escriba.assistant.result.ConfigManager.get", return_value=False),
+            patch("escriba.assistant.result.activate_window"),
+            patch("escriba.assistant.result.send_paste"),
+            patch("escriba.assistant.result.time.sleep"),
+            patch("escriba.assistant.result.clipboard_has_non_text", return_value=non_text),
+            patch("escriba.assistant.result.pyperclip.paste", return_value=previous),
+            patch("escriba.assistant.result.pyperclip.copy") as mock_copy,
+        ):
+            _paste_to_origin(app, 123, "resultado")
+        copies = [c.args[0] for c in mock_copy.call_args_list]
+        assert copies[0] == "resultado"
+        assert copies[1:] == ([] if restored is None else [restored])
+
 
 class TestRunAiAction:
     def _session(self, app, prompt="p", text="t", prev=99, label="≡  Resumir", **kwargs):
@@ -397,6 +419,23 @@ class TestWindowsBuild:
         app.reload_modules.assert_called_once()
         cw._close()
 
+    def test_config_save_reports_secret_store_error(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+
+        def locked(*_a, **_kw):
+            raise OSError("Llavero bloqueado")
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.core.config.ConfigManager.set_api_key", locked)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+        cw.api_key_var.set("clave")
+        cw._save()  # no debe propagar la excepción a Tk
+        assert "Llavero bloqueado" in cw.status_var.get()
+        assert cw.window.winfo_exists()  # se queda abierta para leer el error
+        cw._close()
+
     @pytest.fixture
     def menu(self, app):
         from escriba.assistant.menu import FloatingMenu
@@ -433,6 +472,17 @@ class TestWindowsBuild:
             menu._run_selected()
         args = start.call_args[0]
         assert args[1] == "hazlo más formal" and args[2] == "Un texto de prueba"
+
+    def test_repeat_remembers_prompt_with_filled_inputs(self, menu):
+        action = {"label": "✎  Redactar", "prompt": "Escribe sobre {input:Tema} para {app}"}
+        with (
+            patch.object(menu, "_ask_prompt_inputs", return_value={"Tema": "IA"}),
+            patch("escriba.assistant.menu.start_ai_action") as start,
+        ):
+            menu._on_action(action)
+        remembered = menu.app.remember_last_action.call_args.kwargs["prompt"]
+        assert remembered == "Escribe sobre IA para {app}"  # {app} se resuelve al repetir
+        assert "{input:" not in start.call_args[0][1]
 
     def test_move_wraps_around(self, menu):
         n = len(menu._rows)

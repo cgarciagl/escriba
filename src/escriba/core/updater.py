@@ -331,18 +331,36 @@ def _spawn_windows_replacer(new_exe: str, cur_exe: str, staging_dir: str):
     )
 
 
-def _spawn_macos_replacer(new_app: str, cur_app: str, staging_dir: str):
+def _macos_replacer_script(new_app: str, cur_app: str, staging_dir: str) -> str:
+    """Script que sustituye el .app y relanza la app.
+
+    El bundle actual se aparta como respaldo y solo se borra si el nuevo quedó en su sitio;
+    si `mv` falla (p. ej. a mitad de una copia entre volúmenes) se restaura el anterior.
+    En cualquier caso se vuelve a abrir la app.
+    """
     q_new = shlex.quote(new_app)
     q_cur = shlex.quote(cur_app)
+    q_old = shlex.quote(cur_app.rstrip("/") + ".escriba-old")
     q_stage = shlex.quote(staging_dir)
-    script = (
+    return (
         "sleep 2\n"
-        f"rm -rf {q_cur} && mv {q_new} {q_cur} && (\n"
-        f"  xattr -dr com.apple.quarantine {q_cur} 2>/dev/null || true\n"
-        f"  open -n {q_cur}\n"
-        ")\n"
+        f"rm -rf {q_old}\n"
+        f"if mv {q_cur} {q_old}; then\n"
+        f"  if mv {q_new} {q_cur}; then\n"
+        f"    rm -rf {q_old}\n"
+        "  else\n"
+        f"    rm -rf {q_cur}\n"
+        f"    mv {q_old} {q_cur}\n"
+        "  fi\n"
+        "fi\n"
+        f"xattr -dr com.apple.quarantine {q_cur} 2>/dev/null || true\n"
+        f"open -n {q_cur}\n"
         f"rm -rf {q_stage}\n"
     )
+
+
+def _spawn_macos_replacer(new_app: str, cur_app: str, staging_dir: str):
+    script = _macos_replacer_script(new_app, cur_app, staging_dir)
     subprocess.Popen(
         ["/bin/sh", "-c", script],
         env=_clean_pyinstaller_env(),
@@ -351,15 +369,29 @@ def _spawn_macos_replacer(new_app: str, cur_app: str, staging_dir: str):
     )
 
 
-def _spawn_linux_replacer(new_bin: str, cur_exe: str, staging_dir: str):
+def _linux_replacer_script(new_bin: str, cur_exe: str, staging_dir: str) -> str:
+    """Script que sustituye el binario y relanza la app.
+
+    El nuevo binario se copia junto al actual y se renombra encima (atómico en el mismo
+    sistema de archivos): si la copia falla, el binario actual queda intacto. Todo es
+    secuencial: el directorio temporal se borra solo después de copiar.
+    """
     q_new = shlex.quote(new_bin)
     q_cur = shlex.quote(cur_exe)
+    q_tmp = shlex.quote(cur_exe + ".escriba-new")
     q_stage = shlex.quote(staging_dir)
-    script = (
+    return (
         "sleep 1\n"
-        f"mv -f {q_new} {q_cur} && chmod +x {q_cur} && nohup {q_cur} >/dev/null 2>&1 &\n"
+        f"if ! (cp -f {q_new} {q_tmp} && chmod +x {q_tmp} && mv -f {q_tmp} {q_cur}); then\n"
+        f"  rm -f {q_tmp}\n"
+        "fi\n"
+        f"nohup {q_cur} >/dev/null 2>&1 &\n"
         f"rm -rf {q_stage}\n"
     )
+
+
+def _spawn_linux_replacer(new_bin: str, cur_exe: str, staging_dir: str):
+    script = _linux_replacer_script(new_bin, cur_exe, staging_dir)
     subprocess.Popen(
         ["/bin/sh", "-c", script],
         env=_clean_pyinstaller_env(),

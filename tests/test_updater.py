@@ -1,8 +1,11 @@
 import hashlib
 import io
 import os
+import shutil
+import subprocess
 import tarfile
 import threading
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -402,3 +405,101 @@ class TestSha256Required:
             with pytest.raises(RuntimeError):
                 download_and_prepare(self._info(""))
         mock_get.assert_not_called()
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="requiere un shell POSIX")
+class TestReplacerScripts:
+    """Ejecuta de verdad los scripts de sustitución (con sleep/nohup/open/xattr simulados)."""
+
+    @pytest.fixture
+    def fake_bin(self, tmp_path):
+        bindir = tmp_path / "fakebin"
+        bindir.mkdir()
+        log = tmp_path / "launched.log"
+        for name, body in {
+            "sleep": "exit 0",
+            "xattr": "exit 0",
+            "nohup": f'echo "nohup $1" >> "{log.as_posix()}"',
+            "open": f'echo "open $2" >> "{log.as_posix()}"',
+        }.items():
+            script = bindir / name
+            script.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8", newline="\n")
+            script.chmod(0o755)
+        return bindir, log
+
+    @staticmethod
+    def _run(script: str, bindir):
+        env = dict(os.environ)
+        env["PATH"] = f"{bindir.as_posix()}{os.pathsep}{env.get('PATH', '')}"
+        subprocess.run(["sh", "-c", script], env=env, check=True, timeout=30)
+
+    @staticmethod
+    def _launched(log) -> str:
+        """El relanzamiento va en segundo plano (`nohup … &`): se espera a que deje rastro."""
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if log.exists() and log.read_text(encoding="utf-8").strip():
+                return log.read_text(encoding="utf-8")
+            time.sleep(0.05)
+        return ""
+
+    def test_linux_replaces_binary_sequentially_and_relaunches(self, tmp_path, fake_bin):
+        bindir, log = fake_bin
+        stage = tmp_path / "stage"
+        (stage / "extracted").mkdir(parents=True)
+        new_bin = stage / "extracted" / "Escriba"
+        new_bin.write_text("nuevo", encoding="utf-8")
+        cur = tmp_path / "app" / "Escriba"
+        cur.parent.mkdir()
+        cur.write_text("viejo", encoding="utf-8")
+
+        self._run(updater._linux_replacer_script(new_bin.as_posix(), cur.as_posix(), stage.as_posix()), bindir)
+
+        assert cur.read_text(encoding="utf-8") == "nuevo"
+        assert not stage.exists()
+        assert not (tmp_path / "app" / "Escriba.escriba-new").exists()
+        assert f"nohup {cur.as_posix()}" in self._launched(log)
+
+    def test_linux_keeps_old_binary_if_copy_fails(self, tmp_path, fake_bin):
+        bindir, log = fake_bin
+        cur = tmp_path / "app" / "Escriba"
+        cur.parent.mkdir()
+        cur.write_text("viejo", encoding="utf-8")
+        missing = tmp_path / "stage" / "extracted" / "Escriba"
+
+        self._run(updater._linux_replacer_script(missing.as_posix(), cur.as_posix(), (tmp_path / "stage").as_posix()),
+                  bindir)
+
+        assert cur.read_text(encoding="utf-8") == "viejo"
+        assert not (tmp_path / "app" / "Escriba.escriba-new").exists()
+        assert f"nohup {cur.as_posix()}" in self._launched(log)
+
+    def test_macos_replaces_bundle_and_reopens(self, tmp_path, fake_bin):
+        bindir, log = fake_bin
+        stage = tmp_path / "stage"
+        new_app = stage / "extracted" / "Escriba.app"
+        new_app.mkdir(parents=True)
+        (new_app / "version").write_text("nueva", encoding="utf-8")
+        cur = tmp_path / "Applications" / "Escriba.app"
+        cur.mkdir(parents=True)
+        (cur / "version").write_text("vieja", encoding="utf-8")
+
+        self._run(updater._macos_replacer_script(new_app.as_posix(), cur.as_posix(), stage.as_posix()), bindir)
+
+        assert (cur / "version").read_text(encoding="utf-8") == "nueva"
+        assert not (tmp_path / "Applications" / "Escriba.app.escriba-old").exists()
+        assert not stage.exists()
+        assert f"open {cur.as_posix()}" in self._launched(log)
+
+    def test_macos_restores_old_bundle_if_move_fails(self, tmp_path, fake_bin):
+        bindir, log = fake_bin
+        cur = tmp_path / "Applications" / "Escriba.app"
+        cur.mkdir(parents=True)
+        (cur / "version").write_text("vieja", encoding="utf-8")
+        missing = tmp_path / "stage" / "extracted" / "Escriba.app"
+
+        self._run(updater._macos_replacer_script(missing.as_posix(), cur.as_posix(), (tmp_path / "stage").as_posix()),
+                  bindir)
+
+        assert (cur / "version").read_text(encoding="utf-8") == "vieja"
+        assert f"open {cur.as_posix()}" in self._launched(log)

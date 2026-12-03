@@ -112,17 +112,23 @@ class HotkeyManager:
         self._hotkey_id = hotkey_id
         self._thread   = None
         self._tid      = None  # thread id para PostThreadMessage
+        self._ready    = threading.Event()  # el hilo ya intentó registrar (y tiene cola de mensajes)
 
     def start(self, hotkey: str | None = None):
         if hotkey is not None:
             self.hotkey = hotkey
+        self._ready.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
     def _loop(self):
         self._tid = ctypes.windll.kernel32.GetCurrentThreadId()
-        mods, vk = parse_hotkey(self.hotkey)
-        ok = ctypes.windll.user32.RegisterHotKey(None, self._hotkey_id, mods, vk)
+        try:
+            mods, vk = parse_hotkey(self.hotkey)
+            ok = ctypes.windll.user32.RegisterHotKey(None, self._hotkey_id, mods, vk)
+        finally:
+            # RegisterHotKey crea la cola de mensajes del hilo: a partir de aquí WM_QUIT llega.
+            self._ready.set()
         if not ok:
             # Notificar error de registro (ej. puerto ocupado o combinación en uso)
             if self.callback:
@@ -140,6 +146,19 @@ class HotkeyManager:
         ctypes.windll.user32.UnregisterHotKey(None, self._hotkey_id)
 
     def stop(self):
+        """Detiene el bucle y libera el atajo.
+
+        Si se llama justo después de `start()` espera a que el hilo registre el atajo:
+        antes no tiene `_tid` ni cola de mensajes y el WM_QUIT se perdería, dejando el
+        atajo registrado (y el siguiente `start()` fallaría con «combinación en uso»).
+        """
+        thread = self._thread
+        if thread is None:
+            return
+        self._ready.wait(timeout=2)
         if self._tid:
             ctypes.windll.user32.PostThreadMessageW(self._tid, _WM_QUIT, 0, 0)
-            self._tid = None
+        if thread is not threading.current_thread():
+            thread.join(timeout=1)
+        self._tid = None
+        self._thread = None

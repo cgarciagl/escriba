@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 
 from escriba.core import constants
 from escriba.core.constants import DEFAULT_LANGUAGE, GEMINI_DEFAULT_MODEL, SUPPORTED_LANGUAGES
@@ -138,6 +139,7 @@ class ConfigManager:
 
     _cache: dict | None = None
     _secret_service_cache: dict[str, str] = {}  # secretos ya leídos de Secret Service (Linux)
+    _migration_failed: set[str] = set()  # secretos que no se pudieron proteger en esta sesión
     _lock = threading.RLock()
 
     @staticmethod
@@ -154,6 +156,15 @@ class ConfigManager:
             except OSError:
                 pass
 
+    @staticmethod
+    def _backup_unreadable_file():
+        """Renombra un config.json ilegible a `config.json.corrupt-<fecha>` antes de recrearlo."""
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        try:
+            os.replace(CONFIG_FILE, f"{CONFIG_FILE}.corrupt-{stamp}")
+        except OSError:
+            pass
+
     @classmethod
     def load(cls) -> dict:
         with cls._lock:
@@ -163,10 +174,14 @@ class ConfigManager:
             if os.path.exists(CONFIG_FILE):
                 try:
                     with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                        cls._cache = json.load(f)
+                        data = json.load(f)
+                    if isinstance(data, dict):
+                        cls._cache = data
                         return dict(cls._cache)
                 except Exception:
                     pass
+                # Ilegible o no es un objeto JSON: se aparta para no perder claves ni ajustes.
+                cls._backup_unreadable_file()
             # Primer arranque: crear config por defecto.
             # El inicio automático es opt-in: se activa desde la ventana de Configuración.
             default_config = {
@@ -242,11 +257,20 @@ class ConfigManager:
                     return ""
             plain = data.get(name, "") or ""
             # Migración: un secreto guardado en texto plano se protege en cuanto se lee.
-            if plain and (_dpapi_available() or _keychain_available() or _secret_service_available()):
+            # Si ya falló en esta sesión no se reintenta: cada intento lanzaría un proceso
+            # (`secret-tool`/`security`) en cada lectura de la clave.
+            if (
+                plain
+                and name not in cls._migration_failed
+                and (_dpapi_available() or _keychain_available() or _secret_service_available())
+            ):
                 try:
                     cls.set_secret(name, plain)
                 except Exception:
-                    pass
+                    cls._migration_failed.add(name)
+                else:
+                    if cls.load().get(name):  # Secret Service falló y quedó en texto plano
+                        cls._migration_failed.add(name)
             return plain
 
     @classmethod

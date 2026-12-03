@@ -49,6 +49,8 @@ def reset_config_cache(tmp_path, monkeypatch):
     monkeypatch.delenv("LC_MESSAGES", raising=False)
     ConfigManager._cache = None
     ConfigManager._secret_service_cache = {}
+    ConfigManager._migration_failed = set()
     yield
     ConfigManager._cache = None
     ConfigManager._secret_service_cache = {}
+    ConfigManager._migration_failed = set()

@@ -332,3 +332,44 @@ class TestBilingualActions:
         assert expand_prompt_vars("Respond in {lang}") == "Respond in en"
 
 
+
+
+class TestPromptVarsSinglePass:
+    def test_clipboard_content_is_not_expanded_again(self, monkeypatch):
+        import pyperclip
+
+        monkeypatch.setattr(pyperclip, "paste", lambda: "copiado {date} {input:Tema} {app}")
+        out = actions.expand_prompt_vars("Usa: {clipboard}", extra_vars={"app": "code", "Tema": "IA"})
+        assert out == "Usa: copiado {date} {input:Tema} {app}"
+
+    def test_input_values_are_not_expanded_again(self):
+        out = actions.expand_prompt_vars("Tema: {input:Tema} en {app}", extra_vars={"app": "word", "Tema": "{app}"})
+        assert out == "Tema: {app} en word"
+
+    def test_unknown_input_is_kept(self):
+        assert actions.expand_prompt_vars("{input:Falta}", extra_vars={"app": ""}) == "{input:Falta}"
+
+
+class TestFillPromptInputs:
+    def test_fills_only_inputs(self):
+        prompt = "Escribe sobre {input:Tema} para {app} el {date}"
+        assert actions.fill_prompt_inputs(prompt, {"Tema": "IA"}) == "Escribe sobre IA para {app} el {date}"
+
+    def test_without_values_returns_prompt(self):
+        assert actions.fill_prompt_inputs("{input:Tema}", None) == "{input:Tema}"
+
+
+class TestSaveActionsAtomic:
+    def test_failed_write_keeps_previous_file(self, actions_file, monkeypatch):
+        actions.save_actions([{"label": "A", "prompt": "p"}])
+        before = actions_file.read_text(encoding="utf-8")
+
+        def boom(*_a, **_kw):
+            raise OSError("disco lleno")
+
+        monkeypatch.setattr(actions.json, "dump", boom)
+        with pytest.raises(OSError):
+            actions.save_actions([{"label": "B", "prompt": "q"}])
+
+        assert actions_file.read_text(encoding="utf-8") == before
+        assert not list(actions_file.parent.glob(".actions-*"))

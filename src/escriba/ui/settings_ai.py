@@ -201,12 +201,21 @@ class AiTabMixin:
             return True, tr("config.no_gemini_warn")
         return True, ""
 
-    def _save_ai_settings(self):
-        """Persiste proveedor, claves y modelos de la pestaña IA."""
-        ConfigManager.set_api_key(self.api_key_var.get().strip())
+    def _save_ai_settings(self) -> bool:
+        """Persiste proveedor, claves y modelos de la pestaña IA.
+
+        Devuelve False (con el error en el estado) si no se pudo guardar una API Key
+        en el almacén seguro (Llavero, Secret Service, DPAPI).
+        """
+        try:
+            ConfigManager.set_api_key(self.api_key_var.get().strip())
+            ConfigManager.set_openai_api_key(self.alt_key_var.get().strip())
+        except OSError as e:
+            self._status(tr("config.secret_save_err", error=e), _WARN)
+            return False
         ConfigManager.set("model", self.model_var.get().strip() or GEMINI_DEFAULT_MODEL)
         ConfigManager.set("provider", self.provider_var.get())
         ConfigManager.set("openai_base_url", self.alt_url_var.get().strip().rstrip("/"))
         ConfigManager.set("openai_model", self.alt_model_var.get().strip())
-        ConfigManager.set_openai_api_key(self.alt_key_var.get().strip())
         ConfigManager.set("fallback_enabled", bool(self.fallback_var.get()))
+        return True

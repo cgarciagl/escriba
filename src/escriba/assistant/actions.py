@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unicodedata
 from datetime import datetime
 
@@ -46,6 +47,7 @@ _MODIFIERS_MAC = {"ctrl": "Command", "control": "Command", "cmd": "Command", "co
 _MAC_SYMBOLS = {"Command": "⌘", "Option": "⌥", "Shift": "⇧"}
 
 _INPUT_VAR_RE = re.compile(r"\{input:([^{}]+)\}")
+_PROMPT_VAR_RE = re.compile(r"\{(clipboard|lang|app|date|time|datetime)\}|\{input:([^{}]+)\}")
 _CODE_FENCE_RE = re.compile(r"^\s*```[^\n]*\n([\s\S]*?)\n?```\s*$")
 
 
@@ -99,7 +101,7 @@ def display_shortcut(shortcut: str, mac: bool | None = None) -> str:
 def _normalize(raw: list) -> tuple[list[dict], list[str]]:
     """Valida y completa las acciones. Devuelve (acciones, advertencias)."""
     if not isinstance(raw, list):
-        raise ValueError("El archivo debe contener una lista de acciones.")
+        raise ValueError(tr("actions.err_not_list"))
 
     actions: list[dict] = []
     warnings: list[str] = []
@@ -107,12 +109,12 @@ def _normalize(raw: list) -> tuple[list[dict], list[str]]:
 
     for i, item in enumerate(raw, start=1):
         if not isinstance(item, dict):
-            warnings.append(f"Acción {i}: no es un objeto; se omite.")
+            warnings.append(tr("actions.warn_not_object", n=i))
             continue
         label = str(item.get("label", "")).strip()
         prompt = str(item.get("prompt", "")).strip()
         if not label or not prompt:
-            warnings.append(f"Acción {i}: requiere 'label' y 'prompt'; se omite.")
+            warnings.append(tr("actions.warn_missing_fields", n=i))
             continue
 
         action = {
@@ -135,7 +137,7 @@ def _normalize(raw: list) -> tuple[list[dict], list[str]]:
             if mode in VALID_MODES:
                 action["mode"] = mode
             else:
-                warnings.append(f"'{label}': modo '{mode}' no válido; se usa 'selection'.")
+                warnings.append(tr("actions.warn_bad_mode", label=label, mode=mode))
 
         raw_temp = item.get("temperature")
         if raw_temp is not None and str(raw_temp).strip() != "":
@@ -144,9 +146,9 @@ def _normalize(raw: list) -> tuple[list[dict], list[str]]:
                 if 0.0 <= temp <= 2.0:
                     action["temperature"] = round(temp, 2)
                 else:
-                    warnings.append(f"'{label}': temperatura fuera de rango (0.0–2.0); se ignora.")
+                    warnings.append(tr("actions.warn_temp_range", label=label))
             except (TypeError, ValueError):
-                warnings.append(f"'{label}': temperatura '{raw_temp}' no válida; se ignora.")
+                warnings.append(tr("actions.warn_temp_invalid", label=label, value=raw_temp))
 
         model = str(item.get("model") or "").strip()
         if model:
@@ -166,9 +168,9 @@ def _normalize(raw: list) -> tuple[list[dict], list[str]]:
         if shortcut:
             tk_key = shortcut_to_tk(shortcut)
             if tk_key is None:
-                warnings.append(f"'{label}': atajo '{shortcut}' no válido; se ignora.")
+                warnings.append(tr("actions.warn_bad_shortcut", label=label, shortcut=shortcut))
             elif tk_key in used_keys:
-                warnings.append(f"'{label}': atajo '{shortcut}' repetido; se ignora.")
+                warnings.append(tr("actions.warn_dup_shortcut", label=label, shortcut=shortcut))
             else:
                 used_keys.add(tk_key)
                 action["shortcut"] = shortcut
@@ -176,7 +178,7 @@ def _normalize(raw: list) -> tuple[list[dict], list[str]]:
         actions.append(action)
 
     if not actions:
-        raise ValueError("No hay ninguna acción válida.")
+        raise ValueError(tr("actions.err_none_valid"))
     return actions, warnings
 
 
@@ -213,7 +215,7 @@ def load_actions() -> tuple[list[dict], list[str]]:
         return _normalize(raw)
     except Exception as exc:
         return default_actions(), [
-            f"No se pudo leer actions.json ({exc}). Se usan las acciones predeterminadas."
+            tr("actions.warn_unreadable", error=exc)
         ]
 
 
@@ -237,9 +239,20 @@ def _serializable(actions: list[dict]) -> list[dict]:
 def save_actions(actions: list[dict]) -> list[str]:
     """Valida y guarda las acciones en actions.json. Devuelve advertencias."""
     normalized, warnings = _normalize(actions)
-    os.makedirs(os.path.dirname(ACTIONS_FILE), exist_ok=True)
-    with open(ACTIONS_FILE, "w", encoding="utf-8") as f:
-        json.dump(_serializable(normalized), f, indent=2, ensure_ascii=False)
+    folder = os.path.dirname(ACTIONS_FILE)
+    os.makedirs(folder, exist_ok=True)
+    # Escritura atómica: si falla a mitad (disco lleno, cierre) actions.json queda intacto.
+    fd, tmp_path = tempfile.mkstemp(prefix=".actions-", suffix=".json", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(_serializable(normalized), f, indent=2, ensure_ascii=False)
+        os.replace(tmp_path, ACTIONS_FILE)
+    except BaseException:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+        raise
     return warnings
 
 
@@ -316,41 +329,61 @@ def extract_prompt_inputs(prompt: str) -> list[str]:
     return seen
 
 
+def fill_prompt_inputs(prompt: str, values: dict[str, str] | None) -> str:
+    """Sustituye solo los campos `{input:Etiqueta}` (el resto de variables queda igual).
+
+    Sirve para recordar una acción con los valores que el usuario ya escribió, de modo que
+    al repetirla no se envíen los marcadores literales a la IA.
+    """
+    if not values:
+        return prompt
+    return _INPUT_VAR_RE.sub(lambda m: values.get(m.group(1).strip(), m.group(0)), prompt or "")
+
+
 def expand_prompt_vars(prompt: str, extra_vars: dict[str, str] | None = None) -> str:
-    """Expande variables opcionales: {clipboard}, {lang}, {app}, {date}, {time}, {datetime}, {input:...}."""
-    if "{clipboard}" in prompt:
-        try:
-            import pyperclip
-            clip = pyperclip.paste() or ""
-        except Exception:
-            clip = ""
-        prompt = prompt.replace("{clipboard}", clip)
-    if "{lang}" in prompt:
-        prompt = prompt.replace("{lang}", ConfigManager.get_language())
-    if "{app}" in prompt:
-        app_val = (extra_vars or {}).get("app")
-        if app_val is None:
-            try:
-                from escriba.plataforma import get_foreground_app_name
+    """Expande variables opcionales: {clipboard}, {lang}, {app}, {date}, {time}, {datetime}, {input:...}.
 
-                app_val = get_foreground_app_name()
-            except Exception:
-                app_val = ""
-        prompt = prompt.replace("{app}", app_val or "")
-    if any(tok in prompt for tok in ("{date}", "{time}", "{datetime}")):
-        now = datetime.now()
-        prompt = (
-            prompt.replace("{date}", now.strftime("%Y-%m-%d"))
-            .replace("{time}", now.strftime("%H:%M"))
-            .replace("{datetime}", now.strftime("%Y-%m-%d %H:%M"))
-        )
-    if extra_vars:
-        def _repl(match):
-            key = match.group(1).strip()
-            return extra_vars.get(key, match.group(0))
+    Se hace en una sola pasada: lo que contengan el portapapeles, la app o un campo
+    `{input:...}` no se vuelve a expandir aunque incluya algo como `{date}`.
+    """
+    extra = extra_vars or {}
+    cache: dict[str, str] = {}
+    now = datetime.now()
 
-        prompt = _INPUT_VAR_RE.sub(_repl, prompt)
-    return prompt
+    def _value(name: str) -> str:
+        if name not in cache:
+            if name == "clipboard":
+                try:
+                    import pyperclip
+                    cache[name] = pyperclip.paste() or ""
+                except Exception:
+                    cache[name] = ""
+            elif name == "lang":
+                cache[name] = ConfigManager.get_language()
+            elif name == "app":
+                app_val = extra.get("app")
+                if app_val is None:
+                    try:
+                        from escriba.plataforma import get_foreground_app_name
+
+                        app_val = get_foreground_app_name()
+                    except Exception:
+                        app_val = ""
+                cache[name] = app_val or ""
+            elif name == "date":
+                cache[name] = now.strftime("%Y-%m-%d")
+            elif name == "time":
+                cache[name] = now.strftime("%H:%M")
+            else:  # datetime
+                cache[name] = now.strftime("%Y-%m-%d %H:%M")
+        return cache[name]
+
+    def _repl(match) -> str:
+        if match.group(1):
+            return _value(match.group(1))
+        return extra.get(match.group(2).strip(), match.group(0))
+
+    return _PROMPT_VAR_RE.sub(_repl, prompt or "")
 
 
 def write_defaults(overwrite: bool = False) -> str:

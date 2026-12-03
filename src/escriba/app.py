@@ -120,7 +120,10 @@ class EscribaApp:
         config = ConfigManager.load()
 
         if config.get("autostart"):
-            StartupManager.enable()
+            try:
+                StartupManager.enable()  # refresca la ruta si el ejecutable cambió de sitio
+            except OSError:
+                pass  # sin permisos o sin Registro/LaunchAgents: la app arranca igual
 
         self.tray.start()
         SplashBanner(self.root)

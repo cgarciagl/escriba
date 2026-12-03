@@ -717,3 +717,27 @@ class TestPayloadsAndActionOverrides:
         assert "model" not in mock_oai.call_args.kwargs
         assert mock_oai.call_args.kwargs["temperature"] == 0.2
         assert mock_oai.call_args.kwargs["history"] == [("u", "a")]
+
+
+class TestErrorMessagesFollowLanguage:
+    """Los errores que ve el usuario respetan el idioma de la interfaz."""
+
+    def test_english_errors(self, monkeypatch):
+        from escriba.assistant import ai_clients
+        from escriba.core.config import ConfigManager
+
+        monkeypatch.setattr(ConfigManager, "get_language", classmethod(lambda cls: "en"))
+        err = ai_clients.to_user_error(requests.exceptions.ConnectionError(), 3, "Google Gemini", "Gemini")
+        assert str(err).startswith("Network error")
+        with patch.object(ConfigManager, "get_api_key", return_value=""):
+            with pytest.raises(ValueError, match="not configured"):
+                ai_clients.GeminiClient.generate("p", "t")
+        assert str(ai_clients.CancelledByUser()) == "Request cancelled."
+
+    def test_english_action_warnings(self, monkeypatch):
+        from escriba.assistant import actions
+        from escriba.core.config import ConfigManager
+
+        monkeypatch.setattr(ConfigManager, "get_language", classmethod(lambda cls: "en"))
+        _, warnings = actions._normalize([{"label": "A", "prompt": "p", "temperature": 9}, "x"])
+        assert warnings == ["'A': temperature out of range (0.0–2.0); ignored.", "Action 2: not an object; skipped."]

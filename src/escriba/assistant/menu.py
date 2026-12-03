@@ -19,7 +19,8 @@ from ttkbootstrap.constants import *
 
 from escriba.assistant.actions import (
     action_icon, action_matches_app, action_name, add_custom_action, display_shortcut,
-    expand_prompt_vars, extract_prompt_inputs, filter_actions, is_translation_action, load_actions,
+    expand_prompt_vars, extract_prompt_inputs, fill_prompt_inputs, filter_actions, is_translation_action,
+    load_actions,
 )
 from escriba.assistant.ai_clients import is_ready
 from escriba.core.config import ConfigManager, tr
@@ -608,7 +609,7 @@ class FloatingMenu:
             kwargs["strip_markdown"] = True
         if hasattr(self.app, "remember_last_action"):
             self.app.remember_last_action(
-                prompt=action["prompt"],
+                prompt=fill_prompt_inputs(action["prompt"], extra),
                 label=action["label"],
                 auto_replace=bool(action.get("auto_replace")),
                 **kwargs,
@@ -634,7 +635,7 @@ class FloatingMenu:
         custom_label = tr("result.custom_prompt")
         if hasattr(self.app, "remember_last_action"):
             self.app.remember_last_action(
-                prompt=prompt, label=custom_label, apply_language=apply_language
+                prompt=fill_prompt_inputs(prompt, extra), label=custom_label, apply_language=apply_language
             )
         start_ai_action(
             self.app, expanded, self._text, self._prev_hwnd, custom_label,

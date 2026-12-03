@@ -309,6 +309,20 @@ def discover_installed_apps() -> list[dict]:
     return _discover_linux_apps()
 
 
+def _split_windows_args(raw_args: str) -> list[str]:
+    """Separa argumentos al estilo de Windows quitando las comillas que los agrupan.
+
+    `shlex.split(posix=False)` respeta `"C:/Mi carpeta/a.txt"` como un solo argumento pero
+    conserva las comillas; `subprocess` las volvería a escapar y el programa recibiría `"…"`.
+    """
+    out = []
+    for arg in shlex.split(raw_args, posix=False):
+        if len(arg) >= 2 and arg[0] == arg[-1] == '"':
+            arg = arg[1:-1]
+        out.append(arg)
+    return out
+
+
 def launch_app(app_entry: dict, as_admin: bool = False) -> None:
     """Abre una aplicación descubierta o un programa portable/personalizado."""
     target = str(app_entry.get("target") or "").strip()
@@ -343,7 +357,7 @@ def launch_app(app_entry: dict, as_admin: bool = False) -> None:
                 if isinstance(ret, int) and ret <= 32:
                     raise OSError(f"ShellExecuteW(open) falló con código {ret}")
                 return
-            extra_args = shlex.split(raw_args, posix=False)
+            extra_args = _split_windows_args(raw_args)
             subprocess.Popen([target, *extra_args], cwd=cwd or None)
         elif kind == "custom" and target.lower().endswith(".exe") and os.path.isfile(target):
             subprocess.Popen([target], cwd=cwd or None)

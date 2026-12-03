@@ -40,6 +40,7 @@ from escriba.core.constants import APP_NAME, OPENAI_DEFAULT_MODEL
 from escriba.plataforma import (
     PRIMARY_MODIFIER_TK,
     activate_window,
+    clipboard_has_non_text,
     copy_rich_text,
     get_foreground_app_name,
     send_paste,
@@ -91,12 +92,17 @@ def _word_count_text(original: str, result: str, elapsed_s: float | None = None)
 
 
 def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
-    """Pega `text` en `prev_hwnd` y restaura el portapapeles original."""
+    """Pega `text` en `prev_hwnd` y restaura el portapapeles original.
+
+    Si el portapapeles tenía datos no textuales (p. ej. una imagen), no se pueden
+    restaurar: se deja el texto pegado en lugar de vaciarlo con "".
+    """
     original_clip = ""
     try:
         original_clip = pyperclip.paste()
     except Exception:
         pass
+    restore = bool(original_clip) or not clipboard_has_non_text()
     try:
         if ConfigManager.get("rich_paste", False):
             copy_rich_text(text)
@@ -109,10 +115,11 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
     except Exception as e:
         app.schedule(app.tooltip.show, tr("result.replace_error", error=e), "danger")
     finally:
-        try:
-            pyperclip.copy(original_clip)
-        except Exception:
-            pass
+        if restore:
+            try:
+                pyperclip.copy(original_clip)
+            except Exception:
+                pass
 
 
 # ─────────────────────────────────────────────────────────────

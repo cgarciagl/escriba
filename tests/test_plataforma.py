@@ -331,6 +331,21 @@ class TestLauncherBackend:
         assert mock_popen.call_args[0][0] == [str(portable), "--portable", "--lang", "es"]
         assert mock_popen.call_args.kwargs["cwd"] == str(tmp_path)
 
+    def test_launch_app_windows_args_with_quoted_paths(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
+        monkeypatch.setattr(plataforma, "IS_MAC", False)
+        portable = tmp_path / "MyTool.exe"
+        portable.write_text("", encoding="utf-8")
+
+        with patch("escriba.plataforma.subprocess.Popen") as mock_popen:
+            plataforma.launch_app({
+                "name": "MyTool",
+                "target": str(portable),
+                "kind": "custom",
+                "args": r'--open "C:\Mis documentos\nota.txt" -x',
+            })
+        assert mock_popen.call_args[0][0] == [str(portable), "--open", r"C:\Mis documentos\nota.txt", "-x"]
+
     def test_launch_app_windows_as_admin_uses_shellexecute_runas(self, tmp_path, monkeypatch):
         import ctypes
 

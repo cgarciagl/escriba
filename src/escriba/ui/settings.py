@@ -301,7 +301,8 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         note += actions_note
 
         self._apply_language()
-        self._save_ai_settings()
+        if not self._save_ai_settings():
+            return
         self._save_assistant_settings()
         note += self._save_module_settings()
         if not self._save_general_settings():

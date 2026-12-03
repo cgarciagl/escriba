@@ -64,7 +64,7 @@ class CancelledByUser(Exception):
     """El usuario canceló la petición (botón Cancelar / Detener)."""
 
     def __init__(self):
-        super().__init__("Petición cancelada.")
+        super().__init__(tr("ai.err.cancelled"))
 
 
 def _check_cancel(cancel_event: threading.Event | None):
@@ -139,15 +139,14 @@ def to_user_error(exc: Exception, retries: int, name: str, short: str) -> Except
         low = error_details.lower()
         if status_code in (429, 503) or "overload" in low or "exhaust" in low:
             return RuntimeError(
-                f"El modelo de {short} está ocupado o con límite de uso excedido (HTTP {status_code}){error_details}. "
-                f"Reintentos agotados ({retries}/{retries})."
+                tr("ai.err.busy", provider=short, status=status_code, details=error_details, retries=retries)
             )
         return RuntimeError(f"{short} HTTP {status_code}{error_details}")
 
     if isinstance(exc, requests.exceptions.ConnectionError):
-        return RuntimeError(f"Error de red: No se pudo conectar a {name}. Revisa tu conexión a internet.")
+        return RuntimeError(tr("ai.err.network", name=name))
     if isinstance(exc, requests.exceptions.Timeout):
-        return RuntimeError(f"Tiempo de espera agotado al conectar con {name}.")
+        return RuntimeError(tr("ai.err.timeout", name=name))
     if isinstance(exc, (RuntimeError, ValueError, CancelledByUser)):
         # Errores propios (respuesta vacía, modelo ocupado…): ya son legibles.
         return exc
@@ -200,7 +199,7 @@ def run_with_retries(
                 continue
             raise to_user_error(exc, retries, name, short) from exc
 
-    raise RuntimeError(f"{short}: no se realizó ningún intento (max_retries < 1).")
+    raise RuntimeError(f"{short}: max_retries < 1")
 
 
 def _check_not_busy(text: str):
@@ -303,7 +302,7 @@ class GeminiClient:
         """Genera texto con Google Gemini, aplicando reintentos si el modelo está ocupado."""
         api_key = ConfigManager.get_api_key()
         if not api_key:
-            raise ValueError("API Key de Google Gemini no configurada.")
+            raise ValueError(tr("ai.err.gemini_no_key"))
 
         selected_model = (model or "").strip() or ConfigManager.get("model") or GEMINI_DEFAULT_MODEL
         payload = cls.build_payload(prompt, text, temperature=temperature, history=history)
@@ -340,10 +339,10 @@ class GeminiClient:
         data = response.json()
         candidates = data.get("candidates", [])
         if not candidates or "content" not in candidates[0]:
-            raise RuntimeError("La respuesta de Gemini no contiene contenido válido.")
+            raise RuntimeError(tr("ai.err.invalid_response", provider=cls.SHORT))
         parts = candidates[0]["content"].get("parts", [])
         if not parts or "text" not in parts[0]:
-            raise RuntimeError("La respuesta de Gemini vino vacía.")
+            raise RuntimeError(tr("ai.err.empty_response", provider=cls.SHORT))
 
         content_text = cls._extract_text(data).strip()
         _check_not_busy(content_text)
@@ -374,7 +373,7 @@ class GeminiClient:
 
         full = "".join(pieces).strip()
         if not full:
-            raise RuntimeError("La respuesta de Gemini vino vacía.")
+            raise RuntimeError(tr("ai.err.empty_response", provider=cls.SHORT))
         return full
 
 
@@ -461,7 +460,7 @@ class OpenAICompatibleClient:
         base, default_model, api_key = cls.settings()
         selected_model = (model or "").strip() or default_model
         if not base or not selected_model:
-            raise ValueError("Proveedor alternativo no configurado (falta la URL o el modelo).")
+            raise ValueError(tr("ai.err.alt_not_configured"))
 
         url = f"{base}/chat/completions"
         headers = cls._headers(api_key)
@@ -494,7 +493,7 @@ class OpenAICompatibleClient:
             content = (choices[0].get("message") or {}).get("content") or ""
         content = content.strip()
         if not content:
-            raise RuntimeError("La respuesta del proveedor alternativo vino vacía.")
+            raise RuntimeError(tr("ai.err.empty_response", provider=tr("ai.alt_provider")))
         _check_not_busy(content)
         return content
 
@@ -523,7 +522,7 @@ class OpenAICompatibleClient:
 
         full = "".join(pieces).strip()
         if not full:
-            raise RuntimeError("La respuesta del proveedor alternativo vino vacía.")
+            raise RuntimeError(tr("ai.err.empty_response", provider=tr("ai.alt_provider")))
         return full
 
 
@@ -637,5 +636,5 @@ def needs_configuration(exc: Exception) -> bool:
     text = str(exc).lower()
     return any(marker in text for marker in (
         "http 400", "http 401", "http 403", "http 404",
-        "api key", "api_key", "permission", "not found", "no configurad",
+        "api key", "api_key", "permission", "not found", "no configurad", "not configured",
     ))

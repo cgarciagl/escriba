@@ -174,3 +174,30 @@ class TestParseHotkey:
 
         assert parse_hotkey("") == (0x0008 | 0x0001, 0x45)
         assert parse_hotkey("InvalidMod+E") == (0x0008 | 0x0001, 0x45)
+
+
+class TestHotkeyStopRace:
+    def test_stop_right_after_start_waits_for_registration(self, mock_hotkey):
+        import threading
+        import time
+
+        user32 = mock_hotkey["windll"].user32
+        quit_posted = threading.Event()
+
+        def slow_register(*_a):
+            time.sleep(0.2)  # el hilo aún no tiene _tid cuando se llama a stop()
+            return True
+
+        user32.RegisterHotKey.side_effect = slow_register
+        user32.PostThreadMessageW.side_effect = lambda *_a: quit_posted.set()
+        user32.GetMessageW.side_effect = lambda *_a: 0 if quit_posted.wait(timeout=3) else 0
+
+        hm = HotkeyManager(MagicMock(), MagicMock())
+        hm.start()
+        thread = hm._thread
+        hm.stop()
+
+        user32.PostThreadMessageW.assert_called_once()
+        thread.join(timeout=3)
+        assert not thread.is_alive()
+        user32.UnregisterHotKey.assert_called_once()
