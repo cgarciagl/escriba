@@ -164,7 +164,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/configuracion-general.png" alt="Pestaña General" width="360"><br>
-      <sub><b>General</b>: idioma, atajos, lanzador, pegado enriquecido, historial y actualizaciones</sub>
+      <sub><b>General</b>: idioma, atajos, módulos activos (lanzador, captura, portapapeles), pegado enriquecido y actualizaciones</sub>
     </td>
   </tr>
 </table>

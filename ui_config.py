@@ -57,6 +57,9 @@ def resolve_hotkey_conflicts(
     new_repeat: str,
     new_launcher: str,
     new_capture: str,
+    *,
+    launcher_enabled: bool = True,
+    capture_enabled: bool = True,
 ) -> tuple[str, str, str, str, str]:
     """Normaliza los 4 atajos y desactiva los secundarios que entren en conflicto.
 
@@ -75,15 +78,17 @@ def resolve_hotkey_conflicts(
     elif repeat:
         used.add(repeat.lower())
 
-    if launcher and launcher.lower() in used:
-        launcher = ""
-        note += tr("config.launcher_conflict")
-    elif launcher:
-        used.add(launcher.lower())
+    if launcher_enabled:
+        if launcher and launcher.lower() in used:
+            launcher = ""
+            note += tr("config.launcher_conflict")
+        elif launcher:
+            used.add(launcher.lower())
 
-    if capture and capture.lower() in used:
-        capture = ""
-        note += tr("config.capture_conflict")
+    if capture_enabled:
+        if capture and capture.lower() in used:
+            capture = ""
+            note += tr("config.capture_conflict")
 
     return hotkey, repeat, launcher, capture, note
 
@@ -317,7 +322,7 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
                     style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
 
         launcher_row = tk.Frame(tab, bg=_FM_BG)
-        launcher_row.pack(fill=X, pady=(0, 10))
+        launcher_row.pack(fill=X, pady=(0, 8))
         tk.Label(launcher_row, text=tr("config.launcher_hotkey"), width=18, anchor=W,
                  font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
         current_lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
@@ -328,16 +333,21 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         lhk_presets = list(LAUNCHER_HOTKEY_PRESETS)
         if current_lhk not in lhk_presets:
             lhk_presets.insert(0, current_lhk)
-        tb.Combobox(launcher_row, textvariable=self.launcher_hotkey_var, values=lhk_presets,
-                    style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
-        tb.Button(
+        self._launcher_hotkey_cb = tb.Combobox(
+            launcher_row, textvariable=self.launcher_hotkey_var, values=lhk_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18,
+        )
+        self._launcher_hotkey_cb.pack(side=LEFT)
+        self._launcher_custom_btn = tb.Button(
             launcher_row, text=tr("config.launcher_custom_btn"), style="Escriba.TButton",
             command=self._open_custom_apps_dialog,
-        ).pack(side=LEFT, padx=(8, 0), ipady=1)
-        tb.Button(
+        )
+        self._launcher_custom_btn.pack(side=LEFT, padx=(8, 0), ipady=1)
+        self._launcher_folders_btn = tb.Button(
             launcher_row, text=tr("config.launcher_folders_btn"), style="Escriba.TButton",
             command=self._open_folders_dialog,
-        ).pack(side=LEFT, padx=(6, 0), ipady=1)
+        )
+        self._launcher_folders_btn.pack(side=LEFT, padx=(6, 0), ipady=1)
 
         capture_row = tk.Frame(tab, bg=_FM_BG)
         capture_row.pack(fill=X, pady=(0, 8))
@@ -351,11 +361,14 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         chk_presets = list(CAPTURE_HOTKEY_PRESETS)
         if current_chk not in chk_presets:
             chk_presets.insert(0, current_chk)
-        tb.Combobox(capture_row, textvariable=self.capture_hotkey_var, values=chk_presets,
-                    style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
+        self._capture_hotkey_cb = tb.Combobox(
+            capture_row, textvariable=self.capture_hotkey_var, values=chk_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18,
+        )
+        self._capture_hotkey_cb.pack(side=LEFT)
 
         cap_after_row = tk.Frame(tab, bg=_FM_BG)
-        cap_after_row.pack(fill=X, pady=(0, 10))
+        cap_after_row.pack(fill=X, pady=(0, 8))
         tk.Label(cap_after_row, text=tr("config.capture_after"), width=18, anchor=W,
                  font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
         self._capture_after_map = [
@@ -366,7 +379,7 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         cur_after = str(ConfigManager.get("capture_after_action", DEFAULT_CAPTURE_ACTION) or "menu")
         cur_after_lbl = dict(self._capture_after_map).get(cur_after, self._capture_after_map[0][1])
         self.capture_after_var = tk.StringVar(value=cur_after_lbl)
-        tb.Combobox(
+        self._capture_after_cb = tb.Combobox(
             cap_after_row,
             textvariable=self.capture_after_var,
             values=[lbl for _, lbl in self._capture_after_map],
@@ -374,35 +387,66 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
             style="Escriba.TCombobox",
             font=(UI_FONT, 9),
             width=32,
-        ).pack(side=LEFT)
+        )
+        self._capture_after_cb.pack(side=LEFT)
+
+        mod_row = tk.Frame(tab, bg=_FM_BG)
+        mod_row.pack(fill=X, pady=(2, 8))
+        tk.Label(mod_row, text=tr("config.modules"), width=18, anchor=W,
+                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        self.module_launcher_var = tk.BooleanVar(
+            value=self._module_flag("module_launcher_enabled")
+        )
+        self.module_capture_var = tk.BooleanVar(
+            value=self._module_flag("module_capture_enabled")
+        )
+        self.clipboard_history_var = tk.BooleanVar(
+            value=self._module_flag("clipboard_history_enabled")
+        )
+        tb.Checkbutton(
+            mod_row, text=tr("config.module_launcher"),
+            variable=self.module_launcher_var, bootstyle="warning",
+            command=self._sync_module_controls,
+        ).pack(side=LEFT, padx=(0, 12))
+        tb.Checkbutton(
+            mod_row, text=tr("config.module_capture"),
+            variable=self.module_capture_var, bootstyle="warning",
+            command=self._sync_module_controls,
+        ).pack(side=LEFT, padx=(0, 12))
+        self._clipboard_hist_chk = tb.Checkbutton(
+            mod_row, text=tr("config.module_clipboard"),
+            variable=self.clipboard_history_var, bootstyle="warning",
+        )
+        self._clipboard_hist_chk.pack(side=LEFT)
+        self._sync_module_controls()
 
         self.streaming_var = tk.BooleanVar(value=bool(ConfigManager.get("streaming", True)))
         tb.Checkbutton(tab, text=tr("config.streaming"),
                        variable=self.streaming_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 8))
+                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
 
         self.rich_paste_var = tk.BooleanVar(value=bool(ConfigManager.get("rich_paste", False)))
         tb.Checkbutton(tab, text=tr("config.rich_paste"),
                        variable=self.rich_paste_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 8))
+                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
 
         self.persist_history_var = tk.BooleanVar(value=bool(ConfigManager.get("persist_history", True)))
         tb.Checkbutton(tab, text=tr("config.persist_history"),
                        variable=self.persist_history_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 8))
+                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
 
         self.autostart_var = tk.BooleanVar(value=StartupManager.is_enabled())
         tb.Checkbutton(tab, text=tr("config.autostart"),
                        variable=self.autostart_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 8))
+                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
 
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
         tb.Checkbutton(tab, text=tr("config.auto_update"),
                        variable=self.auto_update_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 10))
+                       bootstyle="warning").pack(anchor=W, pady=(0, 8))
 
         upd_row = tk.Frame(tab, bg=_FM_BG)
-        upd_row.pack(fill=X, pady=(0, 12))
+        upd_row.pack(fill=X, pady=(0, 10))
         tk.Label(upd_row, text=tr("config.current_version", version=APP_VERSION),
                  font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
         self.check_update_btn = tb.Button(
@@ -411,15 +455,32 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         )
         self.check_update_btn.pack(side=RIGHT, ipady=2)
 
-        tk.Frame(tab, bg=_FM_SEP, height=1).pack(fill=X, pady=(0, 10))
+        tk.Frame(tab, bg=_FM_SEP, height=1).pack(fill=X, pady=(0, 8))
         self._title(tab, tr("config.menu_actions"))
-        self._hint(tab, tr("config.menu_actions_hint"), pady=(0, 8))
+        self._hint(tab, tr("config.menu_actions_hint"), pady=(0, 6))
         act_row = tk.Frame(tab, bg=_FM_BG)
         act_row.pack(fill=X)
         tb.Button(act_row, text=tr("config.open_actions"), style="Escriba.TButton",
                   command=self._edit_actions).pack(side=LEFT, expand=True, fill=X, padx=(0, 6), ipady=3)
         tb.Button(act_row, text=tr("config.reset_actions"), style="Escriba.TButton",
                   command=self._reset_actions).pack(side=LEFT, expand=True, fill=X, ipady=3)
+
+    @staticmethod
+    def _module_flag(key: str, default: bool = True) -> bool:
+        val = ConfigManager.get(key, default)
+        return default if val is None else bool(val)
+
+    def _sync_module_controls(self):
+        """Habilita o atenúa los controles dependientes de cada módulo."""
+        l_state = "normal" if self.module_launcher_var.get() else "disabled"
+        self._launcher_hotkey_cb.configure(state=l_state)
+        self._launcher_custom_btn.configure(state=l_state)
+        self._launcher_folders_btn.configure(state=l_state)
+        self._clipboard_hist_chk.configure(state=l_state)
+
+        cap_on = self.module_capture_var.get()
+        self._capture_hotkey_cb.configure(state="normal" if cap_on else "disabled")
+        self._capture_after_cb.configure(state="readonly" if cap_on else "disabled")
 
     # ── Estado ──────────────────────────────────────────────
     def _status(self, text: str, color: str = _FM_MUTED):
@@ -552,6 +613,13 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         if new_lang != prev_lang and hasattr(self.app, "on_language_changed"):
             self.app.on_language_changed()
 
+        prev_launcher_en = self._module_flag("module_launcher_enabled")
+        prev_capture_en = self._module_flag("module_capture_enabled")
+        prev_clipboard_en = self._module_flag("clipboard_history_enabled")
+        new_launcher_en = bool(self.module_launcher_var.get())
+        new_capture_en = bool(self.module_capture_var.get())
+        new_clipboard_en = bool(self.clipboard_history_var.get())
+
         prev_hotkey = ConfigManager.get("hotkey") or DEFAULT_HOTKEY
         prev_repeat = ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY) or ""
         prev_launcher = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
@@ -568,6 +636,8 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
             self.repeat_hotkey_var.get(),
             self.launcher_hotkey_var.get(),
             self.capture_hotkey_var.get(),
+            launcher_enabled=new_launcher_en,
+            capture_enabled=new_capture_en,
         )
         note += conflict_note
         after_lbl_to_id = {lbl: cid for cid, lbl in self._capture_after_map}
@@ -587,17 +657,29 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         if hasattr(self.app, "history") and hasattr(self.app.history, "set_storage_path"):
             self.app.history.set_storage_path(HISTORY_FILE if persist_hist else None, clear_disk=not persist_hist)
         ConfigManager.set("auto_update_check", bool(self.auto_update_var.get()))
+        ConfigManager.set("module_launcher_enabled", new_launcher_en)
+        ConfigManager.set("module_capture_enabled", new_capture_en)
+        ConfigManager.set("clipboard_history_enabled", new_clipboard_en)
         ConfigManager.set("hotkey", new_hotkey)
         ConfigManager.set("repeat_hotkey", new_repeat)
         ConfigManager.set("launcher_hotkey", new_launcher)
         ConfigManager.set("capture_hotkey", new_capture)
         ConfigManager.set("capture_after_action", new_capture_after)
-        if (
+
+        modules_changed = (
+            new_launcher_en != prev_launcher_en
+            or new_capture_en != prev_capture_en
+            or new_clipboard_en != prev_clipboard_en
+        )
+        hotkeys_changed = (
             new_hotkey != prev_hotkey
             or new_repeat != prev_repeat
             or new_launcher != prev_launcher
             or new_capture != prev_capture
-        ) and hasattr(self.app, "reload_hotkey"):
+        )
+        if modules_changed and hasattr(self.app, "reload_modules"):
+            self.app.reload_modules(new_hotkey, new_repeat, new_launcher, new_capture)
+        elif (hotkeys_changed or modules_changed) and hasattr(self.app, "reload_hotkey"):
             self.app.reload_hotkey(new_hotkey, new_repeat, new_launcher, new_capture)
 
         try:

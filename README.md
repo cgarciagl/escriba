@@ -164,7 +164,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/settings-general.png" alt="General settings tab" width="360"><br>
-      <sub><b>General</b>: language, shortcuts, launcher, rich paste, history and updates</sub>
+      <sub><b>General</b>: language, shortcuts, active modules (launcher, capture, clipboard), rich paste and updates</sub>
     </td>
   </tr>
 </table>

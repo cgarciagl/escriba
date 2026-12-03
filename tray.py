@@ -92,6 +92,20 @@ class TrayIconManager:
             return tr("tray.capture_region", hotkey=format_hotkey_label(chk))
         return tr("tray.capture_region_plain")
 
+    def _is_launcher_enabled(self) -> bool:
+        fn = getattr(self.app, "is_launcher_enabled", None)
+        if callable(fn):
+            return bool(fn())
+        val = ConfigManager.get("module_launcher_enabled", True)
+        return True if val is None else bool(val)
+
+    def _is_capture_enabled(self) -> bool:
+        fn = getattr(self.app, "is_capture_enabled", None)
+        if callable(fn):
+            return bool(fn())
+        val = ConfigManager.get("module_capture_enabled", True)
+        return True if val is None else bool(val)
+
     def _build_menu(self) -> pystray.Menu:
         return pystray.Menu(
             pystray.MenuItem(f"{APP_NAME} v{APP_VERSION}", None, enabled=False),
@@ -107,14 +121,17 @@ class TrayIconManager:
             pystray.MenuItem(
                 lambda item: self._launcher_label(),
                 lambda icon, item: self.app.schedule(self.app.open_launcher),
+                visible=lambda item: self._is_launcher_enabled(),
             ),
             pystray.MenuItem(
                 lambda item: self._capture_label(),
                 lambda icon, item: self.app.schedule(self.app.start_screen_capture),
+                visible=lambda item: self._is_capture_enabled(),
             ),
             pystray.MenuItem(
                 tr("tray.image_editor"),
                 lambda icon, item: self.app.schedule(self.app.open_image_editor),
+                visible=lambda item: self._is_capture_enabled(),
             ),
             pystray.MenuItem(tr("tray.history"), pystray.Menu(self._history_items)),
             pystray.MenuItem(

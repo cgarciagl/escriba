@@ -372,6 +372,31 @@ class TestWindowsBuild:
         mock_save_actions.assert_called_once()
         cw._close()
 
+    def test_config_module_toggles_sync_and_reload(self, app, monkeypatch):
+        from ui_config import ConfigWindow
+
+        saved = {}
+        monkeypatch.setattr("ui_config.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("ui_config.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("ui_config.ConfigManager.set", lambda k, v: saved.__setitem__(k, v))
+        monkeypatch.setattr("ui_config.ConfigManager.set_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("ui_config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+        cw.module_launcher_var.set(False)
+        cw._sync_module_controls()
+        assert str(cw._launcher_hotkey_cb.cget("state")) == "disabled"
+        assert str(cw._clipboard_hist_chk.cget("state")) == "disabled"
+        cw.module_capture_var.set(False)
+        cw._sync_module_controls()
+        assert str(cw._capture_hotkey_cb.cget("state")) == "disabled"
+        cw._save()
+        assert saved["module_launcher_enabled"] is False
+        assert saved["module_capture_enabled"] is False
+        app.reload_modules.assert_called_once()
+        cw._close()
+
     @pytest.fixture
     def menu(self, app):
         from ui_menu import FloatingMenu

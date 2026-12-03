@@ -9,43 +9,42 @@ Stack: ttkbootstrap, pystray, Pillow, pyperclip, ctypes, requests
 """
 
 import os
-import time
 import threading
-import webbrowser
+import time
+import webbrowser  # noqa: F401 (usado vía app_modules para mantener parches de tests)
 
-import ttkbootstrap as tb
 import pyperclip
+import ttkbootstrap as tb
 
-from actions import expand_prompt_vars
-from constants import (
-    APP_NAME, APP_VERSION, DEFAULT_CAPTURE_ACTION, DEFAULT_CAPTURE_HOTKEY,
-    DEFAULT_LAUNCHER_HOTKEY, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE,
+from ai_clients import is_ready
+from app_modules import (
+    CaptureModule, LauncherModule, TextAssistantModule, UpdateController,
+    configured_hotkey, is_module_enabled, resolve_hotkey,  # noqa: F401
 )
 from config import ConfigManager, tr
-from ai_clients import is_ready
+from constants import (
+    APP_NAME, APP_VERSION, DEFAULT_CAPTURE_ACTION, DEFAULT_CAPTURE_HOTKEY,  # noqa: F401
+    DEFAULT_LAUNCHER_HOTKEY, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE,
+)
 from history import ClipboardHistory, History
+from plataforma import (
+    HotkeyManager, StartupManager, acquire_single_instance, active_hotkey_label,  # noqa: F401
+    clipboard_copy, clipboard_has_non_text, clipboard_paste, copy_image_to_clipboard,  # noqa: F401
+    enable_dpi_awareness, format_hotkey_label, get_foreground_app_name,  # noqa: F401
+    get_foreground_window, has_wayland_tools, init_app, is_wayland,  # noqa: F401
+    release_single_instance, send_copy,
+)
+from tray import TrayIconManager
 from ui_common import configure_styles
 from ui_windows import (
     AboutWindow, CaptureQuickBar, ConfigWindow, FloatingMenu, ImageEditorWindow,
-    LauncherWindow, ResultWindow, ScreenCaptureOverlay, SplashBanner, ThinkingWindow,
-    TooltipNotification, UpdateDialog, start_ai_action,
-)
-from tray import TrayIconManager
-from plataforma import (
-    HotkeyManager, StartupManager, acquire_single_instance, active_hotkey_label,
-    clipboard_copy, clipboard_has_non_text, clipboard_paste, copy_image_to_clipboard,
-    enable_dpi_awareness, format_hotkey_label, get_foreground_app_name,
-    get_foreground_window, has_wayland_tools, init_app, is_wayland,
-    release_single_instance, send_copy,
+    LauncherWindow, ResultWindow, ScreenCaptureOverlay, SplashBanner, ThinkingWindow,  # noqa: F401
+    TooltipNotification, UpdateDialog, start_ai_action,  # noqa: F401
 )
 from updater import (
-    ReleaseInfo, UpdateCancelled, apply_update_and_restart, can_auto_install,
-    check_for_update, download_and_prepare, should_auto_check,
+    ReleaseInfo, UpdateCancelled, apply_update_and_restart, can_auto_install,  # noqa: F401
+    check_for_update, download_and_prepare, should_auto_check,  # noqa: F401
 )
-
-# La app vive días en la bandeja: cada hora revisa si ya tocan las 24 h de la comprobación.
-_UPDATE_RECHECK_MS = 60 * 60 * 1000
-
 
 # ─────────────────────────────────────────────────────────────
 # Aplicación Principal
@@ -58,20 +57,8 @@ _SECONDARY_HOTKEYS = (
 )
 
 
-def resolve_hotkey(value, default: str) -> str:
-    """Normaliza un atajo configurado: `None` (sin configurar) usa el predeterminado y `""` lo desactiva."""
-    if value is None:
-        value = default
-    return str(value).strip()
-
-
-def configured_hotkey(key: str, default: str) -> str:
-    """Atajo vigente de `config.json` para `key`, ya normalizado con `resolve_hotkey`."""
-    return resolve_hotkey(ConfigManager.get(key), default)
-
-
 class EscribaApp:
-    """Orquestador principal: conecta hotkey, tray, y ventanas UI."""
+    """Orquestador principal: conecta módulos, bandeja del sistema y ventanas UI."""
 
     def __init__(self):
         enable_dpi_awareness()  # Windows: texto nítido con escalado (antes de crear Tk)
@@ -99,23 +86,47 @@ class EscribaApp:
         self.repeat_hotkey = HotkeyManager(self.root, self._on_repeat_hotkey, hotkey_id=2)
         self.launcher_hotkey = HotkeyManager(self.root, self._on_launcher_hotkey, hotkey_id=3)
         self.capture_hotkey = HotkeyManager(self.root, self._on_capture_hotkey, hotkey_id=4)
-        self._last_action: dict | None = None
         self.pending_update: ReleaseInfo | None = None
         self._lock = threading.Lock()
 
+        # Controladores de ciclo de vida por módulo
+        self.text_module = TextAssistantModule(self)
+        self.launcher_module = LauncherModule(self)
+        self.capture_module = CaptureModule(self)
+        self.modules = (self.text_module, self.launcher_module, self.capture_module)
+        self.updater = UpdateController(self)
+
+    @property
+    def _last_action(self) -> dict | None:
+        return self.text_module.last_action
+
+    @_last_action.setter
+    def _last_action(self, value: dict | None):
+        self.text_module.last_action = value
+
+    # ── Estado de módulos ───────────────────────────────────
+    def is_launcher_enabled(self) -> bool:
+        return self.launcher_module.is_enabled()
+
+    def is_capture_enabled(self) -> bool:
+        return self.capture_module.is_enabled()
+
+    def is_clipboard_history_enabled(self) -> bool:
+        return self.launcher_module.is_clipboard_history_enabled()
+
+    # ── Ciclo de vida ───────────────────────────────────────
     def run(self):
-        """Inicia la app: carga config, tray, hotkey y entra al mainloop."""
+        """Inicia la app: carga config, tray, módulos activos y entra al mainloop."""
         config = ConfigManager.load()
 
-        # Orquestar arranque automático si está activado en config
         if config.get("autostart"):
             StartupManager.enable()
 
         self.tray.start()
         SplashBanner(self.root)
         self.root.after(500, lambda: self._start_hotkeys(config))
-        self.root.after(2500, self.launcher.preload_apps)
-        self.root.after(1500, self._poll_clipboard)
+        for module in self.modules:
+            module.start_background(config)
         if is_wayland():
             self.root.after(2200, self._notify_wayland)
         # Primer arranque: sin proveedor configurado, guiar al usuario a Configuración.
@@ -126,27 +137,12 @@ class EscribaApp:
         self.root.mainloop()
 
     def _start_hotkeys(self, config: dict):
-        self.hotkey.start(config.get("hotkey"))
-        for key, default in _SECONDARY_HOTKEYS:
-            combo = resolve_hotkey(config.get(key), default)
-            if combo:
-                getattr(self, key).start(combo)
+        self.text_module.start_hotkeys(config)
+        self.launcher_module.start_hotkeys(config)
+        self.capture_module.start_hotkeys(config)
 
     def _poll_clipboard(self):
-        """Registra periódicamente el texto copiado en el historial en memoria (`cb`)."""
-        try:
-            if not self._lock.locked() and not clipboard_has_non_text():
-                current = clipboard_paste()
-                if current is None:
-                    current = pyperclip.paste()
-                if isinstance(current, str) and current.strip():
-                    self.clipboard_history.record(current)
-        except Exception:
-            pass
-        try:
-            self.root.after(1500, self._poll_clipboard)
-        except Exception:
-            pass
+        self.launcher_module.poll_clipboard()
 
     def _notify_wayland(self):
         has_wl_copy, has_wtype = has_wayland_tools()
@@ -157,108 +153,8 @@ class EscribaApp:
         ]
         self.tooltip.show(
             tr("wayland.warning", missing=tr("wayland.and").join(missing)),
-            "warning", 8000,
-        )
-
-    def _maybe_check_updates(self):
-        """Comprueba si hay una nueva versión en GitHub (como máximo cada 24 h).
-
-        Se reprograma cada hora: la app suele pasar días en la bandeja sin reiniciarse.
-        """
-        self.root.after(_UPDATE_RECHECK_MS, self._maybe_check_updates)
-        if not should_auto_check():
-            return
-
-        def task():
-            info, _ = check_for_update()
-            if info:
-                self.schedule(self._notify_update, info)
-
-        threading.Thread(target=task, daemon=True).start()
-
-    def check_updates_now(self):
-        """Comprobación manual desde la bandeja: siempre informa del resultado."""
-        def task():
-            info, error = check_for_update()
-            if info:
-                self.schedule(self._notify_update, info)
-            elif error:
-                self.schedule(self.tooltip.show, tr("update.check_failed", error=error), "danger")
-            else:
-                self.schedule(self.tooltip.show, tr("update.up_to_date", app=APP_NAME, version=APP_VERSION), "success")
-
-        threading.Thread(target=task, daemon=True).start()
-
-    def show_update_dialog(self, info: ReleaseInfo | None = None):
-        """Abre el diálogo con las novedades y el botón de instalar."""
-        info = info or self.pending_update
-        if not info:
-            return
-        UpdateDialog(
-            self.root, info,
-            on_confirm=lambda: self.start_update(info),
-            can_install=can_auto_install(info),
-        ).show()
-
-    def _notify_update(self, info: ReleaseInfo):
-        """Avisa de la versión nueva y deja la opción de instalarla en la bandeja."""
-        self.pending_update = info
-        self.tray.refresh()
-        msg = tr("update.available_notify", app=APP_NAME, version=info.version, current=APP_VERSION)
-        if can_auto_install(info):
-            action = (tr("update.now"), lambda: self.start_update(info))
-        else:
-            action = (tr("update.view_notes"), lambda: self.show_update_dialog(info))
-        # Sin duración: el aviso se queda hasta que el usuario lo cierra o actúa.
-        self.tooltip.show(msg, "info", duration=None, action=action)
-
-    def start_update(self, info: ReleaseInfo):
-        """Descarga la actualización con barra de progreso y reinicia la app."""
-        if not can_auto_install(info):
-            webbrowser.open(info.html_url)
-            return
-
-        cancel_event = threading.Event()
-        thinking = ThinkingWindow(
-            self.root, tr("update.downloading", app=APP_NAME, version=info.version), on_cancel=cancel_event.set
-        )
-
-        def on_progress(pct: int | None):
-            if pct is not None:
-                thinking.update_status(
-                    tr("update.downloading_pct", app=APP_NAME, version=info.version, pct=pct)
-                )
-
-        def task():
-            try:
-                prepared = download_and_prepare(
-                    info, on_progress=on_progress, cancel_event=cancel_event
-                )
-            except UpdateCancelled:
-                self.schedule(thinking.close)
-                return
-            except Exception as exc:
-                self.schedule(self._on_update_error, thinking, info, str(exc))
-                return
-
-            def finish():
-                thinking.close()
-                try:
-                    apply_update_and_restart(prepared, on_quit=self.quit_app)
-                except Exception as exc:
-                    self._on_update_error(None, info, str(exc))
-
-            self.schedule(finish)
-
-        threading.Thread(target=task, daemon=True).start()
-
-    def _on_update_error(self, thinking, info: ReleaseInfo, error: str):
-        if thinking:
-            thinking.close()
-        self.tooltip.show(
-            tr("update.error", error=error),
-            "danger",
-            action=(tr("update.open_download"), lambda: webbrowser.open(info.html_url)),
+            "warning",
+            8000,
         )
 
     def reload_hotkey(
@@ -268,32 +164,61 @@ class EscribaApp:
         launcher_hotkey: str | None = None,
         capture_hotkey: str | None = None,
     ):
-        """Reinicia los listeners de atajos globales con las nuevas combinaciones."""
-        # Valores explícitos de la llamada; None significa "leer de config.json".
-        overrides = {
-            "repeat_hotkey": repeat_hotkey,
-            "launcher_hotkey": launcher_hotkey,
-            "capture_hotkey": capture_hotkey,
-        }
-        self.hotkey.stop()
-        for key, _default in _SECONDARY_HOTKEYS:
-            getattr(self, key).stop()
+        """Reinicia los listeners de atajos globales respetando los módulos activos."""
+        restart_id = getattr(self, "_hotkey_restart_id", None)
+        if restart_id is not None:
+            self._hotkey_restart_id = None
+            try:
+                self.root.after_cancel(restart_id)
+            except Exception:
+                pass
+        for module in self.modules:
+            module.stop_hotkeys()
         self.tray.update_hotkey()
 
         def _restart():
-            self.hotkey.start(hotkey)
-            for key, default in _SECONDARY_HOTKEYS:
-                value = overrides[key]
-                combo = configured_hotkey(key, default) if value is None else resolve_hotkey(value, default)
-                if combo:
-                    getattr(self, key).start(combo)
+            self._hotkey_restart_id = None
+            self.text_module.start_hotkeys(
+                None, hotkey_override=hotkey, repeat_override=repeat_hotkey
+            )
+            self.launcher_module.start_hotkeys(None, hotkey_override=launcher_hotkey)
+            self.capture_module.start_hotkeys(None, hotkey_override=capture_hotkey)
 
-        self.root.after(120, _restart)
+        self._hotkey_restart_id = self.root.after(120, _restart)
+
+    def reload_modules(
+        self,
+        hotkey: str | None = None,
+        repeat_hotkey: str | None = None,
+        launcher_hotkey: str | None = None,
+        capture_hotkey: str | None = None,
+    ):
+        """Aplica en caliente la activación/desactivación de módulos, tareas y bandeja."""
+        for module in self.modules:
+            module.reload()
+        self.reload_hotkey(hotkey, repeat_hotkey, launcher_hotkey, capture_hotkey)
 
     def on_language_changed(self):
         """Actualiza el menú de la bandeja y su tooltip tras cambiar el idioma."""
         self.tray.update_language()
 
+    # ── Actualizaciones (delegadas a UpdateController) ──────
+    def _maybe_check_updates(self):
+        self.updater.maybe_check_updates()
+
+    def check_updates_now(self):
+        self.updater.check_updates_now()
+
+    def show_update_dialog(self, info: ReleaseInfo | None = None):
+        self.updater.show_update_dialog(info)
+
+    def _notify_update(self, info: ReleaseInfo):
+        self.updater.notify_update(info)
+
+    def start_update(self, info: ReleaseInfo):
+        self.updater.start_update(info)
+
+    # ── Acciones de ventana y módulos ───────────────────────
     def remember_last_action(
         self,
         prompt: str,
@@ -304,55 +229,24 @@ class EscribaApp:
         strip_markdown: bool = False,
         apply_language: bool = True,
     ):
-        """Guarda la última acción ejecutada para el atajo de repetición rápida."""
-        self._last_action = {
-            "prompt": prompt,
-            "label": label,
-            "auto_replace": auto_replace,
-            "model": model,
-            "temperature": temperature,
-            "strip_markdown": strip_markdown,
-            "apply_language": apply_language,
-        }
+        self.text_module.remember_last_action(
+            prompt, label, auto_replace, model, temperature, strip_markdown, apply_language
+        )
 
     def open_config(self):
         self.config_window.show()
 
     def open_launcher(self):
-        self.launcher.show()
+        self.launcher_module.open_launcher()
 
     def start_screen_capture(self):
-        """Inicia la captura de región de pantalla estilo Greenshot."""
-        self.capture_quick_bar.hide()
-        if self._capture_overlay and self._capture_overlay.window:
-            return
-        self._capture_overlay = ScreenCaptureOverlay(
-            self.root,
-            on_captured=self._on_region_captured,
-            on_error=lambda err: self.tooltip.show(tr("capture.error", error=err), "danger", 5000),
-        )
-        self._capture_overlay.start()
+        self.capture_module.start_screen_capture()
 
     def _on_region_captured(self, image, anchor_x: int, anchor_y: int):
-        copy_image_to_clipboard(image)
-        mode = str(ConfigManager.get("capture_after_action", DEFAULT_CAPTURE_ACTION) or "menu")
-        w, h = image.size
-        if mode == "editor":
-            self.image_editor.show(image)
-            self.tooltip.show(tr("capture.copied", w=w, h=h), "success", 3000)
-        elif mode == "copy":
-            self.tooltip.show(
-                tr("capture.copied", w=w, h=h),
-                "success",
-                5500,
-                action=(tr("capture.edit_btn"), lambda: self.open_image_editor(image)),
-            )
-        else:
-            self.capture_quick_bar.show(image, anchor_x, anchor_y)
+        self.capture_module.on_region_captured(image, anchor_x, anchor_y)
 
     def open_image_editor(self, image=None):
-        """Abre el editor de anotaciones de imágenes."""
-        self.image_editor.show(image)
+        self.capture_module.open_image_editor(image)
 
     def open_about(self):
         self.about_window.show()
@@ -360,9 +254,14 @@ class EscribaApp:
     def open_history_entry(self, entry):
         """Reabre una respuesta del historial (sin ventana de origen: no se puede sustituir)."""
         ResultWindow(
-            self, entry.result, None,
-            prompt=entry.prompt, selected_text=entry.selected_text,
-            provider=entry.provider, label=entry.label, model=entry.model,
+            self,
+            entry.result,
+            None,
+            prompt=entry.prompt,
+            selected_text=entry.selected_text,
+            provider=entry.provider,
+            label=entry.label,
+            model=entry.model,
         )
 
     def schedule(self, callback, *args):
@@ -370,14 +269,9 @@ class EscribaApp:
         self.root.after(0, callback, *args)
 
     def quit_app(self):
-        self.hotkey.stop()
-        self.repeat_hotkey.stop()
-        self.launcher_hotkey.stop()
-        self.capture_hotkey.stop()
+        for module in self.modules:
+            module.shutdown()
         self.tray.stop()
-        self.floating_menu.hide()
-        self.launcher.hide()
-        self.capture_quick_bar.hide()
         self.tooltip.hide()
         release_single_instance()
         try:
@@ -387,94 +281,33 @@ class EscribaApp:
             pass
         os._exit(0)
 
+    # ── Callbacks de atajos globales ────────────────────────
     def _on_capture_hotkey(self, error=False):
-        """Ejecutado al detectar el atajo de captura de pantalla (Alt+ImprPant por defecto)."""
-        if error:
-            chk = configured_hotkey("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
-            lbl = format_hotkey_label(chk) if chk else tr("hotkey.capture_fallback")
-            self.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
-            return
-        self.schedule(self.start_screen_capture)
+        self.capture_module.on_hotkey(error=error)
 
     def _on_launcher_hotkey(self, error=False):
-        """Ejecutado al detectar el atajo del lanzador (Alt+Space por defecto)."""
-        if error:
-            lhk = configured_hotkey("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
-            lbl = format_hotkey_label(lhk) if lhk else tr("hotkey.launcher_fallback")
-            self.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
-            return
-        self.schedule(self.launcher.toggle)
+        self.launcher_module.on_hotkey(error=error)
 
     def _on_hotkey(self, error=False):
-        """Ejecutado al detectar el atajo global."""
-        if error:
-            self._notify_hotkey_error()
-            return
-
-        if not self._lock.acquire(blocking=False):
-            return
-        try:
-            selected = self._capture_selected_text()
-            self.schedule(self.floating_menu.show, selected)
-        finally:
-            self._lock.release()
+        self.text_module.on_hotkey(error=error)
 
     def _launch_repeat(self, prompt: str, selected: str, hwnd, last: dict):
-        kwargs = {}
-        if last.get("model"):
-            kwargs["model"] = last["model"]
-        if last.get("temperature") is not None:
-            kwargs["temperature"] = last["temperature"]
-        if last.get("strip_markdown"):
-            kwargs["strip_markdown"] = True
-        if "apply_language" in last:
-            kwargs["apply_language"] = last["apply_language"]
-        start_ai_action(
-            self, prompt, selected, hwnd, last["label"],
-            auto_replace=bool(last.get("auto_replace")),
-            **kwargs,
-        )
+        self.text_module.launch_repeat(prompt, selected, hwnd, last)
 
     def _on_repeat_hotkey(self, error=False):
-        """Reejecuta la última acción sobre la selección actual sin abrir el menú."""
-        if error:
-            rep_hk = configured_hotkey("repeat_hotkey", DEFAULT_REPEAT_HOTKEY)
-            lbl = format_hotkey_label(rep_hk) if rep_hk else tr("hotkey.repeat_fallback")
-            self.tooltip.show(
-                tr("hotkey.error", hotkey=lbl),
-                "danger", 6000,
-            )
-            return
-
-        if not self._lock.acquire(blocking=False):
-            return
-        try:
-            hwnd = get_foreground_window()
-            selected = self._capture_selected_text()
-            last = self._last_action
-            if not last:
-                self.schedule(self.floating_menu.show, selected)
-                return
-            app_name = get_foreground_app_name(hwnd)
-            expanded = expand_prompt_vars(last["prompt"], extra_vars={"app": app_name})
-            self.schedule(self._launch_repeat, expanded, selected, hwnd, last)
-        finally:
-            self._lock.release()
+        self.text_module.on_repeat_hotkey(error=error)
 
     def _notify_hotkey_error(self):
-        hk = active_hotkey_label()
-        self.tooltip.show(
-            tr("hotkey.error", hotkey=hk),
-            "danger", 6000
-        )
+        self.text_module.notify_hotkey_error()
 
+    # ── Portapapeles para captura de selección ──────────────
     def _capture_selected_text(self) -> str:
         """Copia el texto seleccionado y restaura el portapapeles original.
 
         Se vacía el portapapeles antes de enviar Ctrl+C: así, si no hay
         selección, el resultado es "" en lugar del contenido previo del
-        portapapeles (que antes se enviaba a la IA por error). Si el
-        portapapeles contiene datos no textuales (p. ej. una imagen), no se borra.
+        portapapeles. Si el portapapeles contiene datos no textuales
+        (p. ej. una imagen), no se borra.
         """
         original_clip = self._safe_paste()
         preserve_non_text = not original_clip and clipboard_has_non_text()
@@ -485,8 +318,6 @@ class EscribaApp:
             send_copy()
             return self._wait_for_clipboard(timeout=0.35)
         finally:
-            # Restaurar también cuando el portapapeles estaba vacío. Omitir
-            # esta escritura dejaba la selección copiada después de usar Escriba.
             if not preserve_non_text:
                 self._safe_copy(original_clip)
 

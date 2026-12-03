@@ -374,3 +374,111 @@ class TestHotkeyResolution:
             eapp._on_capture_hotkey(error=True)
         msg = eapp.tooltip.show.call_args.args[0]
         assert escriba.format_hotkey_label(escriba.DEFAULT_CAPTURE_HOTKEY) in msg
+
+
+class TestModuleLifecycle:
+    def test_disabled_launcher_skips_hotkey_background_and_actions(self, app):
+        eapp, _, _, _ = app
+        cfg = {"module_launcher_enabled": False, "launcher_hotkey": "Alt+Space"}
+        with patch.object(
+            escriba.ConfigManager, "get", side_effect=lambda k, d=None: cfg.get(k, d)
+        ):
+            eapp._start_hotkeys(cfg)
+            eapp.launcher_module.start_background(cfg)
+            eapp._on_launcher_hotkey()
+            eapp.open_launcher()
+
+        eapp.launcher_hotkey.start.assert_not_called()
+        eapp.root.after.assert_not_called()
+        eapp.launcher.show.assert_not_called()
+        assert eapp.launcher_module.is_clipboard_history_enabled(cfg) is False
+
+    def test_disabled_capture_skips_hotkey_and_actions(self, app):
+        eapp, _, _, _ = app
+        cfg = {"module_capture_enabled": False, "capture_hotkey": "Alt+PrintScreen"}
+        with (
+            patch.object(escriba.ConfigManager, "get", side_effect=lambda k, d=None: cfg.get(k, d)),
+            patch.object(eapp.image_editor, "show") as mock_editor_show,
+        ):
+            eapp._start_hotkeys(cfg)
+            eapp._on_capture_hotkey()
+            eapp.start_screen_capture()
+            eapp.open_image_editor()
+
+        eapp.capture_hotkey.start.assert_not_called()
+        eapp.root.after.assert_not_called()
+        mock_editor_show.assert_not_called()
+
+    def test_disabled_clipboard_history_skips_polling_but_keeps_launcher(self, app):
+        eapp, mock_pyperclip, _, _ = app
+        cfg = {"module_launcher_enabled": True, "clipboard_history_enabled": False}
+        mock_pyperclip.paste.return_value = "secreto"
+        with patch.object(
+            escriba.ConfigManager, "get", side_effect=lambda k, d=None: cfg.get(k, d)
+        ):
+            eapp.launcher_module.start_background(cfg)
+            eapp._poll_clipboard()
+
+        # Solo se programa preload_apps, no _poll_clipboard
+        scheduled_cbs = [c.args[1] for c in eapp.root.after.call_args_list]
+        assert eapp.launcher.preload_apps in scheduled_cbs
+        assert eapp._poll_clipboard not in scheduled_cbs
+        assert len(eapp.clipboard_history) == 0
+
+    def test_reload_modules_disabling_cancels_timers_clears_clipboard_and_refreshes_tray(self, app):
+        eapp, _, _, _ = app
+        eapp.clipboard_history.record("dato previo")
+        eapp.root.after.side_effect = ["preload-id", "poll-id", "restart-id"]
+        cfg_on = {"module_launcher_enabled": True, "clipboard_history_enabled": True}
+        eapp.launcher_module.start_background(cfg_on)
+
+        cfg_off = {
+            "module_launcher_enabled": False,
+            "module_capture_enabled": False,
+            "clipboard_history_enabled": False,
+        }
+        with (
+            patch.object(escriba.ConfigManager, "get", side_effect=lambda k, d=None: cfg_off.get(k, d)),
+            patch.object(eapp.capture_quick_bar, "hide") as mock_qbar_hide,
+        ):
+            eapp.reload_modules("Ctrl+Alt+E", "", "Alt+Space", "Alt+PrintScreen")
+            restart = eapp.root.after.call_args.args[1]
+            restart()
+
+        cancelled = [c.args[0] for c in eapp.root.after_cancel.call_args_list]
+        assert "preload-id" in cancelled
+        assert "poll-id" in cancelled
+        assert len(eapp.clipboard_history) == 0
+        eapp.launcher.hide.assert_called_once()
+        mock_qbar_hide.assert_called_once()
+        eapp.launcher_hotkey.start.assert_not_called()
+        eapp.capture_hotkey.start.assert_not_called()
+        eapp.tray.update_hotkey.assert_called_once()
+
+    def test_tray_hides_disabled_module_entries(self, app):
+        from tray import TrayIconManager
+
+        eapp, _, _, _ = app
+        tray = TrayIconManager(eapp)
+        cfg = {"module_launcher_enabled": False, "module_capture_enabled": False}
+        with patch.object(
+            escriba.ConfigManager, "get", side_effect=lambda k, d=None: cfg.get(k, d)
+        ):
+            menu = tray._build_menu()
+            visible_texts = [item.text for item in menu.items if item.visible]
+        assert not any("Lanzador" in t or "Launcher" in t for t in visible_texts)
+        assert not any("Captur" in t for t in visible_texts)
+        assert not any("Editor" in t for t in visible_texts)
+
+    def test_resolve_hotkey_conflicts_ignores_disabled_modules(self):
+        from ui_config import resolve_hotkey_conflicts
+
+        hk, rep, lhk, chk, note = resolve_hotkey_conflicts(
+            "Alt+Space", "", "Alt+Space", "Alt+Space",
+            launcher_enabled=False, capture_enabled=False,
+        )
+        assert hk == "Alt+Space"
+        assert lhk == "Alt+Space"
+        assert chk == "Alt+Space"
+        assert note == ""
+

@@ -60,7 +60,8 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 
 | Archivo | Responsabilidad |
 |---|---|
-| `escriba.py` | Punto de entrada (`main()` con guardia de instancia única). Clase `EscribaApp` que orquesta los 4 hotkeys (`hotkey`, `repeat_hotkey`, `launcher_hotkey`, `capture_hotkey`), sondeo de historial de portapapeles (`_poll_clipboard`), aviso Wayland, tray y ventanas. |
+| `escriba.py` | Punto de entrada (`main()` con guardia de instancia única). Clase `EscribaApp` que orquesta los módulos (`app_modules.py`), aviso Wayland, tray y ventanas. |
+| `app_modules.py` | Controladores de ciclo de vida explícito por módulo (`TextAssistantModule`, `LauncherModule`, `CaptureModule`) y `UpdateController`, con activación/desactivación en caliente de hotkeys y tareas en segundo plano. |
 | `constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`; re-exporta `i18n.py`). |
 | `i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
 | `actions.py` | Carga/valida `actions.json` (soporta `mode`, `apps`, `temperature`, `model`, `strip_markdown`, `auto_replace`), variables `{app}`/`{clipboard}`/`{lang}`/`{date}`/`{time}`/`{datetime}`/`{input:...}`, `add_custom_action`, `action_matches_app`, `strip_code_fences`, `export_actions`/`import_actions`. |
@@ -174,6 +175,9 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 | `launcher_hotkey` | string | Atajo global del lanzador universal (por defecto: `"Alt+Space"`; `""` desactiva) |
 | `capture_hotkey` | string | Atajo global de captura de pantalla (por defecto: `"Alt+PrintScreen"`; `""` desactiva) |
 | `capture_after_action` | string | Acción tras capturar región (`"quickbar"`, `"editor"`, `"copy"`, `"save"`) |
+| `module_launcher_enabled` | boolean | Activa o desactiva el módulo del lanzador universal (por defecto: `true`) |
+| `module_capture_enabled` | boolean | Activa o desactiva el módulo de captura y editor de pantalla (por defecto: `true`) |
+| `clipboard_history_enabled` | boolean | Activa o desactiva el sondeo del historial de portapapeles `cb` (por defecto: `true`) |
 | `launcher_custom_apps` | array | Aplicaciones portables o personalizadas añadidas al lanzador |
 | `launcher_folders` | array | Carpetas favoritas accesibles desde el lanzador |
 | `launcher_folder_editor` / `launcher_folder_custom_editor` | string | Modo/editor por defecto para abrir carpetas desde el lanzador |
@@ -233,7 +237,8 @@ Al subir un tag con prefijo `v*` (por ejemplo `git tag v0.0.6 && git push origin
 
 ```text
 escriba/
-├── escriba.py          # Orquestador principal: hotkeys, tray, captura y ciclo de vida
+├── escriba.py          # Orquestador principal: módulos, tray y ciclo de vida
+├── app_modules.py      # Controladores de ciclo de vida de módulos y actualizaciones
 ├── Escriba.spec        # Especificación PyInstaller (Windows .exe, macOS .app, Linux)
 ├── constants.py        # Versión, rutas base, modelos y acciones predeterminadas
 ├── i18n.py             # Internacionalización, diccionario bilingüe TRANSLATIONS y translate()

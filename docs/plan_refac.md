@@ -43,7 +43,7 @@ Antes de empezar cualquier fase:
 | 4 ✅ | Separar motor de anotaciones y editor en `ui_capture.py` → `capture_engine.py` + `ui_editor.py` | Media | Bajo-Medio | Alto |
 | 5 ✅ | Dividir pestañas y editor de acciones en `ui_config.py` → `ui_config_actions.py` + `ui_config_dialogs.py` | Media | Medio | Medio-Alto |
 | 6 ✅ | Modularizar `plataforma.py` por dominio → `platform_clipboard.py` + `platform_apps.py` + `platform_screen.py` | Media-Alta | Medio | Alto |
-| 7 | Hacer activables/desactivables los módulos de la suite | Alta | Medio-Alto | Alto (producto + rendimiento) |
+| 7 ✅ | Hacer activables/desactivables los módulos de la suite → `app_modules.py` | Alta | Medio-Alto | Alto (producto + rendimiento) |
 | 8 | Portapapeles por eventos/seguro y secretos en Linux | Alta | Alto | Alto (seguridad + SO) |
 | 9 | Reorganizar en paquetes (`core/`, `ui/`, `platform/`) | Alta | Alto | Alto (largo plazo) |
 
@@ -154,26 +154,27 @@ Dividir `ui_capture.py` (2.046 líneas) en tres piezas limpias:
 
 ---
 
-## Fase 7 — Módulos activables/desactivables en la suite
+## Fase 7 ✅ — Módulos activables/desactivables en la suite *(Completada)*
 
-**Complejidad:** Alta · **Riesgo:** Medio-Alto
+**Complejidad:** Alta · **Riesgo:** Medio-Alto · **Estado:** Terminada
 
 ### Qué hacer
 Tratar los tres pilares como módulos con ciclo de vida explícito en `EscribaApp` (`escriba.py`):
 
-- Configuración explícita (además de dejar el atajo vacío `""`):
+- [x] Configuración explícita (además de dejar el atajo vacío `""`):
   - `module_launcher_enabled` (por defecto `True`)
   - `module_capture_enabled` (por defecto `True`)
-  - `clipboard_history_enabled` (por defecto `True`, o *opt-in* si se prioriza privacidad)
-- Si un módulo está desactivado:
+  - `clipboard_history_enabled` (por defecto `True`)
+- [x] Si un módulo está desactivado:
   - No registra su hotkey global.
-  - No ejecuta trabajo en segundo plano (`preload_apps`, `_poll_clipboard`).
-  - Oculta o simplifica sus entradas en `TrayIconManager` (`tray.py`).
-- Extraer el ciclo de vida de cada módulo en helpers/controladores para que `EscribaApp` siga siendo un orquestador ligero (<400 líneas).
+  - No ejecuta trabajo en segundo plano (`preload_apps`, `_poll_clipboard`) y cancela temporizadores/limpia historial de portapapeles al desactivar en caliente.
+  - Oculta sus entradas en `TrayIconManager` (`tray.py`) y atenúa los controles dependientes en Configuración (`ui_config.py`).
+- [x] Extraer el ciclo de vida de cada módulo (`TextAssistantModule`, `LauncherModule`, `CaptureModule`) y `UpdateController` a `app_modules.py` para mantener `EscribaApp` ligero.
+- [x] Añadir `app_modules` a `COMMON_IMPORTS` en `Escriba.spec`.
 
-### Resultado esperado
-- Quien solo quiera el asistente de texto no paga memoria, hilos ni atajos globales de los demás módulos.
-- Reduce la superficie de fallos en plataformas conflictivas (p. ej. Wayland).
+### Resultado obtenido
+- `escriba.py` bajó de 545 líneas a 367 líneas (`app_modules.py`: 521 líneas), actuando como orquestador ligero (<400 líneas).
+- Quien solo quiera el asistente de texto puede desactivar Lanzador, Captura y/o Portapapeles (`cb`) desde **Configuración → General** sin registrar sus atajos ni ejecutar tareas en segundo plano.
 
 ---
 
