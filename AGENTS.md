@@ -74,7 +74,8 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `updater.py` | Auto-actualización contra GitHub Releases (`ReleaseInfo` con `release_notes`, verificación SHA-256 obligatoria para auto-instalación, descarga segura y extracción verificada). |
 | `ui_windows.py` | Fachada que reexporta las ventanas de la UI (`ui_common`, `ui_menu`, `ui_result`, `ui_config`, `ui_capture`). |
 | `ui_common.py` | Paleta `_FM_*`, estilos ttk `Escriba.*`, DPI awareness, `TooltipNotification`, `ThinkingWindow`, `SplashBanner`, `AboutWindow`, `UpdateDialog`. |
-| `ui_menu.py` | `FloatingMenu` (paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}`) y `LauncherWindow` (lanzador universal con búsqueda difusa, apps, carpetas, portapapeles, calculadora, conversores, utilidades, comandos del sistema e IA rápida). |
+| `launcher_core.py` | Lógica pura del lanzador universal (sin Tk): comandos del sistema, búsqueda difusa y ranking, calculadora, conversores (unidades, color, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), parsers de IA/web/portapapeles, caché y carpetas favoritas. |
+| `ui_menu.py` | `FloatingMenu` (paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}`) y `LauncherWindow` (UI del lanzador universal; re-exporta `launcher_core.py`). |
 | `ui_capture.py` | `ScreenCaptureOverlay` (selección de región), `CaptureQuickBar` (acciones rápidas post-captura) e `ImageEditorWindow` (editor de anotaciones con iconos vectoriales, flechas, pasos, texto, desenfoque, recorte, deshacer/rehacer, copiar/guardar). |
 | `ui_result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
 | `ui_config.py` | `ConfigWindow` con pestañas Gemini / Proveedor alternativo / Acciones (editor visual con `apps` + importar/exportar) / General (atajos, lanzador, captura, `rich_paste`, `persist_history`). |
@@ -241,7 +242,8 @@ escriba/
 ├── tray.py             # Ícono y menú dinámico en bandeja / barra de menús
 ├── ui_windows.py       # Fachada de módulos de interfaz
 ├── ui_common.py        # Paleta oscura, estilos ttk, DPI awareness y notificaciones
-├── ui_menu.py          # Paleta de comandos IA y lanzador universal (apps, utilidades, portapapeles)
+├── launcher_core.py    # Lógica pura del lanzador (scoring, calculadora, conversores, caché)
+├── ui_menu.py          # Paleta de comandos IA y UI del lanzador universal
 ├── ui_capture.py       # Captura de pantalla, barra rápida y editor de anotaciones
 ├── ui_result.py        # Ventana de resultados: streaming, diff, Markdown y ajuste
 ├── ui_config.py        # Configuración por pestañas y editor visual de acciones

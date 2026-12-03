@@ -38,7 +38,7 @@ Antes de empezar cualquier fase:
 | Fase | Objetivo | Complejidad | Riesgo | Impacto en mantenibilidad |
 | :---: | --- | :---: | :---: | :---: |
 | 1 ✅ | Separar traducciones de `constants.py` → `i18n.py` | Muy baja | Muy bajo | Medio |
-| 2 | Extraer lógica pura del lanzador de `ui_menu.py` | Baja | Bajo | Muy alto |
+| 2 ✅ | Extraer lógica pura del lanzador de `ui_menu.py` → `launcher_core.py` | Baja | Bajo | Muy alto |
 | 3 | Separar `FloatingMenu` y `LauncherWindow` | Baja | Bajo | Alto |
 | 4 | Separar motor de anotaciones y editor en `ui_capture.py` | Media | Bajo-Medio | Alto |
 | 5 | Dividir pestañas y editor de acciones en `ui_config.py` | Media | Medio | Medio-Alto |
@@ -64,25 +64,23 @@ Antes de empezar cualquier fase:
 
 ---
 
-## Fase 2 — Extraer la lógica pura del lanzador fuera de `ui_menu.py`
+## Fase 2 ✅ — Extraer la lógica pura del lanzador fuera de `ui_menu.py` *(Completada)*
 
-**Complejidad:** Baja · **Riesgo:** Bajo
+**Complejidad:** Baja · **Riesgo:** Bajo · **Estado:** Terminada
 
 ### Qué hacer
-Mover todas las funciones **sin dependencia de Tkinter** de `ui_menu.py` (actualmente entre las líneas ~655 y ~1.780) a un nuevo módulo `launcher_core.py`:
+- [x] Mover todas las funciones **sin dependencia de Tkinter** de `ui_menu.py` a `launcher_core.py`:
+  - Comandos del sistema: `get_system_commands`.
+  - Búsqueda difusa y ranking: `_is_subsequence`, `score_launcher_item`, `filter_launcher_items`.
+  - Calculadora: `_rewrite_percentages`, `evaluate_math_expression`.
+  - Parsers de consulta: `parse_launcher_ai_query`, `parse_launcher_web_query`, `parse_launcher_utility_query`, `parse_launcher_clipboard_query`.
+  - Utilidades y conversores: `_generate_secure_password`, `_convert_units`, `_convert_color`, `_lookup_timezone`.
+  - Caché y datos: `load_favorite_folders`, `load_launcher_cache`, `save_launcher_cache`, `load_custom_launcher_apps`.
+- [x] Mantener re-exportaciones en `ui_menu.py` para compatibilidad con tests y añadir `launcher_core` a `Escriba.spec`.
 
-- Comandos del sistema: `get_system_commands`.
-- Búsqueda difusa y ranking: `_is_subsequence`, `score_launcher_item`, `filter_launcher_items`.
-- Calculadora: `_rewrite_percentages`, `evaluate_math_expression`.
-- Parsers de consulta: `parse_launcher_ai_query`, `parse_launcher_web_query`, `parse_launcher_utility_query`, `parse_launcher_clipboard_query`.
-- Utilidades y conversores: `_generate_secure_password`, `_convert_units`, `_convert_color`, `_lookup_timezone`.
-- Caché y datos: `load_favorite_folders`, `load_launcher_cache`, `save_launcher_cache`, `load_custom_launcher_apps`.
-
-Mantener re-exportaciones en `ui_menu.py` mientras se migran los imports en los tests, y añadir `launcher_core` a `Escriba.spec`.
-
-### Resultado esperado
-- `ui_menu.py` se reduce en más de 1.100 líneas.
-- Toda la lógica del lanzador queda desacoplada de la UI y es trivial de testear sin Tk.
+### Resultado obtenido
+- `ui_menu.py` pasó de 2.708 líneas a ~1.582 líneas (`launcher_core.py`: 1.163 líneas).
+- Toda la lógica del lanzador quedó desacoplada de Tkinter y verificable sin entorno gráfico.
 
 ---
 
