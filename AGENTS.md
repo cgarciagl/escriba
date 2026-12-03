@@ -239,7 +239,8 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
   - `73ec27f` leyó los tipos fuera de proceso (`osascript -l JavaScript`) y la app siguió muriendo en `main`.
   - La bisección en ramas `ci/bisect-*` (8 arranques por commit, de `f6ff64e` a `73ec27f`) dio 0/8 caídas en todos los commits: no se reprodujo.
   - Los commits anteriores en `main` (`46c4786`, `3cbe37a`, `a374033`) nunca ejecutaron la prueba de humo de macOS (fallaba antes el job de tests), así que no está demostrado que la caída la causara la detección.
-  - Tras revertirlo (`ea43ed2`) la prueba de humo de macOS ha pasado siempre.
+  - Tras revertirlo (`ea43ed2`) pasó durante semanas, pero el 2026-12-03 volvió a caer igual (`b989a09`, v1.6.0, sin ninguna llamada a `NSPasteboard`: `Trace/BPT trap: 5` a los 4 s, `smoke.log` vacío y sin informe en `DiagnosticReports`). Al relanzar el job pasó, y la build del tag del mismo commit también.
+  - Conclusión: la caída es intermitente y **no la causa la detección del portapapeles**; el origen sigue sin identificar (posiblemente el arranque de AppKit/Tk/pystray en el runner). Si la prueba de humo de macOS falla así, relanzar el job antes de buscar un bug.
 
   Para retomarlo: reproducir antes la caída (muchos arranques bajo `lldb` en la CI de macOS) y añadir la detección detrás de una prueba de humo con varios arranques. No llamar a `NSPasteboard` en hilos secundarios ni antes de crear Tk/AppKit.
 - **Historial de portapapeles por sondeo** (cada 1,5 s, `LauncherModule.poll_clipboard`). La marca de contenido privado solo se comprueba cuando cambia el texto copiado. Escuchar eventos en Windows (`AddClipboardFormatListener` / `WM_CLIPBOARDUPDATE`) quedó pospuesto: exige una ventana oculta con bucle de mensajes propio en otro hilo y el beneficio es pequeño.
