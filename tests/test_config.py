@@ -326,3 +326,77 @@ class TestLanguageConfig:
         monkeypatch.delenv("LANG", raising=False)
         assert cfg.detect_system_language() == "es"
 
+
+
+class TestSecretServiceSecrets:
+    """Fase 8: secretos de Linux en Secret Service (`secret-tool`), con respaldo en config.json."""
+
+    @pytest.fixture
+    def secret_service(self, tmp_path, monkeypatch):
+        store = {"lookups": 0}
+
+        def fake_get(name):
+            store["lookups"] += 1
+            return store.get(name, "")
+
+        def fake_set(name, value):
+            if store.get("fail"):
+                raise OSError("llavero bloqueado")
+            if value:
+                store[name] = value
+            else:
+                store.pop(name, None)
+
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(tmp_path / "config.json"))
+        monkeypatch.setattr("escriba.core.config._secret_service_available", lambda: True)
+        monkeypatch.setattr("escriba.core.config.secret_service_get", fake_get)
+        monkeypatch.setattr("escriba.core.config.secret_service_set", fake_set)
+        return store
+
+    def _disk(self, tmp_path):
+        return json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
+
+    def test_secret_goes_to_secret_service_not_file(self, secret_service, tmp_path):
+        ConfigManager.set_api_key("secreta")
+
+        on_disk = self._disk(tmp_path)
+        assert secret_service["api_key"] == "secreta"
+        assert on_disk["api_key"] == "" and on_disk["api_key_secret_service"] is True
+        assert "secreta" not in json.dumps(on_disk)
+        assert ConfigManager.get_api_key() == "secreta"
+
+    def test_reads_are_cached(self, secret_service, tmp_path):
+        ConfigManager.set_api_key("secreta")
+        for _ in range(5):
+            assert ConfigManager.get_api_key() == "secreta"
+        assert secret_service["lookups"] == 1
+
+    def test_falls_back_to_file_when_store_fails(self, secret_service, tmp_path):
+        secret_service["fail"] = True
+        ConfigManager.set_api_key("secreta")
+
+        on_disk = self._disk(tmp_path)
+        assert on_disk["api_key"] == "secreta"
+        assert "api_key_secret_service" not in on_disk
+        assert ConfigManager.get_api_key() == "secreta"
+
+    def test_plain_key_migrates_to_secret_service(self, secret_service, tmp_path):
+        (tmp_path / "config.json").write_text(json.dumps({"api_key": "vieja"}), encoding="utf-8")
+
+        assert ConfigManager.get_api_key() == "vieja"
+        assert secret_service["api_key"] == "vieja"
+        assert self._disk(tmp_path)["api_key"] == ""
+
+    def test_clearing_removes_secret_and_marker(self, secret_service, tmp_path):
+        ConfigManager.set_api_key("x")
+        ConfigManager.set_api_key("")
+
+        assert "api_key" not in secret_service
+        assert "api_key_secret_service" not in self._disk(tmp_path)
+        assert ConfigManager.get_api_key() == ""
+
+    def test_marked_secret_without_secret_service_reads_empty(self, secret_service, tmp_path, monkeypatch):
+        ConfigManager.set_api_key("secreta")
+        ConfigManager._secret_service_cache = {}
+        monkeypatch.setattr("escriba.core.config._secret_service_available", lambda: False)
+        assert ConfigManager.get_api_key() == ""

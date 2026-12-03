@@ -40,6 +40,7 @@ def reset_config_cache(tmp_path, monkeypatch):
     # Nunca tocar el Llavero ni DPAPI reales; los tests que lo necesitan lo simulan.
     monkeypatch.setattr("escriba.core.config._keychain_available", lambda: False)
     monkeypatch.setattr("escriba.core.config._dpapi_available", lambda: False)
+    monkeypatch.setattr("escriba.core.config._secret_service_available", lambda: False)
     # Fijar idioma base en tests existentes (independiente del locale del runner).
     monkeypatch.setattr("escriba.core.config._windows_ui_language", lambda: None)
     monkeypatch.setattr("escriba.core.config.locale.getlocale", lambda: ("es_ES", "UTF-8"))
@@ -47,5 +48,7 @@ def reset_config_cache(tmp_path, monkeypatch):
     monkeypatch.delenv("LC_ALL", raising=False)
     monkeypatch.delenv("LC_MESSAGES", raising=False)
     ConfigManager._cache = None
+    ConfigManager._secret_service_cache = {}
     yield
     ConfigManager._cache = None
+    ConfigManager._secret_service_cache = {}

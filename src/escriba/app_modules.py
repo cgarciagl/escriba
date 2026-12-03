@@ -271,11 +271,16 @@ class LauncherModule(SuiteModule):
                     self.app.root.after_cancel(after_id)
                 except Exception:
                     pass
+        self._last_clip_text = None
         if clear_clipboard:
             self.app.clipboard_history.clear()
 
     def poll_clipboard(self):
-        """Registra periódicamente el texto copiado en el historial en memoria (`cb`)."""
+        """Registra periódicamente el texto copiado en el historial en memoria (`cb`).
+
+        Omite lo que los gestores de contraseñas marcan como privado. La marca solo se
+        comprueba cuando cambia el texto copiado (en Linux supone lanzar un proceso).
+        """
         self._poll_after_id = None
         if not self.is_clipboard_history_enabled():
             return
@@ -285,8 +290,14 @@ class LauncherModule(SuiteModule):
                 current = mod.clipboard_paste()
                 if current is None:
                     current = mod.pyperclip.paste()
-                if isinstance(current, str) and current.strip():
-                    self.app.clipboard_history.record(current)
+                if (
+                    isinstance(current, str)
+                    and current.strip()
+                    and current != getattr(self, "_last_clip_text", None)
+                ):
+                    self._last_clip_text = current
+                    if not mod.clipboard_is_sensitive():
+                        self.app.clipboard_history.record(current)
         except Exception:
             pass
         try:

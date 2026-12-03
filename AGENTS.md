@@ -66,18 +66,18 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | **`core/`** | **Núcleo sin UI** |
 | `src/escriba/core/constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas `BASE_DIR`/`RESOURCE_DIR`/`MAIN_SCRIPT`, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`; re-exporta `i18n`). |
 | `src/escriba/core/i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
-| `src/escriba/core/config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows) o Llavero (macOS); helper bilingüe `tr()`. |
+| `src/escriba/core/config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows), Llavero (macOS) o Secret Service (Linux, con caché en memoria y respaldo en texto plano `0600`); helper bilingüe `tr()`. |
 | `src/escriba/core/history.py` | `History` (últimas respuestas de IA en memoria con persistencia opcional en `history.json` `0600`) y `ClipboardHistory` (historial de portapapeles en memoria para el lanzador). |
 | `src/escriba/core/updater.py` | Auto-actualización contra GitHub Releases (`ReleaseInfo` con `release_notes`, verificación SHA-256 obligatoria para auto-instalación, descarga segura y extracción verificada). |
 | **`plataforma/`** | **Todo lo dependiente del sistema operativo** |
-| `src/escriba/plataforma/__init__.py` | Fachada única de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`; re-exporta `clipboard`, `apps` y `screen`. |
+| `src/escriba/plataforma/__init__.py` | Fachada única de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `clipboard_is_sensitive` (Windows/Linux; en macOS siempre `False`, ver fase 8 de `docs/plan_refac.md`), `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`; re-exporta `clipboard`, `apps` y `screen`. |
 | `src/escriba/plataforma/clipboard.py` | Submódulo de plataforma: conversión `markdown_to_html`, portapapeles enriquecido (`copy_rich_text`, `CF_HTML` Windows) e imágenes (`copy_image_to_clipboard`, `get_clipboard_image`). |
 | `src/escriba/plataforma/apps.py` | Submódulo de plataforma: descubrimiento de apps instaladas (Windows/macOS/Linux), `launch_app`, `open_folder` y `run_system_command`. |
 | `src/escriba/plataforma/screen.py` | Submódulo de plataforma: `virtual_screen_geometry` y `capture_screen` (multi-monitor / Windows / macOS / Linux). |
 | `src/escriba/plataforma/hotkey.py` | (Windows) `HotkeyManager` configurable via `RegisterHotKey` con `hotkey_id`. Helpers `send_ctrl_c`, `send_ctrl_v`. |
 | `src/escriba/plataforma/startup.py` | (Windows) `StartupManager` — registro/desregistro en `HKCU\...\Run` para auto-inicio. |
 | `src/escriba/plataforma/macos.py` | (macOS) atajo con `pynput`, `⌘C/⌘V` con Quartz, app activa y `get_foreground_app_name` con `NSWorkspace`, `StartupManager` (LaunchAgent) y Llavero (`security -i`). |
-| `src/escriba/plataforma/linux.py` | (Linux X11/Wayland) atajo con `pynput`, `xdotool`, `xclip`, detección Wayland (`is_wayland`/`has_wayland_tools`), portapapeles `wl-copy`/`wl-paste`, foco/app en Hyprland/Sway y respaldo `wtype`, más arranque `.desktop`. |
+| `src/escriba/plataforma/linux.py` | (Linux X11/Wayland) atajo con `pynput`, `xdotool`, `xclip`, detección Wayland (`is_wayland`/`has_wayland_tools`), portapapeles `wl-copy`/`wl-paste`, foco/app en Hyprland/Sway y respaldo `wtype`, detección de contenido privado (`x-kde-passwordManagerHint`), secretos con `secret-tool` y arranque `.desktop`. |
 | **`assistant/`** | **Pilar 1: asistente de texto con IA** |
 | `src/escriba/assistant/actions.py` | Carga/valida `actions.json` (soporta `mode`, `apps`, `temperature`, `model`, `strip_markdown`, `auto_replace`), variables `{app}`/`{clipboard}`/`{lang}`/`{date}`/`{time}`/`{datetime}`/`{input:...}`, `add_custom_action`, `action_matches_app`, `strip_code_fences`, `export_actions`/`import_actions`. |
 | `src/escriba/assistant/ai_clients.py` | `GeminiClient`, `OpenAICompatibleClient` (streaming, system instruction, temperatura, modelo por acción, historial multi-turno, reintentos) y `generate_text()`. |
@@ -186,12 +186,12 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 
 | Clave | Tipo | Descripción |
 | --- | --- | --- |
-| `api_key_enc` / `api_key_keychain` | string / bool | API Key de Gemini (cifrada con DPAPI en Windows o marcada en Llavero en macOS) |
+| `api_key_enc` / `api_key_keychain` / `api_key_secret_service` | string / bool | API Key de Gemini (cifrada con DPAPI en Windows, o marcada en Llavero en macOS / Secret Service en Linux) |
 | `model` | string | Modelo de Gemini seleccionado (por defecto: `gemini-3.5-flash-lite`) |
 | `provider` | string | Proveedor principal: `"gemini"` u `"openai"` |
 | `fallback_enabled` | boolean | Habilita respaldo automático al proveedor secundario |
 | `openai_base_url` / `openai_model` | string | URL base y modelo del proveedor alternativo |
-| `openai_api_key_enc` | string | API Key del proveedor alternativo (DPAPI / Llavero) |
+| `openai_api_key_enc` | string | API Key del proveedor alternativo (DPAPI / Llavero / Secret Service) |
 | `hotkey` | string | Atajo global principal de texto con IA (p. ej. `"Win+Alt+E"`, `"Ctrl+Alt+K"`) |
 | `repeat_hotkey` | string | Atajo secundario para repetir la última acción sin abrir menú |
 | `launcher_hotkey` | string | Atajo global del lanzador universal (por defecto: `"Alt+Space"`; `""` desactiva) |
@@ -199,7 +199,7 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 | `capture_after_action` | string | Acción tras capturar región (`"quickbar"`, `"editor"`, `"copy"`, `"save"`) |
 | `module_launcher_enabled` | boolean | Activa o desactiva el módulo del lanzador universal (por defecto: `true`) |
 | `module_capture_enabled` | boolean | Activa o desactiva el módulo de captura y editor de pantalla (por defecto: `true`) |
-| `clipboard_history_enabled` | boolean | Activa o desactiva el sondeo del historial de portapapeles `cb` (por defecto: `true`) |
+| `clipboard_history_enabled` | boolean | Activa o desactiva el sondeo del historial de portapapeles `cb` (por defecto: `true`; en Windows y Linux omite lo marcado como privado por los gestores de contraseñas) |
 | `launcher_custom_apps` | array | Aplicaciones portables o personalizadas añadidas al lanzador |
 | `launcher_folders` | array | Carpetas favoritas accesibles desde el lanzador |
 | `launcher_folder_editor` / `launcher_folder_custom_editor` | string | Modo/editor por defecto para abrir carpetas desde el lanzador |
@@ -220,7 +220,7 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 | Atajo global por defecto | `Win+Alt+E` | `⌃⌘E` (`Ctrl+Cmd+E`) | `Ctrl+Alt+E` |
 | Portapapeles / Pegado | WinAPI + `keyboard` | Quartz (`CGEvent`) | `pynput` + `xclip` (`wtype` en Wayland) |
 | Ventana activa | WinAPI (`AttachThreadInput`) | `NSWorkspace` / `NSRunningApplication` | `xdotool` |
-| Secretos | DPAPI (`crypt32.dll`) | Llavero (`security -i`) | `config.json` (`chmod 0600`) |
+| Secretos | DPAPI (`crypt32.dll`) | Llavero (`security -i`) | Secret Service (`secret-tool`) o `config.json` (`chmod 0600`) |
 | Inicio automático | Registro `HKCU\...\Run` | `~/Library/LaunchAgents/com.cgarciagl.escriba.plist` | `~/.config/autostart/escriba.desktop` |
 
 ### Pruebas, compilación y publicación
@@ -266,7 +266,7 @@ escriba/
 │   ├── core/                    # Núcleo sin UI
 │   │   ├── constants.py         # Versión, rutas base, modelos y acciones predeterminadas
 │   │   ├── i18n.py              # Diccionario bilingüe TRANSLATIONS y translate()
-│   │   ├── config.py            # ConfigManager (thread-safe, escritura atómica, DPAPI/Llavero)
+│   │   ├── config.py            # ConfigManager (thread-safe, escritura atómica, DPAPI/Llavero/Secret Service)
 │   │   ├── history.py           # Historial de respuestas IA y de portapapeles
 │   │   └── updater.py           # Auto-actualización verificada (SHA-256) desde GitHub Releases
 │   ├── plataforma/              # Capa de sistema operativo

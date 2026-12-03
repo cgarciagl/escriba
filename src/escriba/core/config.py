@@ -6,7 +6,8 @@ Escriba — Persistencia de configuración (config.json).
 - Los secretos (API Keys) se guardan:
     Windows → cifrados con DPAPI (CryptProtectData) dentro de config.json
     macOS   → en el Llavero (config.json no contiene la clave)
-    otros   → en texto plano (solo desarrollo / CI)
+    Linux   → en el llavero de la sesión (Secret Service, vía `secret-tool`) si está
+              disponible; si no, en texto plano en config.json con permisos 0600
 """
 
 import base64
@@ -37,6 +38,23 @@ def _dpapi_available() -> bool:
 
 def _keychain_available() -> bool:
     return sys.platform == "darwin"
+
+
+def _secret_service_available() -> bool:
+    if not sys.platform.startswith("linux"):
+        return False
+    from escriba.plataforma.linux import secret_service_available
+    return secret_service_available()
+
+
+def secret_service_get(name: str) -> str:
+    from escriba.plataforma.linux import secret_service_get as _get
+    return _get(name)
+
+
+def secret_service_set(name: str, value: str):
+    from escriba.plataforma.linux import secret_service_set as _set
+    _set(name, value)
 
 
 def keychain_get(name: str) -> str:
@@ -119,6 +137,7 @@ class ConfigManager:
     """Lee y escribe la configuración de la app en disco."""
 
     _cache: dict | None = None
+    _secret_service_cache: dict[str, str] = {}  # secretos ya leídos de Secret Service (Linux)
     _lock = threading.RLock()
 
     @staticmethod
@@ -195,7 +214,8 @@ class ConfigManager:
 
     # ── Secretos (cifrados con DPAPI en Windows) ────────────
     # Cada secreto `name` se guarda como `name_enc` (DPAPI, Windows), en el
-    # Llavero con la marca `name_keychain` (macOS) o como `name` en texto plano.
+    # Llavero con la marca `name_keychain` (macOS), en Secret Service con la marca
+    # `name_secret_service` (Linux) o como `name` en texto plano.
     @classmethod
     def get_secret(cls, name: str) -> str:
         with cls._lock:
@@ -205,6 +225,15 @@ class ConfigManager:
                     return keychain_get(name)
                 except Exception:
                     return ""
+            if data.get(f"{name}_secret_service"):
+                # Se cachea en memoria: cada lectura lanzaría `secret-tool`.
+                if name not in cls._secret_service_cache:
+                    try:
+                        value = secret_service_get(name) if _secret_service_available() else ""
+                    except Exception:
+                        return ""
+                    cls._secret_service_cache[name] = value
+                return cls._secret_service_cache[name]
             encrypted = data.get(f"{name}_enc")
             if encrypted:
                 try:
@@ -213,7 +242,7 @@ class ConfigManager:
                     return ""
             plain = data.get(name, "") or ""
             # Migración: un secreto guardado en texto plano se protege en cuanto se lee.
-            if plain and (_dpapi_available() or _keychain_available()):
+            if plain and (_dpapi_available() or _keychain_available() or _secret_service_available()):
                 try:
                     cls.set_secret(name, plain)
                 except Exception:
@@ -227,6 +256,8 @@ class ConfigManager:
             value = (value or "").strip()
             data.pop(f"{name}_enc", None)
             data.pop(f"{name}_keychain", None)
+            had_secret_service = bool(data.pop(f"{name}_secret_service", None))
+            cls._secret_service_cache.pop(name, None)
             if _keychain_available():
                 keychain_set(name, value)
                 data[name] = ""
@@ -235,6 +266,15 @@ class ConfigManager:
             elif value and _dpapi_available():
                 data[f"{name}_enc"] = encrypt_secret(value)
                 data[name] = ""
+            elif _secret_service_available() and (value or had_secret_service):
+                try:
+                    secret_service_set(name, value)
+                    data[name] = ""
+                    if value:
+                        data[f"{name}_secret_service"] = True  # marca: el valor está en Secret Service
+                except Exception:
+                    # Llavero bloqueado o sin demonio: respaldo en config.json (chmod 0600)
+                    data[name] = value
             else:
                 data[name] = value
             cls.save(data)

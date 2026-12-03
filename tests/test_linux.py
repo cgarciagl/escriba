@@ -242,3 +242,107 @@ class TestWaylandAndForegroundApp:
         linux_platform.activate_window(handle)
         assert ["swaymsg", "[con_id=77]", "focus"] in calls
 
+
+
+class TestClipboardIsSensitive:
+    def test_has_sensitive_type(self):
+        assert linux_platform.has_sensitive_type(["text/plain", "x-kde-passwordManagerHint"]) is True
+        assert linux_platform.has_sensitive_type(["TARGETS", "UTF8_STRING", "text/plain"]) is False
+        assert linux_platform.has_sensitive_type(None) is False
+
+    def test_uses_wl_paste_list_types_on_wayland(self, monkeypatch):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="text/plain\nx-kde-passwordManagerHint\n")
+
+        monkeypatch.setattr(linux_platform, "is_wayland", lambda: True)
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(linux_platform.subprocess, "run", fake_run)
+        assert linux_platform.clipboard_is_sensitive() is True
+        assert calls == [["wl-paste", "--list-types"]]
+
+    def test_uses_xclip_targets_on_x11(self, monkeypatch):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="TARGETS\nUTF8_STRING\n")
+
+        monkeypatch.setattr(linux_platform, "is_wayland", lambda: False)
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(linux_platform.subprocess, "run", fake_run)
+        assert linux_platform.clipboard_is_sensitive() is False
+        assert calls == [["xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"]]
+
+    def test_without_tools_or_on_error_is_not_sensitive(self, monkeypatch):
+        monkeypatch.setattr(linux_platform, "is_wayland", lambda: False)
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: None)
+        assert linux_platform.clipboard_is_sensitive() is False
+
+        def boom(*a, **kw):
+            raise subprocess.TimeoutExpired("xclip", 1)
+
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(linux_platform.subprocess, "run", boom)
+        assert linux_platform.clipboard_is_sensitive() is False
+
+
+class TestSecretService:
+    def test_available_needs_secret_tool_and_session_bus(self, monkeypatch):
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: "/usr/bin/secret-tool")
+        monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
+        assert linux_platform.secret_service_available() is True
+        monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS")
+        assert linux_platform.secret_service_available() is False
+        monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda name: None)
+        assert linux_platform.secret_service_available() is False
+
+    def test_store_passes_secret_by_stdin(self, monkeypatch):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append((cmd, kwargs.get("input")))
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        monkeypatch.setattr(linux_platform.subprocess, "run", fake_run)
+        linux_platform.secret_service_set("api_key", "s3cr3t")
+        cmd, stdin = calls[0]
+        assert cmd[:2] == ["secret-tool", "store"]
+        assert cmd[-4:] == ["service", "Escriba", "account", "api_key"]
+        assert "s3cr3t" not in " ".join(cmd)
+        assert stdin == "s3cr3t"
+
+    def test_store_failure_raises(self, monkeypatch):
+        monkeypatch.setattr(
+            linux_platform.subprocess, "run",
+            lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="locked"),
+        )
+        try:
+            linux_platform.secret_service_set("api_key", "x")
+        except OSError as e:
+            assert "locked" in str(e)
+        else:
+            raise AssertionError("se esperaba OSError")
+
+    def test_lookup_and_clear(self, monkeypatch):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="valor\n", stderr="")
+
+        monkeypatch.setattr(linux_platform.subprocess, "run", fake_run)
+        assert linux_platform.secret_service_get("api_key") == "valor"
+        linux_platform.secret_service_set("api_key", "")
+        assert calls[0][:2] == ["secret-tool", "lookup"]
+        assert calls[1][:2] == ["secret-tool", "clear"]
+
+    def test_lookup_missing_returns_empty(self, monkeypatch):
+        monkeypatch.setattr(
+            linux_platform.subprocess, "run",
+            lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr=""),
+        )
+        assert linux_platform.secret_service_get("api_key") == ""

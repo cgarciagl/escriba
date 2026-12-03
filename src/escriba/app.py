@@ -29,7 +29,7 @@ from escriba.core.constants import (
 from escriba.core.history import ClipboardHistory, History
 from escriba.plataforma import (
     HotkeyManager, StartupManager, acquire_single_instance, active_hotkey_label,  # noqa: F401
-    clipboard_copy, clipboard_has_non_text, clipboard_paste, copy_image_to_clipboard,  # noqa: F401
+    clipboard_copy, clipboard_has_non_text, clipboard_is_sensitive, clipboard_paste, copy_image_to_clipboard,  # noqa: F401
     enable_dpi_awareness, format_hotkey_label, get_foreground_app_name,  # noqa: F401
     get_foreground_window, has_wayland_tools, init_app, is_wayland,  # noqa: F401
     release_single_instance, send_copy,

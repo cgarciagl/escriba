@@ -30,7 +30,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * **Funciona en cualquier lugar, en el sitio**: atajo global y *sustitución* automática en la app de origen.
 * **Tus modelos, tus reglas**: Google Gemini o cualquier servidor compatible con OpenAI (**Ollama**, LM Studio, OpenAI, OpenRouter…) con respaldo automático; puedes usarlo 100 % local.
 * **Totalmente personalizable**: acciones propias ilimitadas con variables (`{app}`, `{clipboard}`, `{input:…}`), acciones por aplicación, modelo y temperatura por acción.
-* **Privado por diseño**: las API Keys se cifran (DPAPI en Windows, Llavero en macOS); nada se envía salvo al proveedor que *tú* configures.
+* **Privado por diseño**: las API Keys se cifran (DPAPI en Windows, Llavero en macOS, llavero de la sesión en Linux); nada se envía salvo al proveedor que *tú* configures.
 * **Multiplataforma y bilingüe**: Windows, macOS y Linux; interfaz y respuestas de IA en español e inglés.
 
 ### Cómo funciona
@@ -186,7 +186,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * 💾 **Índice rápido en disco**: guarda el índice en `launcher_cache.json` por 24 h para arrancar al instante, con el comando **Recargar aplicaciones** (`recargar` / `refresh`) cuando instales algo nuevo.
 * ◆ **Programas portables y personalizados**: agrega cualquier `.exe`, `.bat`, `.cmd` o `.lnk` desde **Configuración → General → Portables…** con argumentos opcionales y directorio de trabajo (`cwd`) automático.
 * 📁 **Carpetas favoritas**: agrega carpetas frecuentes desde **Configuración → General → Carpetas…** y ábrelas desde el lanzador con **`Enter`** (acción por defecto: Explorador, Terminal, VS Code, Zed o programa personalizado), **`Shift+Enter`** (Terminal) o **`Ctrl+Shift+Enter`** (editor configurado).
-* 📋 **Historial de portapapeles buscable**: escribe `cb` (o `cb <filtro>`) para buscar tus últimos textos copiados — pulsa `Enter` para copiarlo de nuevo o `Shift+Enter` para pasarlo directo al menú de IA.
+* 📋 **Historial de portapapeles buscable**: escribe `cb` (o `cb <filtro>`) para buscar tus últimos textos copiados — pulsa `Enter` para copiarlo de nuevo o `Shift+Enter` para pasarlo directo al menú de IA. En Windows y Linux no se guarda lo que los gestores de contraseñas marcan como privado (1Password, Bitwarden, KeePass/KeePassXC…).
 * 🌐 **Búsquedas web y URLs directas**: busca al instante con `g <texto>` (Google), `yt <texto>` (YouTube), `gh <texto>` (GitHub), `w <texto>` (Wikipedia) o escribe cualquier URL (`github.com`, `localhost:3000`) para abrirla en el navegador.
 * 🧮 **Calculadora y porcentajes integrados**: evalúa operaciones como `200 + 15%`, `500 - 20%`, `15% de 200`, `(45 + 15) / 3`, `2^10` o `sqrt(144)` y pulsa `Enter` para copiar el resultado directo al portapapeles.
 * ✦ **Utilerías rápidas 100 % offline**: conversor de unidades (`10 km a mi`, `75 kg a lb`, `30 c a f`, `2048 mb a gb`), conversor de colores (`#ff5c16` ↔ `rgb(255, 92, 22)` ↔ HSL con muestra visual), `uuid`, `pass` / `pass 20`, `b64` / `b64d`, `sha256` / `md5`, `url` / `urld`, `json` / `json min` (formatea/minifica el JSON del portapapeles), `ts` / `ts 1700000000` y `hora <ciudad>` (`hora tokio`, `hora madrid`).
@@ -243,7 +243,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * 🤖 **Google Gemini** con la lista de modelos disponibles en tu cuenta.
 * 🔀 **Cualquier proveedor compatible con OpenAI**: **Ollama** (local, sin clave), **LM Studio**, **OpenAI**, **OpenRouter**…, como principal o como **respaldo automático** si el otro falla.
 * 🔄 **Reintentos automáticos** cuando el servicio está saturado.
-* 🔒 **Claves protegidas**: cifradas con tu cuenta de Windows, guardadas en el Llavero en macOS y en un archivo privado en Linux. Escriba también respeta lo que tengas en el portapapeles.
+* 🔒 **Claves protegidas**: cifradas con tu cuenta de Windows, guardadas en el Llavero en macOS y en el llavero de la sesión en Linux (Secret Service con `secret-tool`; si no está disponible, en un archivo privado). Escriba también respeta lo que tengas en el portapapeles.
 * 🧩 **Editor de acciones**: crea, ordena, importa y exporta tus propias acciones desde *Configuración → Acciones*.
 
 ---

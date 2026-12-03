@@ -30,7 +30,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * **Works everywhere, in place**: global shortcut + automatic *replace* in the source app.
 * **Your models, your rules**: Google Gemini or any OpenAI-compatible server (**Ollama**, LM Studio, OpenAI, OpenRouter…) with automatic fallback — run it 100% local if you prefer.
 * **Fully customizable**: unlimited custom actions with variables (`{app}`, `{clipboard}`, `{input:…}`), per-app actions, per-action model and temperature.
-* **Private by design**: API keys are encrypted (DPAPI on Windows, Keychain on macOS); nothing is sent anywhere except to the provider *you* configure.
+* **Private by design**: API keys are encrypted (DPAPI on Windows, Keychain on macOS, the session keyring on Linux); nothing is sent anywhere except to the provider *you* configure.
 * **Cross-platform & bilingual**: Windows, macOS and Linux; English and Spanish UI and AI responses.
 
 ### How it works
@@ -187,7 +187,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * 💾 **Fast disk cache**: caches the app index in `launcher_cache.json` for 24 h so startup is instant, with a **Refresh applications** (`refresh` / `recargar`) command whenever you install something new.
 * ◆ **Portable & custom programs**: add any `.exe`, `.bat`, `.cmd`, or `.lnk` via **Settings → General → Portable…** with optional arguments and automatic working directory (`cwd`).
 * 📁 **Favorite folders**: add frequent folders via **Settings → General → Folders…** and open them from the launcher with **`Enter`** (default action: Explorer, Terminal, VS Code, Zed, or custom program), **`Shift+Enter`** (Terminal), or **`Ctrl+Shift+Enter`** (configured editor).
-* 📋 **Searchable clipboard history**: type `cb` (or `cb <filter>`) to browse recent copied texts — press `Enter` to copy back or `Shift+Enter` to send directly to AI actions.
+* 📋 **Searchable clipboard history**: type `cb` (or `cb <filter>`) to browse recent copied texts — press `Enter` to copy back or `Shift+Enter` to send directly to AI actions. On Windows and Linux, content that password managers mark as private (1Password, Bitwarden, KeePass/KeePassXC…) is not recorded.
 * 🌐 **Web search & direct URLs**: search instantly with `g <query>` (Google), `yt <query>` (YouTube), `gh <query>` (GitHub), `w <query>` (Wikipedia), or type any URL (`github.com`, `localhost:3000`) to open it in your default browser.
 * 🧮 **Built-in calculator & percentages**: evaluate expressions like `200 + 15%`, `500 - 20%`, `15% of 200`, `(45 + 15) / 3`, `2^10`, or `sqrt(144)` and press `Enter` to copy the result straight to the clipboard.
 * ✦ **Offline quick utilities**: unit converter (`10 km to mi`, `75 kg to lb`, `30 c to f`, `2048 mb to gb`), color converter (`#ff5c16` ↔ `rgb(255, 92, 22)` ↔ HSL with live color swatch), `uuid`, `pass` / `pass 20`, `b64` / `b64d`, `sha256` / `md5`, `url` / `urld`, `json` / `json min` (format/minify clipboard JSON), `ts` / `ts 1700000000`, and `time <city>` (`time tokyo`, `time madrid`).
@@ -244,7 +244,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * 🤖 **Google Gemini** with live model discovery from your account.
 * 🔀 **Any OpenAI-compatible provider**: **Ollama** (local, no key required), **LM Studio**, **OpenAI**, **OpenRouter**…, as primary or **automatic fallback**.
 * 🔄 **Automatic retries** with exponential backoff when a service is busy.
-* 🔒 **Protected secrets**: encrypted with Windows DPAPI, stored in macOS Keychain, or saved with `0600` permissions on Linux. Escriba also preserves non-text clipboard contents.
+* 🔒 **Protected secrets**: encrypted with Windows DPAPI, stored in macOS Keychain, or in the Linux session keyring (Secret Service via `secret-tool`, falling back to `config.json` with `0600` permissions when it is unavailable). Escriba also preserves non-text clipboard contents.
 * 🧩 **Action editor**: create, reorder, import, and export custom actions from *Settings → Actions*.
 
 ---

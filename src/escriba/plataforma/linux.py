@@ -75,6 +75,84 @@ def wl_paste() -> str | None:
 # ─────────────────────────────────────────────────────────────
 # Arranque / Foco de la app
 # ─────────────────────────────────────────────────────────────
+
+
+# ─────────────────────────────────────────────────────────────
+# Portapapeles: contenido marcado como privado
+# ─────────────────────────────────────────────────────────────
+# Tipo MIME con el que KeePassXC y otros gestores marcan contraseñas (valor "secret").
+SENSITIVE_MIME_TYPES = frozenset({"x-kde-passwordmanagerhint"})
+
+
+def has_sensitive_type(types) -> bool:
+    """Indica si alguno de los tipos del portapapeles marca el contenido como privado."""
+    return any(str(t).strip().lower() in SENSITIVE_MIME_TYPES for t in (types or []))
+
+
+def _clipboard_types() -> list[str]:
+    """Lista los tipos MIME ofrecidos por el portapapeles (wl-paste en Wayland, xclip en X11)."""
+    if is_wayland() and shutil.which("wl-paste"):
+        cmd = ["wl-paste", "--list-types"]
+    elif shutil.which("xclip"):
+        cmd = ["xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"]
+    else:
+        return []
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=1)
+    except Exception:
+        return []
+    return res.stdout.splitlines() if res.returncode == 0 else []
+
+
+def clipboard_is_sensitive() -> bool:
+    """Indica si el portapapeles contiene datos marcados como privados (p. ej. contraseñas)."""
+    return has_sensitive_type(_clipboard_types())
+
+
+# ─────────────────────────────────────────────────────────────
+# Secretos: Secret Service (libsecret) vía `secret-tool`
+# ─────────────────────────────────────────────────────────────
+SECRET_SERVICE_NAME = APP_NAME
+_SECRET_TIMEOUT = 30  # desbloquear el llavero puede pedir la contraseña de sesión
+
+
+def secret_service_available() -> bool:
+    """True si hay `secret-tool` y un bus de sesión D-Bus (no en headless / CI)."""
+    return bool(shutil.which("secret-tool") and os.environ.get("DBUS_SESSION_BUS_ADDRESS"))
+
+
+def _secret_attrs(name: str) -> list[str]:
+    return ["service", SECRET_SERVICE_NAME, "account", name]
+
+
+def secret_service_get(name: str) -> str:
+    """Lee un secreto del llavero de la sesión. Devuelve "" si no existe."""
+    res = subprocess.run(
+        ["secret-tool", "lookup", *_secret_attrs(name)],
+        capture_output=True, text=True, timeout=_SECRET_TIMEOUT,
+    )
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def secret_service_set(name: str, value: str):
+    """Guarda (o borra, si value está vacío) un secreto en el llavero de la sesión.
+
+    La clave va por stdin para no exponerla en la lista de procesos. Lanza OSError si falla.
+    """
+    if not value:
+        subprocess.run(
+            ["secret-tool", "clear", *_secret_attrs(name)],
+            capture_output=True, text=True, timeout=_SECRET_TIMEOUT,
+        )
+        return
+    res = subprocess.run(
+        ["secret-tool", "store", f"--label={SECRET_SERVICE_NAME}: {name}", *_secret_attrs(name)],
+        input=value, capture_output=True, text=True, timeout=_SECRET_TIMEOUT,
+    )
+    if res.returncode != 0:
+        raise OSError(f"Secret Service: {res.stderr.strip() or 'no se pudo guardar el secreto'}")
+
+
 def init_app():
     """No requiere inicialización especial en Linux."""
     pass

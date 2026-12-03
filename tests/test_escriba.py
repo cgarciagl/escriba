@@ -482,3 +482,41 @@ class TestModuleLifecycle:
         assert chk == "Alt+Space"
         assert note == ""
 
+
+
+class TestPollClipboardSensitive:
+    """Fase 8: el historial `cb` omite lo marcado como privado por los gestores de contraseñas."""
+
+    def _poll(self, eapp, text, sensitive):
+        with (
+            patch("escriba.app.clipboard_has_non_text", return_value=False),
+            patch("escriba.app.clipboard_is_sensitive", return_value=sensitive) as m_sensitive,
+            patch("escriba.app.clipboard_paste", return_value=text),
+            patch.object(escriba.ConfigManager, "get", side_effect=lambda k, d=None: d),
+        ):
+            eapp._poll_clipboard()
+        return m_sensitive
+
+    def test_skips_sensitive_clipboard(self, app):
+        eapp = app[0]
+        self._poll(eapp, "contraseña-secreta", sensitive=True)
+        assert len(eapp.clipboard_history) == 0
+
+    def test_records_normal_clipboard(self, app):
+        eapp = app[0]
+        self._poll(eapp, "texto normal", sensitive=False)
+        assert [e.text for e in eapp.clipboard_history.entries()] == ["texto normal"]
+
+    def test_checks_sensitivity_only_when_text_changes(self, app):
+        eapp = app[0]
+        assert self._poll(eapp, "uno", sensitive=False).call_count == 1
+        assert self._poll(eapp, "uno", sensitive=False).call_count == 0
+        assert self._poll(eapp, "dos", sensitive=False).call_count == 1
+        assert [e.text for e in eapp.clipboard_history.entries()] == ["dos", "uno"]
+
+    def test_stop_background_forgets_last_text(self, app):
+        eapp = app[0]
+        self._poll(eapp, "uno", sensitive=False)
+        eapp.launcher_module.stop_background(clear_clipboard=True)
+        self._poll(eapp, "uno", sensitive=False)
+        assert [e.text for e in eapp.clipboard_history.entries()] == ["uno"]

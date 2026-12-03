@@ -160,6 +160,58 @@ elif IS_WINDOWS:
         except Exception:
             return False
 
+    # Formatos con los que los gestores de contraseñas marcan datos privados.
+    # https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats#cloud-clipboard-and-clipboard-history-formats
+    _SENSITIVE_CLIPBOARD_FORMATS = ("ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore")
+
+    def _read_clipboard_dword(fmt: int) -> int | None:
+        """Lee un DWORD del portapapeles en el formato dado; None si no se pudo leer."""
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        user32.GetClipboardData.argtypes = [ctypes.c_uint]
+        user32.GetClipboardData.restype = ctypes.c_void_p
+        kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalUnlock.restype = ctypes.c_int
+        kernel32.GlobalSize.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalSize.restype = ctypes.c_size_t
+        if not user32.OpenClipboard(None):
+            return None
+        try:
+            handle = user32.GetClipboardData(fmt)
+            if not handle or kernel32.GlobalSize(handle) < 4:
+                return None
+            ptr = kernel32.GlobalLock(handle)
+            if not ptr:
+                return None
+            try:
+                return ctypes.c_uint32.from_address(ptr).value
+            finally:
+                kernel32.GlobalUnlock(handle)
+        finally:
+            user32.CloseClipboard()
+
+    def clipboard_is_sensitive() -> bool:
+        """Indica si el contenido del portapapeles viene marcado como privado (p. ej. una contraseña).
+
+        Respeta `ExcludeClipboardContentFromMonitorProcessing`, `Clipboard Viewer Ignore`
+        y `CanIncludeInClipboardHistory = 0`, que usan 1Password, Bitwarden, KeePass, etc.
+        """
+        try:
+            user32 = ctypes.windll.user32
+            for name in _SENSITIVE_CLIPBOARD_FORMATS:
+                fmt = user32.RegisterClipboardFormatW(name)
+                if fmt and user32.IsClipboardFormatAvailable(fmt):
+                    return True
+            fmt = user32.RegisterClipboardFormatW("CanIncludeInClipboardHistory")
+            if fmt and user32.IsClipboardFormatAvailable(fmt):
+                # 0 = no guardar en historial; si no se puede leer, se trata como privado.
+                return _read_clipboard_dword(fmt) != 1
+        except Exception:
+            return False
+        return False
+
     def is_wayland() -> bool:
         return False
 else:
@@ -169,6 +221,7 @@ else:
         StartupManager,
         activate_window,
         bring_app_to_front,
+        clipboard_is_sensitive,
         get_foreground_app_name,
         get_foreground_window,
         has_wayland_tools,
@@ -212,6 +265,16 @@ def clipboard_paste() -> str | None:
 if not IS_WINDOWS:
     def clipboard_has_non_text() -> bool:
         """Indica si el portapapeles contiene datos no textuales."""
+        return False
+
+
+if IS_MAC:
+    def clipboard_is_sensitive() -> bool:
+        """En macOS no se inspecciona el portapapeles: siempre False.
+
+        Excluido a propósito (fase 8 de docs/plan_refac.md): el intento con `NSPasteboard`
+        coincidió con caídas intermitentes al arrancar en la CI de macOS sin causa identificada.
+        """
         return False
 
 
