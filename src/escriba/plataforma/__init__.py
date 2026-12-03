@@ -272,7 +272,7 @@ if IS_MAC:
     def clipboard_is_sensitive() -> bool:
         """En macOS no se inspecciona el portapapeles: siempre False.
 
-        Excluido a propósito (fase 8 de docs/plan_refac.md): el intento con `NSPasteboard`
+        Excluido a propósito (AGENTS.md, «Decisiones y limitaciones conocidas»): el intento con `NSPasteboard`
         coincidió con caídas intermitentes al arrancar en la CI de macOS sin causa identificada.
         """
         return False
