@@ -41,7 +41,7 @@ Antes de empezar cualquier fase:
 | 2 ✅ | Extraer lógica pura del lanzador de `ui_menu.py` → `launcher_core.py` | Baja | Bajo | Muy alto |
 | 3 ✅ | Separar `FloatingMenu` y `LauncherWindow` → `ui_launcher.py` | Baja | Bajo | Alto |
 | 4 ✅ | Separar motor de anotaciones y editor en `ui_capture.py` → `capture_engine.py` + `ui_editor.py` | Media | Bajo-Medio | Alto |
-| 5 | Dividir pestañas y editor de acciones en `ui_config.py` | Media | Medio | Medio-Alto |
+| 5 ✅ | Dividir pestañas y editor de acciones en `ui_config.py` → `ui_config_actions.py` + `ui_config_dialogs.py` | Media | Medio | Medio-Alto |
 | 6 | Modularizar `plataforma.py` por dominio (fachada) | Media-Alta | Medio | Alto |
 | 7 | Hacer activables/desactivables los módulos de la suite | Alta | Medio-Alto | Alto (producto + rendimiento) |
 | 8 | Portapapeles por eventos/seguro y secretos en Linux | Alta | Alto | Alto (seguridad + SO) |
@@ -122,19 +122,19 @@ Dividir `ui_capture.py` (2.046 líneas) en tres piezas limpias:
 
 ---
 
-## Fase 5 — Descomponer `ui_config.py`
+## Fase 5 ✅ — Descomponer `ui_config.py` *(Completada)*
 
-**Complejidad:** Media · **Riesgo:** Medio
+**Complejidad:** Media · **Riesgo:** Medio · **Estado:** Terminada
 
 ### Qué hacer
-`ConfigWindow` (1.250 líneas) gestiona actualmente 4 pestañas y la persistencia global:
+- [x] Extraer el **editor visual de acciones** (lista, formulario con `apps`, importar/exportar, abrir/restablecer `actions.json`) a `ui_config_actions.py` (`ActionsTabMixin`).
+- [x] Extraer los **diálogos secundarios del lanzador** (apps portables/personalizadas y carpetas favoritas) a `ui_config_dialogs.py` (`LauncherDialogsMixin`).
+- [x] Extraer la validación de conflictos de atajos a una función pura testeable sin Tk (`resolve_hotkey_conflicts`) y usarla en `ConfigWindow._save()`.
+- [x] Añadir `ui_config_actions` y `ui_config_dialogs` a `COMMON_IMPORTS` en `Escriba.spec`.
 
-- Extraer el **editor de acciones** (lista, formulario de edición, `apps`, importar/exportar) a un componente dedicado (p. ej. `ui_config_actions.py` o un `Frame` encapsulado `ActionsTab`).
-- Separar la lógica de validación y guardado de configuración de la construcción de widgets (métodos puros para validar hotkeys, URLs y cambios antes de persistir).
-- Evaluar si la pestaña **General** conviene dividirla en subsecciones más claras (Atajos · Lanzador · Capturas · Comportamiento) o en pestañas independientes conforme crezca la suite.
-
-### Resultado esperado
-- `ui_config.py` queda centrado en la ventana contenedora y el guardado atómico; el editor de acciones se mantiene de forma aislada.
+### Resultado obtenido
+- `ui_config.py` bajó de 1.251 líneas a ~620 líneas, centrado en la ventana contenedora, proveedores, General y guardado atómico (`ui_config_actions.py`: 363 líneas, `ui_config_dialogs.py`: 366 líneas).
+- 100 % compatible con los tests existentes (`cw._act_label_var`, `patch("ui_config.save_actions")`, `StartupManager`).
 
 ---
 

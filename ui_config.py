@@ -4,19 +4,15 @@ Escriba — Ventana de Configuración (pestañas Gemini / Alternativo / General)
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
 import threading
 import tkinter as tk
 import webbrowser
-from tkinter import filedialog, messagebox
 from typing import TYPE_CHECKING
 
 import ttkbootstrap as tb
 from ttkbootstrap.constants import *
 
-from actions import export_actions, import_actions, load_actions, save_actions, write_defaults
+from actions import load_actions, save_actions
 from ai_clients import GeminiClient, OpenAICompatibleClient
 from config import ConfigManager, tr
 from constants import (
@@ -40,12 +36,14 @@ from constants import (
     SUPPORTED_LANGUAGES,
 )
 from plataforma import IS_MAC, StartupManager
-from updater import check_for_update
 from ui_common import (
-    _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BG, _FM_BORDER, _FM_CARD, _FM_DANGER,
+    _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BG, _FM_DANGER,
     _FM_MUTED, _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT,
-    apply_dark_style, center_window, scaled,
+    apply_dark_style, center_window,
 )
+from ui_config_actions import ActionsTabMixin, _mode_labels, open_in_editor  # noqa: F401
+from ui_config_dialogs import LauncherDialogsMixin
+from updater import check_for_update
 
 if TYPE_CHECKING:
     from escriba import EscribaApp
@@ -54,25 +52,43 @@ _WARN = _FM_WARNING
 _LABEL_TO_LANG = {v: k for k, v in LANGUAGE_LABELS.items()}
 
 
-def _mode_labels() -> dict[str, str]:
-    return {
-        "selection": tr("config.mode_selection"),
-        "compose": tr("config.mode_compose"),
-        "both": tr("config.mode_both"),
-    }
+def resolve_hotkey_conflicts(
+    new_hotkey: str,
+    new_repeat: str,
+    new_launcher: str,
+    new_capture: str,
+) -> tuple[str, str, str, str, str]:
+    """Normaliza los 4 atajos y desactiva los secundarios que entren en conflicto.
+
+    Devuelve `(hotkey, repeat, launcher, capture, note)`.
+    """
+    hotkey = (new_hotkey or "").strip() or DEFAULT_HOTKEY
+    repeat = (new_repeat or "").strip()
+    launcher = (new_launcher or "").strip()
+    capture = (new_capture or "").strip()
+    note = ""
+
+    used = {hotkey.lower()}
+    if repeat and repeat.lower() in used:
+        repeat = ""
+        note += tr("config.repeat_conflict")
+    elif repeat:
+        used.add(repeat.lower())
+
+    if launcher and launcher.lower() in used:
+        launcher = ""
+        note += tr("config.launcher_conflict")
+    elif launcher:
+        used.add(launcher.lower())
+
+    if capture and capture.lower() in used:
+        capture = ""
+        note += tr("config.capture_conflict")
+
+    return hotkey, repeat, launcher, capture, note
 
 
-def open_in_editor(path: str):
-    """Abre un archivo con la aplicación predeterminada del sistema."""
-    if hasattr(os, "startfile"):
-        os.startfile(path)  # Windows
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", path])
-    else:
-        subprocess.Popen(["xdg-open", path])
-
-
-class ConfigWindow:
+class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
     """Formulario de proveedores de IA, acciones, streaming y arranque."""
 
     WIDTH, HEIGHT = 600, 760
@@ -258,289 +274,6 @@ class ConfigWindow:
         tb.Checkbutton(tab, text=tr("config.fallback_chk"),
                        variable=self.fallback_var,
                        bootstyle="warning").pack(anchor=W, pady=(4, 0))
-
-    def _build_actions_tab(self, tab):
-        self._edited_actions, _ = load_actions()
-        self._selected_action_idx = 0 if self._edited_actions else -1
-        self._actions_dirty = False
-
-        cols = tk.Frame(tab, bg=_FM_BG)
-        cols.pack(fill=BOTH, expand=True)
-
-        left = tk.Frame(cols, bg=_FM_BG, width=180)
-        left.pack(side=LEFT, fill=Y, padx=(0, 12))
-        left.pack_propagate(False)
-
-        self._act_listbox = tk.Listbox(
-            left, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
-            selectforeground=_FM_ACCENT_FG, relief="flat", highlightthickness=1,
-            highlightbackground=_FM_BORDER, font=(UI_FONT, 9), exportselection=False,
-        )
-        self._act_listbox.pack(fill=BOTH, expand=True, pady=(0, 6))
-        self._act_listbox.bind("<<ListboxSelect>>", self._on_action_select)
-
-        lbtns = tk.Frame(left, bg=_FM_BG)
-        lbtns.pack(fill=X)
-        for txt, cmd in (("+", self._act_add), ("▲", lambda: self._act_move(-1)),
-                         ("▼", lambda: self._act_move(1)), ("🗑", self._act_delete)):
-            tb.Button(lbtns, text=txt, style="Escriba.TButton", width=2,
-                      command=cmd).pack(side=LEFT, expand=True, fill=X, padx=1)
-
-        right = tk.Frame(cols, bg=_FM_BG)
-        right.pack(side=LEFT, fill=BOTH, expand=True)
-
-        mode_labels = _mode_labels()
-        self._act_label_var = tk.StringVar()
-        self._act_section_var = tk.StringVar()
-        self._act_shortcut_var = tk.StringVar()
-        self._act_mode_var = tk.StringVar(value=mode_labels["selection"])
-        self._act_temp_var = tk.StringVar()
-        self._act_model_var = tk.StringVar()
-        self._act_apps_var = tk.StringVar()
-        self._act_auto_var = tk.BooleanVar()
-        self._act_strip_md_var = tk.BooleanVar()
-
-        self._title(right, tr("config.act_label"), pady=(0, 2))
-        tb.Entry(right, textvariable=self._act_label_var, font=(UI_FONT, 9),
-                 style="Escriba.TEntry").pack(fill=X, pady=(0, 6))
-
-        meta = tk.Frame(right, bg=_FM_BG)
-        meta.pack(fill=X, pady=(0, 6))
-        c1 = tk.Frame(meta, bg=_FM_BG)
-        c1.pack(side=LEFT, fill=X, expand=True, padx=(0, 6))
-        self._title(c1, tr("config.act_section"), pady=(0, 2))
-        tb.Entry(c1, textvariable=self._act_section_var, font=(UI_FONT, 9),
-                 style="Escriba.TEntry", width=14).pack(fill=X)
-        c2 = tk.Frame(meta, bg=_FM_BG)
-        c2.pack(side=LEFT, fill=X, expand=True)
-        self._title(c2, tr("config.act_shortcut"), pady=(0, 2))
-        tb.Entry(c2, textvariable=self._act_shortcut_var, font=(MONO_FONT, 9),
-                 style="Escriba.TEntry", width=12).pack(fill=X)
-
-        adv = tk.Frame(right, bg=_FM_BG)
-        adv.pack(fill=X, pady=(0, 6))
-        a1 = tk.Frame(adv, bg=_FM_BG)
-        a1.pack(side=LEFT, fill=X, expand=True, padx=(0, 6))
-        self._title(a1, tr("config.act_mode"), pady=(0, 2))
-        tb.Combobox(
-            a1, textvariable=self._act_mode_var, values=list(mode_labels.values()),
-            state="readonly", style="Escriba.TCombobox", font=(UI_FONT, 8), width=14,
-        ).pack(fill=X)
-        a2 = tk.Frame(adv, bg=_FM_BG)
-        a2.pack(side=LEFT, padx=(0, 6))
-        self._title(a2, tr("config.act_temp"), pady=(0, 2))
-        tb.Entry(a2, textvariable=self._act_temp_var, font=(MONO_FONT, 8),
-                 style="Escriba.TEntry", width=6).pack(fill=X)
-        a3 = tk.Frame(adv, bg=_FM_BG)
-        a3.pack(side=LEFT, fill=X, expand=True)
-        self._title(a3, tr("config.act_model"), pady=(0, 2))
-        tb.Entry(a3, textvariable=self._act_model_var, font=(MONO_FONT, 8),
-                 style="Escriba.TEntry").pack(fill=X)
-
-        self._title(right, tr("config.act_apps"), pady=(0, 2))
-        tb.Entry(right, textvariable=self._act_apps_var, font=(MONO_FONT, 8),
-                 style="Escriba.TEntry").pack(fill=X, pady=(0, 6))
-
-        tb.Checkbutton(right, text=tr("config.act_auto"),
-                       variable=self._act_auto_var, bootstyle="warning").pack(anchor=W, pady=(0, 3))
-        tb.Checkbutton(right, text=tr("config.act_strip_md"),
-                       variable=self._act_strip_md_var, bootstyle="warning").pack(anchor=W, pady=(0, 6))
-
-        self._title(right, tr("config.act_prompt"), pady=(0, 2))
-        self._act_prompt_txt = tk.Text(
-            right, height=3, wrap=tk.WORD, font=(UI_FONT, 9),
-            bg=_FM_CARD, fg=_FM_TEXT, insertbackground=_FM_ACCENT,
-            relief="flat", highlightthickness=1, highlightbackground=_FM_BORDER, padx=6, pady=6,
-        )
-        self._act_prompt_txt.pack(fill=BOTH, expand=True, pady=(0, 8))
-
-        act_btns = tk.Frame(right, bg=_FM_BG)
-        act_btns.pack(fill=X)
-        tb.Button(act_btns, text=tr("config.act_import"), style="Escriba.TButton",
-                  command=self._import_actions).pack(side=LEFT, padx=(0, 4))
-        tb.Button(act_btns, text=tr("config.act_export"), style="Escriba.TButton",
-                  command=self._export_actions).pack(side=LEFT)
-        tb.Button(act_btns, text=tr("config.act_save"), style="Escriba.TButton",
-                  command=self._save_visual_actions).pack(side=RIGHT)
-
-        self._refresh_actions_listbox()
-
-    def _refresh_actions_listbox(self):
-        self._act_listbox.delete(0, tk.END)
-        for a in self._edited_actions:
-            self._act_listbox.insert(tk.END, a["label"])
-        if 0 <= self._selected_action_idx < len(self._edited_actions):
-            self._act_listbox.selection_set(self._selected_action_idx)
-            self._load_action_fields(self._selected_action_idx)
-
-    def _load_action_fields(self, idx: int):
-        if not (0 <= idx < len(self._edited_actions)):
-            return
-        a = self._edited_actions[idx]
-        mode_labels = _mode_labels()
-        self._act_label_var.set(a.get("label", ""))
-        self._act_section_var.set(a.get("section", ""))
-        self._act_shortcut_var.set(a.get("shortcut", ""))
-        mode_key = a.get("mode", "selection") or "selection"
-        self._act_mode_var.set(mode_labels.get(mode_key, mode_labels["selection"]))
-        temp = a.get("temperature")
-        self._act_temp_var.set("" if temp is None else str(temp))
-        self._act_model_var.set(a.get("model", ""))
-        self._act_apps_var.set(", ".join(a.get("apps", [])))
-        self._act_auto_var.set(bool(a.get("auto_replace", False)))
-        self._act_strip_md_var.set(bool(a.get("strip_markdown", False)))
-        self._act_prompt_txt.delete("1.0", tk.END)
-        self._act_prompt_txt.insert("1.0", a.get("prompt", ""))
-
-    def _commit_current_action(self) -> bool:
-        idx = self._selected_action_idx
-        if not (0 <= idx < len(self._edited_actions)):
-            return False
-        cur = self._edited_actions[idx]
-        before = dict(cur)
-
-        cur["label"] = self._act_label_var.get().strip() or cur["label"]
-        cur["section"] = self._act_section_var.get().strip() or tr("actions.default_section")
-        cur["shortcut"] = self._act_shortcut_var.get().strip()
-        if self._act_auto_var.get():
-            cur["auto_replace"] = True
-        else:
-            cur.pop("auto_replace", None)
-        if self._act_strip_md_var.get():
-            cur["strip_markdown"] = True
-        else:
-            cur.pop("strip_markdown", None)
-        cur["prompt"] = self._act_prompt_txt.get("1.0", "end-1c").strip() or cur["prompt"]
-
-        label_to_mode = {v: k for k, v in _mode_labels().items()}
-        mode = label_to_mode.get(self._act_mode_var.get(), "selection")
-        if mode == "selection":
-            cur.pop("mode", None)
-        else:
-            cur["mode"] = mode
-
-        raw_temp = self._act_temp_var.get().strip()
-        if raw_temp:
-            try:
-                cur["temperature"] = round(float(raw_temp), 2)
-            except ValueError:
-                cur["temperature"] = raw_temp
-        else:
-            cur.pop("temperature", None)
-
-        model = self._act_model_var.get().strip()
-        if model:
-            cur["model"] = model
-        else:
-            cur.pop("model", None)
-
-        apps = [p.strip().lower() for p in self._act_apps_var.get().split(",") if p.strip()]
-        if apps:
-            cur["apps"] = apps
-        else:
-            cur.pop("apps", None)
-
-        changed = cur != before
-        if changed:
-            self._actions_dirty = True
-        return changed
-
-    def _on_action_select(self, event):
-        sel = self._act_listbox.curselection()
-        if not sel:
-            return
-        self._commit_current_action()
-        self._selected_action_idx = sel[0]
-        self._load_action_fields(self._selected_action_idx)
-
-    def _act_add(self):
-        self._commit_current_action()
-        self._edited_actions.append({
-            "label": tr("config.act_new_label"),
-            "prompt": tr("config.act_new_prompt"),
-            "section": tr("actions.custom_section"),
-            "bootstyle": "info-outline",
-            "shortcut": "",
-            "auto_replace": False,
-        })
-        self._actions_dirty = True
-        self._selected_action_idx = len(self._edited_actions) - 1
-        self._refresh_actions_listbox()
-
-    def _act_move(self, delta: int):
-        idx = self._selected_action_idx
-        new_idx = idx + delta
-        if not (0 <= idx < len(self._edited_actions) and 0 <= new_idx < len(self._edited_actions)):
-            return
-        self._commit_current_action()
-        self._edited_actions[idx], self._edited_actions[new_idx] = (
-            self._edited_actions[new_idx], self._edited_actions[idx]
-        )
-        self._actions_dirty = True
-        self._selected_action_idx = new_idx
-        self._refresh_actions_listbox()
-
-    def _act_delete(self):
-        if len(self._edited_actions) <= 1:
-            self._status(tr("config.act_min_one"), _WARN)
-            return
-        idx = self._selected_action_idx
-        if 0 <= idx < len(self._edited_actions):
-            self._edited_actions.pop(idx)
-            self._actions_dirty = True
-            self._selected_action_idx = min(idx, len(self._edited_actions) - 1)
-            self._refresh_actions_listbox()
-
-    def _import_actions(self):
-        path = filedialog.askopenfilename(
-            parent=self.window,
-            title=tr("config.act_import_title"),
-            filetypes=[("JSON", "*.json"), (tr("config.all_files"), "*.*")],
-        )
-        if not path:
-            return
-        try:
-            imported, warnings = import_actions(path)
-            self._edited_actions = imported
-            self._selected_action_idx = 0
-            self._actions_dirty = True
-            self._refresh_actions_listbox()
-            msg = tr("config.act_imported", count=len(imported))
-            self._status(msg if not warnings else f"⚠️ {msg} ({warnings[0]})",
-                         _WARN if warnings else _FM_ACCENT_TEXT)
-        except Exception as e:
-            self._status(tr("config.act_import_err", error=e), _FM_DANGER)
-
-    def _export_actions(self):
-        self._commit_current_action()
-        path = filedialog.asksaveasfilename(
-            parent=self.window,
-            title=tr("config.act_export_title"),
-            defaultextension=".json",
-            initialfile="escriba-acciones.json",
-            filetypes=[("JSON", "*.json")],
-        )
-        if not path:
-            return
-        try:
-            export_actions(path, self._edited_actions)
-            self._status(tr("config.act_exported", file=os.path.basename(path)), _FM_ACCENT_TEXT)
-        except Exception as e:
-            self._status(tr("config.act_export_err", error=e), _FM_DANGER)
-
-    def _save_visual_actions(self):
-        self._commit_current_action()
-        try:
-            warnings = save_actions(self._edited_actions)
-            self._edited_actions, _ = load_actions()
-            self._actions_dirty = False
-            self._refresh_actions_listbox()
-            if warnings:
-                self._status(tr("config.act_saved_warn", warning=warnings[0]), _WARN)
-            else:
-                self._status(tr("config.act_saved"), _FM_ACCENT_TEXT)
-        except Exception as e:
-            self._status(tr("config.act_save_err", error=e), _FM_DANGER)
 
     def _build_general_tab(self, tab):
         lang_row = tk.Frame(tab, bg=_FM_BG)
@@ -763,360 +496,6 @@ class ConfigWindow:
         self._status(tr("config.alt_models_ok", count=len(models)), _FM_ACCENT_TEXT)
 
     # ── Acciones ────────────────────────────────────────────
-    def _edit_actions(self):
-        try:
-            path = write_defaults()
-            open_in_editor(path)
-            self._status(tr("config.editing_actions", path=path), _FM_ACCENT_TEXT)
-        except Exception as e:
-            self._status(tr("config.open_actions_err", error=e), _FM_DANGER)
-
-    def _reset_actions(self):
-        if not messagebox.askyesno(
-            APP_NAME, tr("config.reset_confirm"), parent=self.window):
-            return
-        try:
-            write_defaults(overwrite=True)
-            self._edited_actions, _ = load_actions()
-            self._actions_dirty = False
-            self._selected_action_idx = 0 if self._edited_actions else -1
-            self._refresh_actions_listbox()
-            self._status(tr("config.reset_ok"), _FM_ACCENT_TEXT)
-        except Exception as e:
-            self._status(tr("config.reset_err", error=e), _FM_DANGER)
-
-    # ── Programas portables / personalizados del lanzador ───
-    def _open_custom_apps_dialog(self):
-        dlg = tb.Toplevel(self.window or self.app.root)
-        dlg.title(tr("launcher.custom_title", app=APP_NAME))
-        dlg.resizable(False, False)
-        dlg.attributes("-topmost", True)
-        apply_dark_style(dlg)
-        center_window(dlg, 520, 500)
-
-        frame = tk.Frame(dlg, bg=_FM_BG, padx=18, pady=14)
-        frame.pack(fill=BOTH, expand=True)
-
-        tk.Label(
-            frame, text=tr("launcher.custom_hint"), font=(UI_FONT, 8),
-            bg=_FM_BG, fg=_FM_MUTED, wraplength=scaled(dlg, 470), justify=LEFT,
-        ).pack(anchor=W, pady=(0, 10))
-
-        raw = ConfigManager.get("launcher_custom_apps", []) or []
-        items: list[dict] = [dict(a) for a in raw if isinstance(a, dict) and a.get("name") and a.get("target")]
-
-        list_frame = tk.Frame(frame, bg=_FM_BG)
-        listbox = tk.Listbox(
-            list_frame, height=5, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
-            selectforeground=_FM_ACCENT_FG, font=(UI_FONT, 9), relief="flat",
-            highlightthickness=1, highlightbackground=_FM_BORDER, activestyle="none",
-        )
-        listbox.pack(side=LEFT, fill=BOTH, expand=True)
-        sb = tb.Scrollbar(list_frame, orient="vertical", command=listbox.yview,
-                          style="Escriba.Vertical.TScrollbar")
-        sb.pack(side=RIGHT, fill=Y)
-        listbox.configure(yscrollcommand=sb.set)
-
-        name_var = tk.StringVar()
-        path_var = tk.StringVar()
-        args_var = tk.StringVar()
-        status_var = tk.StringVar()
-
-        def _refresh_list():
-            listbox.delete(0, tk.END)
-            for it in items:
-                listbox.insert(tk.END, f"◆  {it['name']}  —  {it['target']}")
-
-        def _persist():
-            ConfigManager.set("launcher_custom_apps", items)
-
-        def _browse():
-            ftypes = [
-                (tr("launcher.custom_executables"), "*.exe *.bat *.cmd *.lnk *.app"),
-                (tr("config.all_files"), "*.*"),
-            ]
-            chosen = filedialog.askopenfilename(
-                parent=dlg,
-                title=tr("launcher.custom_browse_title"),
-                filetypes=ftypes,
-            )
-            if not chosen:
-                return
-            path_var.set(chosen)
-            if not name_var.get().strip():
-                stem = os.path.splitext(os.path.basename(chosen))[0]
-                name_var.set(stem)
-
-        def _add():
-            name = name_var.get().strip()
-            target = path_var.get().strip().strip('"')
-            args = args_var.get().strip()
-            if not name or not target:
-                status_var.set(tr("launcher.custom_need_fields"))
-                return
-            entry = {"name": name, "target": target}
-            if args:
-                entry["args"] = args
-            items[:] = [it for it in items if it["name"].lower() != name.lower()]
-            items.append(entry)
-            _persist()
-            _refresh_list()
-            name_var.set("")
-            path_var.set("")
-            args_var.set("")
-            status_var.set(tr("launcher.custom_added", name=name))
-
-        def _remove():
-            sel = listbox.curselection()
-            if not sel:
-                return
-            idx = sel[0]
-            if 0 <= idx < len(items):
-                items.pop(idx)
-                _persist()
-                _refresh_list()
-                status_var.set(tr("launcher.custom_removed"))
-
-        btns = tk.Frame(frame, bg=_FM_BG)
-        btns.pack(side=BOTTOM, fill=X)
-        tb.Button(btns, text=tr("launcher.custom_remove"), style="Escriba.TButton",
-                  command=_remove).pack(side=LEFT)
-        tb.Button(btns, text=tr("common.close"), style="Escriba.TButton",
-                  command=dlg.destroy).pack(side=RIGHT, padx=(6, 0))
-        tb.Button(btns, text=tr("launcher.custom_add"), bootstyle="warning",
-                  command=_add).pack(side=RIGHT)
-
-        tk.Label(frame, textvariable=status_var, font=(UI_FONT, 8),
-                 bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(side=BOTTOM, anchor=W, pady=(0, 6))
-
-        form = tk.Frame(frame, bg=_FM_BG)
-        form.pack(side=BOTTOM, fill=X, pady=(0, 8))
-
-        tk.Label(form, text=tr("launcher.custom_name"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
-        tb.Entry(form, textvariable=name_var, font=(UI_FONT, 9),
-                 style="Escriba.TEntry").pack(fill=X, ipady=2, pady=(2, 6))
-
-        tk.Label(form, text=tr("launcher.custom_path"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
-        path_row = tk.Frame(form, bg=_FM_BG)
-        path_row.pack(fill=X, pady=(2, 6))
-        tb.Entry(path_row, textvariable=path_var, font=(MONO_FONT, 9),
-                 style="Escriba.TEntry").pack(side=LEFT, fill=X, expand=True, ipady=2, padx=(0, 6))
-        tb.Button(path_row, text=tr("launcher.custom_browse"), style="Escriba.TButton",
-                  command=_browse).pack(side=RIGHT, ipady=1)
-
-        tk.Label(form, text=tr("launcher.custom_args"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_MUTED).pack(anchor=W)
-        tb.Entry(form, textvariable=args_var, font=(MONO_FONT, 9),
-                 style="Escriba.TEntry").pack(fill=X, ipady=2, pady=(2, 6))
-
-        list_frame.pack(fill=BOTH, expand=True, pady=(0, 10))
-
-        _refresh_list()
-        dlg.bind("<Escape>", lambda e: dlg.destroy())
-        dlg.grab_set()
-
-    # ── Carpetas favoritas del lanzador ─────────────────────
-    def _open_folders_dialog(self):
-        dlg = tb.Toplevel(self.window or self.app.root)
-        dlg.title(tr("launcher.folder_title", app=APP_NAME))
-        dlg.resizable(False, False)
-        dlg.attributes("-topmost", True)
-        apply_dark_style(dlg)
-        center_window(dlg, 560, 580)
-
-        frame = tk.Frame(dlg, bg=_FM_BG, padx=18, pady=14)
-        frame.pack(fill=BOTH, expand=True)
-
-        tk.Label(
-            frame, text=tr("launcher.folder_hint"), font=(UI_FONT, 8),
-            bg=_FM_BG, fg=_FM_MUTED, wraplength=scaled(dlg, 510), justify=LEFT,
-        ).pack(anchor=W, pady=(0, 10))
-
-        mode_options = [
-            ("explorer", tr("launcher.folder_opt_explorer")),
-            ("terminal", tr("launcher.folder_opt_terminal")),
-            ("vscode", tr("launcher.folder_opt_vscode")),
-            ("zed", tr("launcher.folder_opt_zed")),
-            ("custom", tr("launcher.folder_opt_custom")),
-        ]
-        editor_options = [
-            ("vscode", tr("launcher.folder_opt_vscode")),
-            ("zed", tr("launcher.folder_opt_zed")),
-            ("custom", tr("launcher.folder_opt_custom")),
-        ]
-        id_to_lbl = dict(mode_options)
-        lbl_to_id = {v: k for k, v in mode_options}
-
-        raw = ConfigManager.get("launcher_folders", []) or []
-        items: list[dict] = [
-            dict(f) for f in raw if isinstance(f, dict) and f.get("name") and f.get("path")
-        ]
-
-        list_frame = tk.Frame(frame, bg=_FM_BG)
-        listbox = tk.Listbox(
-            list_frame, height=5, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
-            selectforeground=_FM_ACCENT_FG, font=(UI_FONT, 9), relief="flat",
-            highlightthickness=1, highlightbackground=_FM_BORDER, activestyle="none",
-        )
-        listbox.pack(side=LEFT, fill=BOTH, expand=True)
-        sb = tb.Scrollbar(list_frame, orient="vertical", command=listbox.yview,
-                          style="Escriba.Vertical.TScrollbar")
-        sb.pack(side=RIGHT, fill=Y)
-        listbox.configure(yscrollcommand=sb.set)
-
-        name_var = tk.StringVar()
-        path_var = tk.StringVar()
-        open_with_var = tk.StringVar(value=id_to_lbl["explorer"])
-        cur_editor = str(ConfigManager.get("launcher_folder_editor", "vscode") or "vscode")
-        editor_var = tk.StringVar(value=id_to_lbl.get(cur_editor, id_to_lbl["vscode"]))
-        custom_editor_var = tk.StringVar(
-            value=str(ConfigManager.get("launcher_folder_custom_editor", "") or "")
-        )
-        status_var = tk.StringVar()
-
-        def _refresh_list():
-            listbox.delete(0, tk.END)
-            for it in items:
-                m_lbl = id_to_lbl.get(it.get("open_with", "explorer"), id_to_lbl["explorer"])
-                listbox.insert(tk.END, f"▣  {it['name']}  [{m_lbl}]  —  {it['path']}")
-
-        def _persist():
-            ConfigManager.set("launcher_folders", items)
-            ConfigManager.set("launcher_folder_editor", lbl_to_id.get(editor_var.get(), "vscode"))
-            ConfigManager.set("launcher_folder_custom_editor", custom_editor_var.get().strip())
-
-        def _browse_folder():
-            chosen = filedialog.askdirectory(
-                parent=dlg,
-                title=tr("launcher.folder_browse_title"),
-            )
-            if not chosen:
-                return
-            path_var.set(os.path.normpath(chosen))
-            if not name_var.get().strip():
-                base = os.path.basename(os.path.normpath(chosen))
-                if base:
-                    name_var.set(base)
-
-        def _browse_editor():
-            ftypes = [
-                (tr("launcher.custom_executables"), "*.exe *.bat *.cmd *.lnk *.app"),
-                (tr("config.all_files"), "*.*"),
-            ]
-            chosen = filedialog.askopenfilename(
-                parent=dlg,
-                title=tr("launcher.custom_browse_title"),
-                filetypes=ftypes,
-            )
-            if chosen:
-                custom_editor_var.set(chosen)
-                _persist()
-
-        def _add():
-            name = name_var.get().strip()
-            path = path_var.get().strip().strip('"')
-            if not name or not path:
-                status_var.set(tr("launcher.folder_need_fields"))
-                return
-            mode_id = lbl_to_id.get(open_with_var.get(), "explorer")
-            entry = {"name": name, "path": path, "open_with": mode_id}
-            if mode_id == "custom" and custom_editor_var.get().strip():
-                entry["custom_cmd"] = custom_editor_var.get().strip()
-            items[:] = [it for it in items if it["name"].lower() != name.lower()]
-            items.append(entry)
-            _persist()
-            _refresh_list()
-            name_var.set("")
-            path_var.set("")
-            status_var.set(tr("launcher.folder_added", name=name))
-
-        def _remove():
-            sel = listbox.curselection()
-            if not sel:
-                return
-            idx = sel[0]
-            if 0 <= idx < len(items):
-                items.pop(idx)
-                _persist()
-                _refresh_list()
-                status_var.set(tr("launcher.folder_removed"))
-
-        def _close():
-            _persist()
-            dlg.destroy()
-
-        btns = tk.Frame(frame, bg=_FM_BG)
-        btns.pack(side=BOTTOM, fill=X)
-        tb.Button(btns, text=tr("launcher.custom_remove"), style="Escriba.TButton",
-                  command=_remove).pack(side=LEFT)
-        tb.Button(btns, text=tr("common.close"), style="Escriba.TButton",
-                  command=_close).pack(side=RIGHT, padx=(6, 0))
-        tb.Button(btns, text=tr("launcher.custom_add"), bootstyle="warning",
-                  command=_add).pack(side=RIGHT)
-
-        tk.Label(frame, textvariable=status_var, font=(UI_FONT, 8),
-                 bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(side=BOTTOM, anchor=W, pady=(0, 6))
-
-        form = tk.Frame(frame, bg=_FM_BG)
-        form.pack(side=BOTTOM, fill=X, pady=(0, 8))
-
-        tk.Label(form, text=tr("launcher.folder_name"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
-        tb.Entry(form, textvariable=name_var, font=(UI_FONT, 9),
-                 style="Escriba.TEntry").pack(fill=X, ipady=2, pady=(2, 6))
-
-        tk.Label(form, text=tr("launcher.folder_path"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
-        path_row = tk.Frame(form, bg=_FM_BG)
-        path_row.pack(fill=X, pady=(2, 6))
-        tb.Entry(path_row, textvariable=path_var, font=(MONO_FONT, 9),
-                 style="Escriba.TEntry").pack(side=LEFT, fill=X, expand=True, ipady=2, padx=(0, 6))
-        tb.Button(path_row, text=tr("launcher.custom_browse"), style="Escriba.TButton",
-                  command=_browse_folder).pack(side=RIGHT, ipady=1)
-
-        opts_row = tk.Frame(form, bg=_FM_BG)
-        opts_row.pack(fill=X, pady=(2, 6))
-        left_col = tk.Frame(opts_row, bg=_FM_BG)
-        left_col.pack(side=LEFT, fill=X, expand=True, padx=(0, 8))
-        tk.Label(left_col, text=tr("launcher.folder_open_with"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
-        tb.Combobox(
-            left_col, textvariable=open_with_var,
-            values=[lbl for _, lbl in mode_options],
-            state="readonly", style="Escriba.TCombobox", font=(UI_FONT, 9),
-        ).pack(fill=X, pady=(2, 0))
-
-        right_col = tk.Frame(opts_row, bg=_FM_BG)
-        right_col.pack(side=RIGHT, fill=X, expand=True)
-        tk.Label(right_col, text=tr("launcher.folder_editor_label"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W)
-        ed_combo = tb.Combobox(
-            right_col, textvariable=editor_var,
-            values=[lbl for _, lbl in editor_options],
-            state="readonly", style="Escriba.TCombobox", font=(UI_FONT, 9),
-        )
-        ed_combo.pack(fill=X, pady=(2, 0))
-        ed_combo.bind("<<ComboboxSelected>>", lambda e: _persist())
-
-        tk.Label(form, text=tr("launcher.folder_custom_editor"), font=(UI_FONT, 8, "bold"),
-                 bg=_FM_BG, fg=_FM_MUTED).pack(anchor=W)
-        ed_row = tk.Frame(form, bg=_FM_BG)
-        ed_row.pack(fill=X, pady=(2, 4))
-        tb.Entry(ed_row, textvariable=custom_editor_var, font=(MONO_FONT, 9),
-                 style="Escriba.TEntry").pack(side=LEFT, fill=X, expand=True, ipady=2, padx=(0, 6))
-        tb.Button(ed_row, text=tr("launcher.custom_browse"), style="Escriba.TButton",
-                  command=_browse_editor).pack(side=RIGHT, ipady=1)
-
-        list_frame.pack(fill=BOTH, expand=True, pady=(0, 10))
-
-        _refresh_list()
-        dlg.bind("<Escape>", lambda e: _close())
-        dlg.protocol("WM_DELETE_WINDOW", _close)
-        dlg.grab_set()
-
-    # ── Actualizaciones ─────────────────────────────────────
     def _check_updates(self):
         self._status(tr("config.checking_updates"))
         self.check_update_btn.configure(state="disabled")
@@ -1174,30 +553,23 @@ class ConfigWindow:
             self.app.on_language_changed()
 
         prev_hotkey = ConfigManager.get("hotkey") or DEFAULT_HOTKEY
-        new_hotkey = self.hotkey_var.get().strip() or DEFAULT_HOTKEY
         prev_repeat = ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY) or ""
-        new_repeat = self.repeat_hotkey_var.get().strip()
-        if new_repeat and new_repeat.lower() == new_hotkey.lower():
-            new_repeat = ""
-            note += tr("config.repeat_conflict")
         prev_launcher = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
         if prev_launcher is None:
             prev_launcher = DEFAULT_LAUNCHER_HOTKEY
         prev_launcher = str(prev_launcher).strip()
-        new_launcher = self.launcher_hotkey_var.get().strip()
-        if new_launcher and new_launcher.lower() in {new_hotkey.lower(), new_repeat.lower()}:
-            new_launcher = ""
-            note += tr("config.launcher_conflict")
         prev_capture = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
         if prev_capture is None:
             prev_capture = DEFAULT_CAPTURE_HOTKEY
         prev_capture = str(prev_capture).strip()
-        new_capture = self.capture_hotkey_var.get().strip()
-        if new_capture and new_capture.lower() in {
-            new_hotkey.lower(), new_repeat.lower(), new_launcher.lower()
-        }:
-            new_capture = ""
-            note += tr("config.capture_conflict")
+
+        new_hotkey, new_repeat, new_launcher, new_capture, conflict_note = resolve_hotkey_conflicts(
+            self.hotkey_var.get(),
+            self.repeat_hotkey_var.get(),
+            self.launcher_hotkey_var.get(),
+            self.capture_hotkey_var.get(),
+        )
+        note += conflict_note
         after_lbl_to_id = {lbl: cid for cid, lbl in self._capture_after_map}
         new_capture_after = after_lbl_to_id.get(self.capture_after_var.get(), DEFAULT_CAPTURE_ACTION)
 

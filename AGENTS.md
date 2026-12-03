@@ -81,7 +81,9 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `ui_capture.py` | `save_image_dialog`, `ScreenCaptureOverlay` (selección de región) y `CaptureQuickBar` (acciones rápidas post-captura; re-exporta `capture_engine.py` por compatibilidad). |
 | `ui_editor.py` | `ImageEditorWindow`: editor de anotaciones estilo Greenshot (flechas, figuras, pasos, texto, desenfoque, recorte, deshacer/rehacer, zoom, copiar/guardar). |
 | `ui_result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
-| `ui_config.py` | `ConfigWindow` con pestañas Gemini / Proveedor alternativo / Acciones (editor visual con `apps` + importar/exportar) / General (atajos, lanzador, captura, `rich_paste`, `persist_history`). |
+| `ui_config.py` | `ConfigWindow` (ventana contenedora, pestañas Gemini / Alternativo / General, validación de conflictos `resolve_hotkey_conflicts` y guardado atómico). |
+| `ui_config_actions.py` | `ActionsTabMixin`: pestaña y editor visual de acciones de IA (lista, formulario con `apps`, importar/exportar, abrir/restablecer `actions.json`). |
+| `ui_config_dialogs.py` | `LauncherDialogsMixin`: diálogos secundarios de gestión de apps portables/personalizadas y carpetas favoritas del lanzador. |
 | `tray.py` | `TrayIconManager` — ícono, menú (lanzador, captura, editor de imágenes, historial, configuración) y tooltip dinámico en la bandeja del sistema via `pystray`. |
 | `startup.py` | (Windows) `StartupManager` — registro/desregistro en `HKCU\...\Run` para auto-inicio. |
 | `Escriba.spec` | Configuración PyInstaller. Windows: `dist\Escriba.exe`, macOS: `dist/Escriba.app`, Linux: `dist/Escriba`. |
@@ -252,7 +254,9 @@ escriba/
 ├── ui_capture.py       # Captura de pantalla (ScreenCaptureOverlay) y barra rápida
 ├── ui_editor.py        # Editor de anotaciones de imágenes (ImageEditorWindow)
 ├── ui_result.py        # Ventana de resultados: streaming, diff, Markdown y ajuste
-├── ui_config.py        # Configuración por pestañas y editor visual de acciones
+├── ui_config.py        # Configuración por pestañas, validación y guardado atómico
+├── ui_config_actions.py # Editor visual de acciones IA (ActionsTabMixin)
+├── ui_config_dialogs.py # Diálogos de apps portables y carpetas favoritas (LauncherDialogsMixin)
 ├── tests/              # Suite automatizada con pytest (lógica + Tk)
 ├── tools/
 │   ├── capturas.py     # Generación automática de capturas para documentación
