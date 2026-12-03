@@ -8,7 +8,7 @@
 2. **Lanzador universal** (`launcher_hotkey`, por defecto `Alt+Space`): búsqueda difusa de apps instaladas y portables, carpetas favoritas, historial de portapapeles (`cb`), calculadora, conversores (unidades, colores, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), comandos del sistema e IA instantánea (`?`, `cmd`, `tr`, `clip`).
 3. **Captura y editor de pantalla** (`capture_hotkey`, por defecto `Alt+PrintScreen`): captura de región con barra rápida y editor de anotaciones estilo Greenshot (flechas, figuras, pasos numerados, texto, desenfoque, recorte, copia o guardado), además de poder abrir el editor vacío desde la bandeja.
 
-- **Versión:** `APP_VERSION` en `src/escriba/core/constants.py` (fuente única de verdad; actualmente `1.5.6`)
+- **Versión:** `APP_VERSION` en `src/escriba/core/constants.py` (fuente única de verdad; actualmente `1.6.0`)
 - **Plataformas:** Windows (`ctypes.windll`, `winreg`, `RegisterHotKey`), macOS (`pynput`, PyObjC) y Linux X11/Wayland (`pynput`, `xdotool`, `xclip`, respaldo `wtype`/`wl-copy`/`wl-paste`). Todo lo dependiente del sistema pasa por el paquete `escriba.plataforma`.
 - **Atajos globales:** Configurables desde Configuración (`hotkey`, `repeat_hotkey`, `launcher_hotkey`, `capture_hotkey`).
 
