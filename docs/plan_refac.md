@@ -238,7 +238,7 @@ escriba/
 - [x] `constants.py`: `BASE_DIR` (raíz del repo en desarrollo), `RESOURCE_DIR` (`assets/` en desarrollo, `_MEIPASS` en el EXE) y `MAIN_SCRIPT` para el inicio automático en desarrollo (Windows, macOS y Linux).
 - [x] `pyproject.toml` (`pythonpath = ["src"]`), `tests/conftest.py`, `tools/capturas.py`, `.vscode/settings.json`, `AGENTS.md` y ambos README.
 - [x] Verificado en Windows: `ruff check .`, `pytest` completo (incluido `tests/test_ui.py`) y `dist\Escriba.exe` compilado y arrancando.
-- [ ] Validar `Escriba.app` y el binario Linux en la CI.
+- [x] Validar `Escriba.app` y el binario Linux en la CI (tests y builds en verde en Windows, macOS y Ubuntu).
 
 ### Resultado obtenido
 - La raíz del repositorio pasa de 30 archivos `.py` sueltos a ninguno: todo el código vive en `src/escriba/` agrupado por responsabilidad.
@@ -288,7 +288,7 @@ No se dividen (tamaño justificado): `core/i18n.py` (casi todo es el diccionario
 - [x] Test nuevo `test_launcher_execute_item_dispatch_table` (todos los tipos apuntan a un manejador existente, lo desconocido se lanza como app, `json` válido/ inválido y calculadora). Parches de `generate_text`/`threading.Thread` movidos a `escriba.launcher.inline_ai` en `tests/test_ui.py` y `tools/capturas.py`.
 - [x] Corregido de paso un fallo previo de `tools/capturas.py`: el `generate_text` simulado devolvía 3 valores en lugar de 2, y la captura `lanzador-ia.png` mostraba «Error de IA: too many values to unpack».
 
-**Resultado:** `window.py` pasa de 990 a 840 líneas (`inline_ai.py`: 196). Métodos movidos idénticos por AST salvo los dos cambios indicados; `ruff`, `pytest` (336 lógica + 50 UI), capturas y `dist\Escriba.exe` correctos. Pendiente: regenerar `docs/capturas/lanzador-ia.png` (ES/EN) desde el artefacto «capturas» de la CI.
+**Resultado:** `window.py` pasa de 990 a 840 líneas (`inline_ai.py`: 196). Métodos movidos idénticos por AST salvo los dos cambios indicados; `ruff`, `pytest` (336 lógica + 50 UI), capturas y `dist\Escriba.exe` correctos. `docs/capturas/lanzador-ia.png` y `docs/capturas/en/launcher-ai.png` regeneradas desde el artefacto «capturas» de la CI, que ahora sale en ES y EN.
 
 ### 10.4 — Separar pestañas de `ui/settings.py`
 - [x] `ui/settings_ai.py` → `AiTabMixin`: pestaña «IA» (proveedor principal y respaldo, Gemini y proveedor alternativo; en la UI actual son una sola pestaña) y la carga de modelos en segundo plano.
