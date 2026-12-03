@@ -344,7 +344,7 @@ AI_LANGUAGE_INSTRUCTIONS = {
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "es": {
-        "app.subtitle": "Asistente de Texto con IA",
+        "app.subtitle": "Suite de Productividad con IA",
         "app.already_running": "{app} ya está ejecutándose en la bandeja del sistema.",
         "wayland.warning": "⚠️ Sesión Wayland detectada.\nInstala {missing} para portapapeles y pegado nativo en Wayland.",
         "wayland.and": " y ",
@@ -385,7 +385,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "common.shortcut_label": "Atajo: ",
         "about.title": "Acerca de {app}",
         "about.version": "Versión {version}",
-        "about.desc": "Asistente de texto con IA: selecciona texto en cualquier aplicación y pulsa el atajo para reescribir, traducir, resumir y más.",
+        "about.desc": "Suite de productividad con IA: transforma texto en cualquier aplicación, lanza apps y utilidades, y captura o anota tu pantalla.",
         "about.author": "Autor: ",
         "menu.not_configured": "Configura un proveedor de IA antes de usar Escriba.",
         "menu.open_config": "Abrir configuración",
@@ -717,7 +717,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "editor.step_reset": "Contador de pasos reiniciado a 1.",
     },
     "en": {
-        "app.subtitle": "AI Text Assistant",
+        "app.subtitle": "AI Productivity Suite",
         "app.already_running": "{app} is already running in the system tray.",
         "wayland.warning": "⚠️ Wayland session detected.\nInstall {missing} for native clipboard and paste on Wayland.",
         "wayland.and": " and ",
@@ -758,7 +758,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "common.shortcut_label": "Shortcut: ",
         "about.title": "About {app}",
         "about.version": "Version {version}",
-        "about.desc": "AI text assistant: select text in any application and press the shortcut to rewrite, translate, summarize, and more.",
+        "about.desc": "AI productivity suite: transform text in any app, launch apps and utilities, and capture or annotate your screen.",
         "about.author": "Author: ",
         "menu.not_configured": "Configure an AI provider before using Escriba.",
         "menu.open_config": "Open settings",

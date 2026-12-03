@@ -2,7 +2,7 @@
 
 # ⚡ Escriba
 
-**AI writing assistant for Windows, macOS, and Linux, built right into your workflow.**
+**AI productivity suite for Windows, macOS, and Linux: in-place AI text tools, universal launcher, and screen capture in one app.**
 
 [![Tests & Build](https://github.com/cgarciagl/escriba/actions/workflows/tests.yml/badge.svg)](https://github.com/cgarciagl/escriba/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/cgarciagl/escriba?color=f59e0b&label=Release)](https://github.com/cgarciagl/escriba/releases/latest)
@@ -17,9 +17,9 @@
 
 ## ✨ What is Escriba?
 
-**Escriba is an AI writing assistant that lives wherever you type.** Instead of copying text into a chatbot, switching tabs and pasting the answer back, you select text in *any* application, press one shortcut, pick an action, and the improved text replaces your selection in place.
+**Escriba is an AI productivity suite that lives in your system tray.** It brings together three everyday tools in a single lightweight cross-platform app: in-place AI text transformations, a universal launcher with built-in utilities, and a screen capture tool with an annotation editor.
 
-It runs quietly in the system tray (menu bar on macOS) and works in your email client, browser, IDE, chat apps, office suite — anything with a text field. No plugins, no per-app integrations.
+It runs quietly in the system tray (menu bar on macOS) and works across any application — email, browser, IDE, chat apps, office suite — with no plugins or per-app integrations.
 
 | 🖊️ **Transform** | 🚀 **Launch** | 📸 **Capture** |
 | :--- | :--- | :--- |

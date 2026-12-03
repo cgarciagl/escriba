@@ -1,8 +1,9 @@
 """
-Escriba - Asistente de Texto con IA para Windows, macOS y Linux v1.5.5
-==================================================================
-Hotkey: Win+Alt+E en Windows (RegisterHotKey, ver hotkey.py) y Ctrl+Cmd+E en
-macOS (ver macos.py). Lo dependiente del sistema se accede vía plataforma.py.
+Escriba - Suite de Productividad con IA para Windows, macOS y Linux
+===================================================================
+Asistente de texto con IA, lanzador universal y captura/editor de pantalla.
+Atajos configurables vía plataforma.py (hotkey.py en Windows, macos.py en
+macOS, linux_platform.py en Linux).
 
 Stack: ttkbootstrap, pystray, Pillow, pyperclip, ctypes, requests
 """

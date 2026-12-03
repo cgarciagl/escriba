@@ -2,7 +2,7 @@
 
 # ⚡ Escriba
 
-**Asistente de texto con IA para Windows, macOS y Linux, integrado en tu flujo de escritura.**
+**Suite de productividad con IA para Windows, macOS y Linux: texto con IA, lanzador universal y capturas de pantalla en un solo lugar.**
 
 [![Tests & Build](https://github.com/cgarciagl/escriba/actions/workflows/tests.yml/badge.svg)](https://github.com/cgarciagl/escriba/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/cgarciagl/escriba?color=f59e0b&label=Release)](https://github.com/cgarciagl/escriba/releases/latest)
@@ -17,9 +17,9 @@
 
 ## ✨ ¿Qué es Escriba?
 
-**Escriba es un asistente de escritura con IA que vive donde tú escribes.** En lugar de copiar texto a un chatbot, cambiar de pestaña y volver a pegar la respuesta, seleccionas texto en *cualquier* aplicación, pulsas un atajo, eliges una acción y el texto mejorado sustituye tu selección en el sitio.
+**Escriba es una suite de productividad con IA que vive en tu bandeja del sistema.** Combina tres herramientas cotidianas en una sola aplicación ligera y multiplataforma: transformación de texto con IA en el sitio, un lanzador universal con utilidades integradas y un capturador de pantalla con editor de anotaciones.
 
-Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y funciona en tu cliente de correo, navegador, IDE, chats, suite ofimática… en cualquier campo de texto. Sin plugins ni integraciones por aplicación.
+Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y funciona sobre cualquier aplicación — correo, navegador, IDE, chats, suite ofimática — sin plugins ni integraciones por aplicación.
 
 | 🖊️ **Transformar** | 🚀 **Lanzar** | 📸 **Capturar** |
 | :--- | :--- | :--- |
