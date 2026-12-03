@@ -149,12 +149,12 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/configuracion.png" alt="Ventana de configuración en el primer arranque" width="360"><br>
-      <sub><b>Primer arranque</b>: configuración guiada de Gemini</sub>
+      <img src="docs/capturas/configuracion.png" alt="Pestaña de proveedores de IA" width="360"><br>
+      <sub><b>IA</b>: Google Gemini, proveedor compatible con OpenAI y respaldo automático</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/configuracion-alternativo.png" alt="Pestaña de proveedor alternativo compatible con OpenAI" width="360"><br>
-      <sub><b>Proveedor alternativo</b>: Ollama, OpenAI, OpenRouter, LM Studio…</sub>
+      <img src="docs/capturas/configuracion-alternativo.png" alt="Pestaña del módulo Lanzador" width="360"><br>
+      <sub><b>Lanzador</b>: activar/desactivar módulo, atajo, portables, carpetas y portapapeles</sub>
     </td>
   </tr>
   <tr>
@@ -164,7 +164,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/configuracion-general.png" alt="Pestaña General" width="360"><br>
-      <sub><b>General</b>: idioma, atajos, módulos activos (lanzador, captura, portapapeles), pegado enriquecido y actualizaciones</sub>
+      <sub><b>General</b>: idioma, inicio automático y actualizaciones</sub>
     </td>
   </tr>
 </table>

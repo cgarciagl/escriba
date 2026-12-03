@@ -147,11 +147,15 @@ with patch("ui_config.StartupManager.is_enabled", return_value=False):
     cw.window.nametowidget(cw.window.winfo_children()[0]).update()
     nb = [w for w in cw.window.winfo_children()[0].winfo_children() if w.winfo_class() == "TNotebook"][0]
     nb.select(1)
-    shot(cw.window, "10_config_alternativo")
+    shot(cw.window, "10_config_asistente")
     nb.select(2)
     shot(cw.window, "11_config_acciones")
     nb.select(3)
-    shot(cw.window, "12_config_general")
+    shot(cw.window, "12_config_lanzador")
+    nb.select(4)
+    shot(cw.window, "12b_config_captura")
+    nb.select(5)
+    shot(cw.window, "12c_config_general")
     cw._close()
 
 # Lanzador rápido (Alt+Space)

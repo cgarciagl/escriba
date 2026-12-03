@@ -149,12 +149,12 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 <table>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/en/settings.png" alt="Settings window on first launch" width="360"><br>
-      <sub><b>First launch</b>: guided Gemini setup</sub>
+      <img src="docs/capturas/en/settings.png" alt="AI providers settings tab" width="360"><br>
+      <sub><b>AI</b>: Google Gemini, OpenAI-compatible providers and automatic fallback</sub>
     </td>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/en/settings-alternative.png" alt="Alternative OpenAI-compatible provider tab" width="360"><br>
-      <sub><b>Alternative provider</b>: Ollama, OpenAI, OpenRouter, LM Studio…</sub>
+      <img src="docs/capturas/en/settings-alternative.png" alt="Launcher module settings tab" width="360"><br>
+      <sub><b>Launcher</b>: enable/disable module, shortcut, portables, folders & clipboard</sub>
     </td>
   </tr>
   <tr>
@@ -164,7 +164,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/settings-general.png" alt="General settings tab" width="360"><br>
-      <sub><b>General</b>: language, shortcuts, active modules (launcher, capture, clipboard), rich paste and updates</sub>
+      <sub><b>General</b>: language, autostart and automatic updates</sub>
     </td>
   </tr>
 </table>

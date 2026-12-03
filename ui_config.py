@@ -1,5 +1,5 @@
 """
-Escriba — Ventana de Configuración (pestañas Gemini / Alternativo / General).
+Escriba — Ventana de Configuración modular por pestañas (IA / Asistente / Acciones / Lanzador / Captura / General).
 """
 
 from __future__ import annotations
@@ -37,9 +37,24 @@ from constants import (
 )
 from plataforma import IS_MAC, StartupManager
 from ui_common import (
-    _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BG, _FM_DANGER,
-    _FM_MUTED, _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT,
-    apply_dark_style, center_window,
+    _FM_ACCENT,
+    _FM_ACCENT_FG,
+    _FM_ACCENT_TEXT,
+    _FM_BADGE,
+    _FM_BG,
+    _FM_BORDER,
+    _FM_CARD,
+    _FM_DANGER,
+    _FM_HOVER,
+    _FM_MUTED,
+    _FM_SEP,
+    _FM_SUCCESS,
+    _FM_TEXT,
+    _FM_WARNING,
+    MONO_FONT,
+    UI_FONT,
+    apply_dark_style,
+    center_window,
 )
 from ui_config_actions import ActionsTabMixin, _mode_labels, open_in_editor  # noqa: F401
 from ui_config_dialogs import LauncherDialogsMixin
@@ -94,9 +109,9 @@ def resolve_hotkey_conflicts(
 
 
 class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
-    """Formulario de proveedores de IA, acciones, streaming y arranque."""
+    """Ventana de configuración organizada por pestañas y por módulo."""
 
-    WIDTH, HEIGHT = 600, 760
+    WIDTH, HEIGHT = 700, 725
 
     def __init__(self, app: EscribaApp):
         self.app = app
@@ -105,22 +120,104 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
 
     # ── Helpers de maquetación ──────────────────────────────
     @staticmethod
-    def _title(parent, text: str, pady=(0, 6)):
+    def _title(parent, text: str, pady=(0, 6), bg: str = _FM_BG):
         tk.Label(parent, text=text, font=(UI_FONT, 10, "bold"),
-                 bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W, pady=pady)
+                 bg=bg, fg=_FM_TEXT).pack(anchor=W, pady=pady)
 
     @staticmethod
-    def _hint(parent, text: str, pady=(0, 14)) -> tk.Label:
-        lbl = tk.Label(parent, text=text, font=(UI_FONT, 8), bg=_FM_BG,
-                       fg=_FM_MUTED, wraplength=450, justify=LEFT)
+    def _hint(parent, text: str, pady=(0, 10), bg: str = _FM_BG, wrap: int = 580) -> tk.Label:
+        lbl = tk.Label(parent, text=text, font=(UI_FONT, 8), bg=bg,
+                       fg=_FM_MUTED, wraplength=wrap, justify=LEFT)
         lbl.pack(anchor=W, pady=pady)
         return lbl
 
     @staticmethod
     def _tab(notebook, text: str) -> tk.Frame:
-        tab = tk.Frame(notebook, bg=_FM_BG, padx=20, pady=16)
+        tab = tk.Frame(notebook, bg=_FM_BG, padx=16, pady=14)
         notebook.add(tab, text=f"  {text}  ")
         return tab
+
+    @staticmethod
+    def _card(
+        parent,
+        title: str,
+        subtitle: str | None = None,
+        with_badge: bool = False,
+        pady=(0, 10),
+    ):
+        """Crea una tarjeta elevada (`_FM_CARD`) con borde sutil y cabecera limpia."""
+        card = tk.Frame(
+            parent,
+            bg=_FM_CARD,
+            highlightbackground=_FM_SEP,
+            highlightcolor=_FM_SEP,
+            highlightthickness=1,
+            padx=16,
+            pady=12,
+        )
+        card.pack(fill=X, pady=pady)
+
+        hdr = tk.Frame(card, bg=_FM_CARD)
+        hdr.pack(fill=X, pady=(0, 4 if subtitle else 8))
+        tk.Label(
+            hdr, text=title, font=(UI_FONT, 10, "bold"), bg=_FM_CARD, fg=_FM_TEXT
+        ).pack(side=LEFT)
+
+        badge_lbl = None
+        if with_badge:
+            badge_lbl = tk.Label(
+                hdr,
+                text="",
+                font=(UI_FONT, 8, "bold"),
+                bg=_FM_BADGE,
+                fg=_FM_SUCCESS,
+                padx=8,
+                pady=2,
+            )
+            badge_lbl.pack(side=RIGHT)
+
+        if subtitle:
+            tk.Label(
+                card,
+                text=subtitle,
+                font=(UI_FONT, 8),
+                bg=_FM_CARD,
+                fg=_FM_MUTED,
+                wraplength=590,
+                justify=LEFT,
+            ).pack(anchor=W, pady=(0, 8))
+
+        if with_badge:
+            return card, badge_lbl
+        return card
+
+    @staticmethod
+    def _field_row(parent, label: str, width: int = 18, pady=(0, 8), bg: str = _FM_CARD) -> tk.Frame:
+        row = tk.Frame(parent, bg=bg)
+        row.pack(fill=X, pady=pady)
+        tk.Label(
+            row, text=label, width=width, anchor=W,
+            font=(UI_FONT, 9), bg=bg, fg=_FM_MUTED,
+        ).pack(side=LEFT)
+        return row
+
+    @staticmethod
+    def _secret_row(parent, var: tk.StringVar, font_size: int = 10, bg: str = _FM_CARD) -> tb.Entry:
+        row = tk.Frame(parent, bg=bg)
+        row.pack(fill=X, pady=(0, 4))
+        entry = tb.Entry(row, textvariable=var, show="•",
+                         font=(MONO_FONT, font_size), style="Escriba.TEntry")
+        entry.pack(side=LEFT, fill=X, expand=True, ipady=3, padx=(0, 6))
+
+        def toggle():
+            showing = entry.cget("show") == ""
+            entry.configure(show="•" if showing else "")
+            btn.configure(text="👁" if showing else "🙈")
+
+        btn_style = "Card.Escriba.TButton" if bg == _FM_CARD else "Escriba.TButton"
+        btn = tb.Button(row, text="👁", style=btn_style, width=3, command=toggle)
+        btn.pack(side=LEFT, ipady=1)
+        return entry
 
     # ── Construcción ────────────────────────────────────────
     def show(self, welcome: bool = False):
@@ -137,15 +234,47 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         center_window(win, self.WIDTH, self.HEIGHT)
         self.window = win
 
+        # Estilos sobre fondo base (_FM_BG) y sobre tarjetas (_FM_CARD)
+        style = tb.Style()
+        for name in ("warning.TCheckbutton", "warning.TRadiobutton"):
+            style.configure(name, background=_FM_BG, foreground=_FM_TEXT, font=(UI_FONT, 9))
+            style.map(name, background=[("active", _FM_BG)])
+            card_style = f"Card.{name}"
+            style.configure(card_style, background=_FM_CARD, foreground=_FM_TEXT, font=(UI_FONT, 9))
+            style.map(
+                card_style,
+                background=[("active", _FM_CARD), ("disabled", _FM_CARD)],
+                foreground=[("disabled", _FM_MUTED)],
+            )
+        style.configure(
+            "Card.Escriba.TButton",
+            background=_FM_HOVER,
+            foreground=_FM_TEXT,
+            bordercolor=_FM_BORDER,
+            lightcolor=_FM_BORDER,
+            darkcolor=_FM_BORDER,
+            focuscolor=_FM_BORDER,
+            relief="solid",
+            borderwidth=1,
+            font=(UI_FONT, 9),
+            padding=(10, 5),
+        )
+        style.map(
+            "Card.Escriba.TButton",
+            background=[("disabled", _FM_CARD), ("pressed", _FM_BG), ("active", _FM_BORDER)],
+            foreground=[("disabled", _FM_MUTED), ("active", _FM_TEXT)],
+            bordercolor=[("disabled", _FM_SEP), ("active", _FM_ACCENT)],
+        )
+
         frame = tk.Frame(win, bg=_FM_BG, padx=20, pady=16)
         frame.pack(fill=BOTH, expand=True)
 
         # ── Header ──────────────────────────────────────────
         hdr = tk.Frame(frame, bg=_FM_BG)
-        hdr.pack(fill=X, pady=(0, 10))
-        badge = tk.Frame(hdr, bg=_FM_ACCENT, padx=10, pady=8)
+        hdr.pack(fill=X, pady=(0, 12))
+        badge = tk.Frame(hdr, bg=_FM_ACCENT, padx=10, pady=7)
         badge.pack(side=LEFT, padx=(0, 12))
-        tk.Label(badge, text="⚡︎", font=(UI_FONT, 16, "bold"),
+        tk.Label(badge, text="⚡︎", font=(UI_FONT, 15, "bold"),
                  bg=_FM_ACCENT, fg=_FM_ACCENT_FG).pack()
         title_col = tk.Frame(hdr, bg=_FM_BG)
         title_col.pack(side=LEFT)
@@ -154,34 +283,53 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         tk.Label(title_col, text=tr("config.subtitle"),
                  font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(anchor=W)
 
-        # ── Pie: estado + guardar (se empaqueta antes para que siempre se vea) ──
-        footer = tk.Frame(frame, bg=_FM_BG)
-        footer.pack(side=BOTTOM, fill=X, pady=(10, 0))
-        self.status_var = tk.StringVar()
-        self.status_lbl = tk.Label(footer, textvariable=self.status_var,
-                                   font=(UI_FONT, 9), wraplength=480,
-                                   bg=_FM_BG, fg=_FM_MUTED)
-        self.status_lbl.pack(anchor=W, pady=(0, 8))
-        tb.Button(footer, text=tr("config.save_close"), bootstyle="warning",
-                  width=26, command=self._save).pack()
+        ver_pill = tk.Frame(
+            hdr, bg=_FM_BADGE, highlightbackground=_FM_SEP, highlightthickness=1, padx=10, pady=4
+        )
+        ver_pill.pack(side=RIGHT, anchor="center")
+        tk.Label(
+            ver_pill, text=f"v{APP_VERSION}", font=(MONO_FONT, 8, "bold"),
+            bg=_FM_BADGE, fg=_FM_MUTED,
+        ).pack()
 
+        # ── Pie: separador + botones (primero para no recortarse) + estado ──
+        footer_wrap = tk.Frame(frame, bg=_FM_BG)
+        footer_wrap.pack(side=BOTTOM, fill=X, pady=(10, 0))
+        tk.Frame(footer_wrap, bg=_FM_SEP, height=1).pack(fill=X, pady=(0, 10))
+        footer = tk.Frame(footer_wrap, bg=_FM_BG)
+        footer.pack(fill=X)
+
+        tb.Button(
+            footer, text=tr("config.save_close"), bootstyle="warning",
+            width=20, command=self._save,
+        ).pack(side=RIGHT)
+        tb.Button(
+            footer, text=tr("common.cancel"), style="Card.Escriba.TButton",
+            command=self._close,
+        ).pack(side=RIGHT, padx=(0, 8))
+
+        self.status_var = tk.StringVar()
+        self.status_lbl = tk.Label(
+            footer, textvariable=self.status_var, font=(UI_FONT, 9),
+            wraplength=330, justify=LEFT, bg=_FM_BG, fg=_FM_MUTED,
+        )
+        self.status_lbl.pack(side=LEFT, fill=X, expand=True, padx=(0, 12))
+
+        # ── Pestañas por módulo ─────────────────────────────
         notebook = tb.Notebook(frame, style="Escriba.TNotebook")
         notebook.pack(fill=BOTH, expand=True)
 
-        self._build_gemini_tab(self._tab(notebook, tr("config.tab_gemini")))
-        self._build_alt_tab(self._tab(notebook, tr("config.tab_alt")))
+        self._build_ai_tab(self._tab(notebook, tr("config.tab_ai")))
+        self._build_assistant_tab(self._tab(notebook, tr("config.tab_assistant")))
         self._build_actions_tab(self._tab(notebook, tr("config.tab_actions")))
+        self._build_launcher_tab(self._tab(notebook, tr("config.tab_launcher")))
+        self._build_capture_tab(self._tab(notebook, tr("config.tab_capture")))
         self._build_general_tab(self._tab(notebook, tr("config.tab_general")))
-
-        # Indicadores acento sobre el fondo de Escriba (no el del tema)
-        style = tb.Style()
-        for name in ("warning.TCheckbutton", "warning.TRadiobutton"):
-            style.configure(name, background=_FM_BG, foreground=_FM_TEXT, font=(UI_FONT, 9))
-            style.map(name, background=[("active", _FM_BG)])
 
         self.key_entry.focus_set()
         if welcome:
             self._status(tr("config.welcome"), _FM_ACCENT_TEXT)
+
         def _on_return(event):
             wclass = event.widget.winfo_class() if event and event.widget else ""
             if wclass not in ("TButton", "Button", "TCombobox", "Text"):
@@ -191,140 +339,175 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         win.bind("<Escape>", lambda e: self._close())
         win.protocol("WM_DELETE_WINDOW", self._close)
 
-        # Intentar cargar modelos en segundo plano al abrir si hay key
         if self.api_key_var.get().strip():
             threading.Thread(target=self._async_fetch_models, daemon=True).start()
 
-    @staticmethod
-    def _secret_row(parent, var: tk.StringVar, font_size: int = 11) -> tb.Entry:
-        row = tk.Frame(parent, bg=_FM_BG)
-        row.pack(fill=X, pady=(0, 4))
-        entry = tb.Entry(row, textvariable=var, show="•",
-                         font=(MONO_FONT, font_size), style="Escriba.TEntry")
-        entry.pack(side=LEFT, fill=X, expand=True, ipady=4, padx=(0, 6))
-
-        def toggle():
-            showing = entry.cget("show") == ""
-            entry.configure(show="•" if showing else "")
-            btn.configure(text="👁" if showing else "🙈")
-
-        btn = tb.Button(row, text="👁", style="Escriba.TButton", width=3, command=toggle)
-        btn.pack(side=LEFT, ipady=2)
-        return entry
-
-    def _build_gemini_tab(self, tab):
-        self._title(tab, tr("config.gemini_key"))
-        self.api_key_var = tk.StringVar(value=ConfigManager.get_api_key())
-        self.key_entry = self._secret_row(tab, self.api_key_var, font_size=11)
-
-        url_label = tk.Label(tab, text=tr("config.gemini_get_key"),
-                             font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED, cursor="hand2")
-        url_label.pack(anchor=W, pady=(0, 4))
-        url_label.bind("<Button-1>", lambda e: webbrowser.open("https://aistudio.google.com/apikey"))
-        self._hint(tab, tr("config.key_mac") if IS_MAC else tr("config.key_win"))
-
-        self._title(tab, tr("config.gemini_model"))
-        current_model = ConfigManager.get("model", GEMINI_DEFAULT_MODEL)
-        self.model_var = tk.StringVar(value=current_model)
-
-        model_row = tk.Frame(tab, bg=_FM_BG)
-        model_row.pack(fill=X, pady=(0, 4))
-        initial_models = [GEMINI_DEFAULT_MODEL] + [m for m in GEMINI_FALLBACK_MODELS if m != GEMINI_DEFAULT_MODEL]
-        if current_model not in initial_models:
-            initial_models.insert(0, current_model)
-
-        self.model_cb = tb.Combobox(model_row, textvariable=self.model_var, values=initial_models,
-                                    state="readonly", style="Escriba.TCombobox", font=(MONO_FONT, 10))
-        self.model_cb.pack(side=LEFT, fill=X, expand=True, ipady=4, padx=(0, 8))
-
-        self.refresh_btn = tb.Button(model_row, text=tr("config.refresh"),
-                                     style="Escriba.TButton", command=self._refresh_models)
-        self.refresh_btn.pack(side=LEFT, ipady=2)
-        self._hint(tab, tr("config.gemini_default_hint", model=GEMINI_DEFAULT_MODEL))
-
-    def _build_alt_tab(self, tab):
-        self._hint(tab, tr("config.alt_hint"), pady=(0, 12))
-
-        self._title(tab, tr("config.primary_provider"))
+    # ── Pestaña 1: IA (Gemini + Proveedor alternativo) ──────
+    def _build_ai_tab(self, tab):
+        # Tarjeta: Proveedor principal y respaldo
+        prov_card = self._card(tab, tr("config.ai_provider_card"), pady=(0, 8))
         self.provider_var = tk.StringVar(value=ConfigManager.get("provider", "gemini"))
-        prov_row = tk.Frame(tab, bg=_FM_BG)
-        prov_row.pack(fill=X, pady=(0, 12))
-        tb.Radiobutton(prov_row, text="Google Gemini", value="gemini",
-                       variable=self.provider_var, bootstyle="warning").pack(side=LEFT, padx=(0, 18))
-        tb.Radiobutton(prov_row, text=tr("config.openai_compatible"), value="openai",
-                       variable=self.provider_var, bootstyle="warning").pack(side=LEFT)
-
-        self._title(tab, tr("config.base_url"))
-        self.alt_url_var = tk.StringVar(value=ConfigManager.get("openai_base_url", OPENAI_DEFAULT_BASE_URL))
-        tb.Entry(tab, textvariable=self.alt_url_var, font=(MONO_FONT, 10),
-                 style="Escriba.TEntry").pack(fill=X, ipady=4, pady=(0, 10))
-
-        self._title(tab, tr("config.api_key_opt"))
-        self.alt_key_var = tk.StringVar(value=ConfigManager.get_openai_api_key())
-        self._secret_row(tab, self.alt_key_var, font_size=10)
-
-        self._title(tab, tr("config.model"))
-        alt_row = tk.Frame(tab, bg=_FM_BG)
-        alt_row.pack(fill=X, pady=(0, 10))
-        self.alt_model_var = tk.StringVar(value=ConfigManager.get("openai_model", OPENAI_DEFAULT_MODEL))
-        self.alt_model_cb = tb.Combobox(alt_row, textvariable=self.alt_model_var,
-                                        values=[self.alt_model_var.get()],
-                                        style="Escriba.TCombobox", font=(MONO_FONT, 10))
-        self.alt_model_cb.pack(side=LEFT, fill=X, expand=True, ipady=3, padx=(0, 8))
-        self.alt_refresh_btn = tb.Button(alt_row, text=tr("config.list"), style="Escriba.TButton",
-                                         command=self._refresh_alt_models)
-        self.alt_refresh_btn.pack(side=LEFT, ipady=2)
-
-        self.fallback_var = tk.BooleanVar(value=bool(ConfigManager.get("fallback_enabled", False)))
-        tb.Checkbutton(tab, text=tr("config.fallback_chk"),
-                       variable=self.fallback_var,
-                       bootstyle="warning").pack(anchor=W, pady=(4, 0))
-
-    def _build_general_tab(self, tab):
-        lang_row = tk.Frame(tab, bg=_FM_BG)
-        lang_row.pack(fill=X, pady=(0, 8))
-        tk.Label(lang_row, text=tr("config.language"), width=18, anchor=W,
-                 font=(UI_FONT, 10, "bold"), bg=_FM_BG, fg=_FM_TEXT).pack(side=LEFT)
-        current_lang = ConfigManager.get_language()
-        self.language_var = tk.StringVar(value=LANGUAGE_LABELS.get(current_lang, LANGUAGE_LABELS["es"]))
-        tb.Combobox(
-            lang_row,
-            textvariable=self.language_var,
-            values=[LANGUAGE_LABELS[k] for k in SUPPORTED_LANGUAGES],
-            state="readonly",
-            style="Escriba.TCombobox",
-            font=(UI_FONT, 9),
-            width=18,
+        prov_row = tk.Frame(prov_card, bg=_FM_CARD)
+        prov_row.pack(fill=X, pady=(0, 6))
+        tb.Radiobutton(
+            prov_row, text="Google Gemini", value="gemini",
+            variable=self.provider_var, style="Card.warning.TRadiobutton",
+        ).pack(side=LEFT, padx=(0, 22))
+        tb.Radiobutton(
+            prov_row, text=tr("config.openai_compatible"), value="openai",
+            variable=self.provider_var, style="Card.warning.TRadiobutton",
         ).pack(side=LEFT)
 
-        hotkey_row = tk.Frame(tab, bg=_FM_BG)
-        hotkey_row.pack(fill=X, pady=(0, 8))
-        tk.Label(hotkey_row, text=tr("config.hotkey"), width=18, anchor=W,
-                 font=(UI_FONT, 10, "bold"), bg=_FM_BG, fg=_FM_TEXT).pack(side=LEFT)
+        self.fallback_var = tk.BooleanVar(value=bool(ConfigManager.get("fallback_enabled", False)))
+        tb.Checkbutton(
+            prov_card, text=tr("config.fallback_chk"),
+            variable=self.fallback_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W)
+
+        # Tarjeta: Google Gemini
+        gem_card = self._card(tab, tr("config.ai_gemini_card"), pady=(0, 8))
+        key_hdr = tk.Frame(gem_card, bg=_FM_CARD)
+        key_hdr.pack(fill=X, pady=(0, 4))
+        tk.Label(key_hdr, text=tr("config.gemini_key"), font=(UI_FONT, 9),
+                 bg=_FM_CARD, fg=_FM_MUTED).pack(side=LEFT)
+        url_label = tk.Label(
+            key_hdr, text=tr("config.gemini_get_key"), font=(UI_FONT, 8),
+            bg=_FM_CARD, fg=_FM_ACCENT_TEXT, cursor="hand2",
+        )
+        url_label.pack(side=RIGHT)
+        url_label.bind("<Button-1>", lambda e: webbrowser.open("https://aistudio.google.com/apikey"))
+
+        self.api_key_var = tk.StringVar(value=ConfigManager.get_api_key())
+        self.key_entry = self._secret_row(gem_card, self.api_key_var, font_size=10, bg=_FM_CARD)
+        self._hint(gem_card, tr("config.key_mac") if IS_MAC else tr("config.key_win"),
+                   pady=(0, 6), bg=_FM_CARD)
+
+        current_model = ConfigManager.get("model", GEMINI_DEFAULT_MODEL)
+        self.model_var = tk.StringVar(value=current_model)
+        model_row = self._field_row(gem_card, tr("config.gemini_model"), width=16, pady=(0, 0), bg=_FM_CARD)
+        initial_models = [GEMINI_DEFAULT_MODEL] + [
+            m for m in GEMINI_FALLBACK_MODELS if m != GEMINI_DEFAULT_MODEL
+        ]
+        if current_model not in initial_models:
+            initial_models.insert(0, current_model)
+        self.model_cb = tb.Combobox(
+            model_row, textvariable=self.model_var, values=initial_models,
+            state="readonly", style="Escriba.TCombobox", font=(MONO_FONT, 9),
+        )
+        self.model_cb.pack(side=LEFT, fill=X, expand=True, ipady=3, padx=(0, 8))
+        self.refresh_btn = tb.Button(
+            model_row, text=tr("config.refresh"), style="Card.Escriba.TButton",
+            command=self._refresh_models,
+        )
+        self.refresh_btn.pack(side=LEFT, ipady=1)
+
+        # Tarjeta: Proveedor alternativo (OpenAI-compatible)
+        alt_card = self._card(tab, tr("config.ai_alt_card"), subtitle=tr("config.alt_hint"), pady=(0, 0))
+        self.alt_url_var = tk.StringVar(value=ConfigManager.get("openai_base_url", OPENAI_DEFAULT_BASE_URL))
+        url_row = self._field_row(alt_card, tr("config.base_url"), width=16, pady=(0, 6), bg=_FM_CARD)
+        tb.Entry(
+            url_row, textvariable=self.alt_url_var, font=(MONO_FONT, 9), style="Escriba.TEntry"
+        ).pack(side=LEFT, fill=X, expand=True, ipady=3)
+
+        self.alt_key_var = tk.StringVar(value=ConfigManager.get_openai_api_key())
+        alt_key_row = self._field_row(alt_card, tr("config.api_key_opt"), width=16, pady=(0, 6), bg=_FM_CARD)
+        alt_key_holder = tk.Frame(alt_key_row, bg=_FM_CARD)
+        alt_key_holder.pack(side=LEFT, fill=X, expand=True)
+        self._secret_row(alt_key_holder, self.alt_key_var, font_size=9, bg=_FM_CARD)
+
+        self.alt_model_var = tk.StringVar(value=ConfigManager.get("openai_model", OPENAI_DEFAULT_MODEL))
+        alt_row = self._field_row(alt_card, tr("config.model"), width=16, pady=(0, 0), bg=_FM_CARD)
+        self.alt_model_cb = tb.Combobox(
+            alt_row, textvariable=self.alt_model_var, values=[self.alt_model_var.get()],
+            style="Escriba.TCombobox", font=(MONO_FONT, 9),
+        )
+        self.alt_model_cb.pack(side=LEFT, fill=X, expand=True, ipady=3, padx=(0, 8))
+        self.alt_refresh_btn = tb.Button(
+            alt_row, text=tr("config.list"), style="Card.Escriba.TButton",
+            command=self._refresh_alt_models,
+        )
+        self.alt_refresh_btn.pack(side=LEFT, ipady=1)
+
+    # ── Pestaña 2: Asistente de texto ───────────────────────
+    def _build_assistant_tab(self, tab):
+        hk_card = self._card(
+            tab,
+            tr("config.assistant_shortcuts_card"),
+            subtitle=tr("config.assistant_shortcuts_hint"),
+        )
         current_hk = ConfigManager.get("hotkey") or DEFAULT_HOTKEY
         self.hotkey_var = tk.StringVar(value=current_hk)
         presets = list(HOTKEY_PRESETS)
         if current_hk not in presets:
             presets.insert(0, current_hk)
-        tb.Combobox(hotkey_row, textvariable=self.hotkey_var, values=presets,
-                    style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
+        hk_row = self._field_row(hk_card, tr("config.hotkey"), width=18, pady=(0, 8))
+        tb.Combobox(
+            hk_row, textvariable=self.hotkey_var, values=presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
+        ).pack(side=LEFT)
 
-        repeat_row = tk.Frame(tab, bg=_FM_BG)
-        repeat_row.pack(fill=X, pady=(0, 8))
-        tk.Label(repeat_row, text=tr("config.repeat_hotkey"), width=18, anchor=W,
-                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
         current_rep = ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY) or ""
         self.repeat_hotkey_var = tk.StringVar(value=current_rep)
         rep_presets = list(REPEAT_HOTKEY_PRESETS)
         if current_rep not in rep_presets:
             rep_presets.insert(0, current_rep)
-        tb.Combobox(repeat_row, textvariable=self.repeat_hotkey_var, values=rep_presets,
-                    style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18).pack(side=LEFT)
+        rep_row = self._field_row(hk_card, tr("config.repeat_hotkey"), width=18, pady=(0, 0))
+        tb.Combobox(
+            rep_row, textvariable=self.repeat_hotkey_var, values=rep_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
+        ).pack(side=LEFT)
 
-        launcher_row = tk.Frame(tab, bg=_FM_BG)
-        launcher_row.pack(fill=X, pady=(0, 8))
-        tk.Label(launcher_row, text=tr("config.launcher_hotkey"), width=18, anchor=W,
-                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        beh_card = self._card(tab, tr("config.assistant_behavior_card"))
+        self.streaming_var = tk.BooleanVar(value=bool(ConfigManager.get("streaming", True)))
+        tb.Checkbutton(
+            beh_card, text=tr("config.streaming"),
+            variable=self.streaming_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W, pady=(0, 8))
+
+        self.rich_paste_var = tk.BooleanVar(value=bool(ConfigManager.get("rich_paste", False)))
+        tb.Checkbutton(
+            beh_card, text=tr("config.rich_paste"),
+            variable=self.rich_paste_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W, pady=(0, 8))
+
+        self.persist_history_var = tk.BooleanVar(value=bool(ConfigManager.get("persist_history", True)))
+        tb.Checkbutton(
+            beh_card, text=tr("config.persist_history"),
+            variable=self.persist_history_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W)
+
+        act_card = self._card(
+            tab, tr("config.menu_actions"), subtitle=tr("config.menu_actions_hint"), pady=(0, 0)
+        )
+        act_row = tk.Frame(act_card, bg=_FM_CARD)
+        act_row.pack(fill=X)
+        tb.Button(
+            act_row, text=tr("config.open_actions"), style="Card.Escriba.TButton",
+            command=self._edit_actions,
+        ).pack(side=LEFT, expand=True, fill=X, padx=(0, 8), ipady=3)
+        tb.Button(
+            act_row, text=tr("config.reset_actions"), style="Card.Escriba.TButton",
+            command=self._reset_actions,
+        ).pack(side=LEFT, expand=True, fill=X, ipady=3)
+
+    # ── Pestaña 4: Lanzador universal ───────────────────────
+    def _build_launcher_tab(self, tab):
+        mod_card, self._launcher_badge = self._card(
+            tab,
+            tr("config.launcher_module_card"),
+            subtitle=tr("config.launcher_module_hint"),
+            with_badge=True,
+        )
+        self.module_launcher_var = tk.BooleanVar(
+            value=self._module_flag("module_launcher_enabled")
+        )
+        tb.Checkbutton(
+            mod_card, text=tr("config.launcher_enable_chk"),
+            variable=self.module_launcher_var, style="Card.warning.TCheckbutton",
+            command=self._sync_module_controls,
+        ).pack(anchor=W)
+
+        cfg_card = self._card(tab, tr("config.launcher_config_card"))
         current_lhk = ConfigManager.get("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
         if current_lhk is None:
             current_lhk = DEFAULT_LAUNCHER_HOTKEY
@@ -333,26 +516,61 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         lhk_presets = list(LAUNCHER_HOTKEY_PRESETS)
         if current_lhk not in lhk_presets:
             lhk_presets.insert(0, current_lhk)
+        lhk_row = self._field_row(cfg_card, tr("config.launcher_hotkey"), width=18, pady=(0, 10))
         self._launcher_hotkey_cb = tb.Combobox(
-            launcher_row, textvariable=self.launcher_hotkey_var, values=lhk_presets,
-            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18,
+            lhk_row, textvariable=self.launcher_hotkey_var, values=lhk_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
         )
         self._launcher_hotkey_cb.pack(side=LEFT)
+
+        btn_row = tk.Frame(cfg_card, bg=_FM_CARD)
+        btn_row.pack(fill=X)
         self._launcher_custom_btn = tb.Button(
-            launcher_row, text=tr("config.launcher_custom_btn"), style="Escriba.TButton",
+            btn_row, text=tr("config.launcher_custom_btn"), style="Card.Escriba.TButton",
             command=self._open_custom_apps_dialog,
         )
-        self._launcher_custom_btn.pack(side=LEFT, padx=(8, 0), ipady=1)
+        self._launcher_custom_btn.pack(side=LEFT, expand=True, fill=X, padx=(0, 8), ipady=3)
         self._launcher_folders_btn = tb.Button(
-            launcher_row, text=tr("config.launcher_folders_btn"), style="Escriba.TButton",
+            btn_row, text=tr("config.launcher_folders_btn"), style="Card.Escriba.TButton",
             command=self._open_folders_dialog,
         )
-        self._launcher_folders_btn.pack(side=LEFT, padx=(6, 0), ipady=1)
+        self._launcher_folders_btn.pack(side=LEFT, expand=True, fill=X, ipady=3)
 
-        capture_row = tk.Frame(tab, bg=_FM_BG)
-        capture_row.pack(fill=X, pady=(0, 8))
-        tk.Label(capture_row, text=tr("config.capture_hotkey"), width=18, anchor=W,
-                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        cb_card, self._clipboard_badge = self._card(
+            tab,
+            tr("config.launcher_clipboard_card"),
+            subtitle=tr("config.launcher_clipboard_hint"),
+            with_badge=True,
+            pady=(0, 0),
+        )
+        self.clipboard_history_var = tk.BooleanVar(
+            value=self._module_flag("clipboard_history_enabled")
+        )
+        self._clipboard_hist_chk = tb.Checkbutton(
+            cb_card, text=tr("config.launcher_clipboard_chk"),
+            variable=self.clipboard_history_var, style="Card.warning.TCheckbutton",
+            command=self._sync_module_controls,
+        )
+        self._clipboard_hist_chk.pack(anchor=W)
+
+    # ── Pestaña 5: Captura y editor de pantalla ─────────────
+    def _build_capture_tab(self, tab):
+        mod_card, self._capture_badge = self._card(
+            tab,
+            tr("config.capture_module_card"),
+            subtitle=tr("config.capture_module_hint"),
+            with_badge=True,
+        )
+        self.module_capture_var = tk.BooleanVar(
+            value=self._module_flag("module_capture_enabled")
+        )
+        tb.Checkbutton(
+            mod_card, text=tr("config.capture_enable_chk"),
+            variable=self.module_capture_var, style="Card.warning.TCheckbutton",
+            command=self._sync_module_controls,
+        ).pack(anchor=W)
+
+        cfg_card = self._card(tab, tr("config.capture_config_card"), pady=(0, 0))
         current_chk = ConfigManager.get("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
         if current_chk is None:
             current_chk = DEFAULT_CAPTURE_HOTKEY
@@ -361,16 +579,13 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         chk_presets = list(CAPTURE_HOTKEY_PRESETS)
         if current_chk not in chk_presets:
             chk_presets.insert(0, current_chk)
+        chk_row = self._field_row(cfg_card, tr("config.capture_hotkey"), width=18, pady=(0, 10))
         self._capture_hotkey_cb = tb.Combobox(
-            capture_row, textvariable=self.capture_hotkey_var, values=chk_presets,
-            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=18,
+            chk_row, textvariable=self.capture_hotkey_var, values=chk_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
         )
         self._capture_hotkey_cb.pack(side=LEFT)
 
-        cap_after_row = tk.Frame(tab, bg=_FM_BG)
-        cap_after_row.pack(fill=X, pady=(0, 8))
-        tk.Label(cap_after_row, text=tr("config.capture_after"), width=18, anchor=W,
-                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
         self._capture_after_map = [
             ("menu", tr("config.capture_after_menu")),
             ("copy", tr("config.capture_after_copy")),
@@ -379,108 +594,93 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
         cur_after = str(ConfigManager.get("capture_after_action", DEFAULT_CAPTURE_ACTION) or "menu")
         cur_after_lbl = dict(self._capture_after_map).get(cur_after, self._capture_after_map[0][1])
         self.capture_after_var = tk.StringVar(value=cur_after_lbl)
+        after_row = self._field_row(cfg_card, tr("config.capture_after"), width=18, pady=(0, 0))
         self._capture_after_cb = tb.Combobox(
-            cap_after_row,
+            after_row,
             textvariable=self.capture_after_var,
             values=[lbl for _, lbl in self._capture_after_map],
             state="readonly",
             style="Escriba.TCombobox",
             font=(UI_FONT, 9),
-            width=32,
+            width=36,
         )
         self._capture_after_cb.pack(side=LEFT)
 
-        mod_row = tk.Frame(tab, bg=_FM_BG)
-        mod_row.pack(fill=X, pady=(2, 8))
-        tk.Label(mod_row, text=tr("config.modules"), width=18, anchor=W,
-                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
-        self.module_launcher_var = tk.BooleanVar(
-            value=self._module_flag("module_launcher_enabled")
-        )
-        self.module_capture_var = tk.BooleanVar(
-            value=self._module_flag("module_capture_enabled")
-        )
-        self.clipboard_history_var = tk.BooleanVar(
-            value=self._module_flag("clipboard_history_enabled")
-        )
-        tb.Checkbutton(
-            mod_row, text=tr("config.module_launcher"),
-            variable=self.module_launcher_var, bootstyle="warning",
-            command=self._sync_module_controls,
-        ).pack(side=LEFT, padx=(0, 12))
-        tb.Checkbutton(
-            mod_row, text=tr("config.module_capture"),
-            variable=self.module_capture_var, bootstyle="warning",
-            command=self._sync_module_controls,
-        ).pack(side=LEFT, padx=(0, 12))
-        self._clipboard_hist_chk = tb.Checkbutton(
-            mod_row, text=tr("config.module_clipboard"),
-            variable=self.clipboard_history_var, bootstyle="warning",
-        )
-        self._clipboard_hist_chk.pack(side=LEFT)
         self._sync_module_controls()
 
-        self.streaming_var = tk.BooleanVar(value=bool(ConfigManager.get("streaming", True)))
-        tb.Checkbutton(tab, text=tr("config.streaming"),
-                       variable=self.streaming_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
-
-        self.rich_paste_var = tk.BooleanVar(value=bool(ConfigManager.get("rich_paste", False)))
-        tb.Checkbutton(tab, text=tr("config.rich_paste"),
-                       variable=self.rich_paste_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
-
-        self.persist_history_var = tk.BooleanVar(value=bool(ConfigManager.get("persist_history", True)))
-        tb.Checkbutton(tab, text=tr("config.persist_history"),
-                       variable=self.persist_history_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
+    # ── Pestaña 6: General (Idioma, sistema y actualizaciones)
+    def _build_general_tab(self, tab):
+        sys_card = self._card(tab, tr("config.general_system_card"))
+        current_lang = ConfigManager.get_language()
+        self.language_var = tk.StringVar(value=LANGUAGE_LABELS.get(current_lang, LANGUAGE_LABELS["es"]))
+        lang_row = self._field_row(sys_card, tr("config.language"), width=18, pady=(0, 10))
+        tb.Combobox(
+            lang_row,
+            textvariable=self.language_var,
+            values=[LANGUAGE_LABELS[k] for k in SUPPORTED_LANGUAGES],
+            state="readonly",
+            style="Escriba.TCombobox",
+            font=(UI_FONT, 9),
+            width=22,
+        ).pack(side=LEFT)
 
         self.autostart_var = tk.BooleanVar(value=StartupManager.is_enabled())
-        tb.Checkbutton(tab, text=tr("config.autostart"),
-                       variable=self.autostart_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 6))
+        tb.Checkbutton(
+            sys_card, text=tr("config.autostart"),
+            variable=self.autostart_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W)
 
+        upd_card = self._card(tab, tr("config.general_updates_card"), pady=(0, 0))
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
-        tb.Checkbutton(tab, text=tr("config.auto_update"),
-                       variable=self.auto_update_var,
-                       bootstyle="warning").pack(anchor=W, pady=(0, 8))
+        tb.Checkbutton(
+            upd_card, text=tr("config.auto_update"),
+            variable=self.auto_update_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W, pady=(0, 10))
 
-        upd_row = tk.Frame(tab, bg=_FM_BG)
-        upd_row.pack(fill=X, pady=(0, 10))
-        tk.Label(upd_row, text=tr("config.current_version", version=APP_VERSION),
-                 font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT)
+        upd_row = tk.Frame(upd_card, bg=_FM_CARD)
+        upd_row.pack(fill=X)
+        tk.Label(
+            upd_row, text=tr("config.current_version", version=APP_VERSION),
+            font=(UI_FONT, 9), bg=_FM_CARD, fg=_FM_MUTED,
+        ).pack(side=LEFT)
         self.check_update_btn = tb.Button(
-            upd_row, text=tr("config.check_updates"), style="Escriba.TButton",
+            upd_row, text=tr("config.check_updates"), style="Card.Escriba.TButton",
             command=self._check_updates,
         )
         self.check_update_btn.pack(side=RIGHT, ipady=2)
-
-        tk.Frame(tab, bg=_FM_SEP, height=1).pack(fill=X, pady=(0, 8))
-        self._title(tab, tr("config.menu_actions"))
-        self._hint(tab, tr("config.menu_actions_hint"), pady=(0, 6))
-        act_row = tk.Frame(tab, bg=_FM_BG)
-        act_row.pack(fill=X)
-        tb.Button(act_row, text=tr("config.open_actions"), style="Escriba.TButton",
-                  command=self._edit_actions).pack(side=LEFT, expand=True, fill=X, padx=(0, 6), ipady=3)
-        tb.Button(act_row, text=tr("config.reset_actions"), style="Escriba.TButton",
-                  command=self._reset_actions).pack(side=LEFT, expand=True, fill=X, ipady=3)
 
     @staticmethod
     def _module_flag(key: str, default: bool = True) -> bool:
         val = ConfigManager.get(key, default)
         return default if val is None else bool(val)
 
+    @staticmethod
+    def _set_badge(label: tk.Label | None, active: bool):
+        if not label:
+            return
+        label.configure(
+            text=tr("config.status_active") if active else tr("config.status_inactive"),
+            fg=_FM_SUCCESS if active else _FM_MUTED,
+        )
+
     def _sync_module_controls(self):
-        """Habilita o atenúa los controles dependientes de cada módulo."""
-        l_state = "normal" if self.module_launcher_var.get() else "disabled"
+        """Habilita o atenúa los controles y actualiza los indicadores de estado de cada módulo."""
+        launcher_on = bool(self.module_launcher_var.get())
+        l_state = "normal" if launcher_on else "disabled"
         self._launcher_hotkey_cb.configure(state=l_state)
         self._launcher_custom_btn.configure(state=l_state)
         self._launcher_folders_btn.configure(state=l_state)
         self._clipboard_hist_chk.configure(state=l_state)
+        self._set_badge(getattr(self, "_launcher_badge", None), launcher_on)
+        self._set_badge(
+            getattr(self, "_clipboard_badge", None),
+            launcher_on and bool(self.clipboard_history_var.get()),
+        )
 
-        cap_on = self.module_capture_var.get()
+        cap_on = bool(self.module_capture_var.get())
         self._capture_hotkey_cb.configure(state="normal" if cap_on else "disabled")
         self._capture_after_cb.configure(state="readonly" if cap_on else "disabled")
+        self._set_badge(getattr(self, "_capture_badge", None), cap_on)
 
     # ── Estado ──────────────────────────────────────────────
     def _status(self, text: str, color: str = _FM_MUTED):
@@ -556,7 +756,7 @@ class ConfigWindow(ActionsTabMixin, LauncherDialogsMixin):
             self.alt_model_var.set(models[0])
         self._status(tr("config.alt_models_ok", count=len(models)), _FM_ACCENT_TEXT)
 
-    # ── Acciones ────────────────────────────────────────────
+    # ── Actualizaciones ─────────────────────────────────────
     def _check_updates(self):
         self._status(tr("config.checking_updates"))
         self.check_update_btn.configure(state="disabled")
