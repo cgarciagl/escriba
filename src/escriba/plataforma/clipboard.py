@@ -269,15 +269,17 @@ def copy_image_to_clipboard(image) -> bool:
         image.save(png_buf, "PNG")
         raw = png_buf.getvalue()
         if _plat().is_wayland() and shutil.which("wl-copy"):
+            # Sin capturar la salida: wl-copy/xclip siguen en segundo plano sirviendo la
+            # imagen y `run` esperaría a que cerraran el pipe (bloqueo hasta el timeout).
             subprocess.run(
                 ["wl-copy", "--type", "image/png"],
-                input=raw, capture_output=True, timeout=3, check=True,
+                input=raw, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=True,
             )
             return True
         if shutil.which("xclip"):
             subprocess.run(
                 ["xclip", "-selection", "clipboard", "-t", "image/png", "-i"],
-                input=raw, capture_output=True, timeout=3, check=True,
+                input=raw, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=True,
             )
             return True
     except Exception:

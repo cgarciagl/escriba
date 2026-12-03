@@ -102,6 +102,8 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
             self.window.deiconify()
             self.window.lift()
             self.window.focus_force()
+            if image is not None and not self._confirm_discard(replace=True):
+                return  # se conserva el trabajo actual (la captura sigue en el portapapeles)
 
         if image is not None:
             self.load_image(image)
@@ -172,8 +174,20 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
         else:
             self._close()
 
+    def _confirm_discard(self, replace: bool = False) -> bool:
+        """Pregunta antes de perder cambios sin copiar ni guardar (anotaciones o recortes)."""
+        if not (self._alive() and self._dirty):
+            return True
+        return messagebox.askyesno(
+            tr("editor.discard_title"),
+            tr("editor.replace_msg" if replace else "editor.discard_msg"),
+            parent=self.window,
+        )
+
     # ── Acciones de archivo y portapapeles ──────────────────
     def _open_file(self):
+        if not self._confirm_discard(replace=True):
+            return
         path = filedialog.askopenfilename(
             parent=self.window,
             title=tr("capture.open_title"),
@@ -201,6 +215,8 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
         if clip is None:
             self._set_status(tr("capture.no_clipboard_img"))
             return
+        if not self._confirm_discard(replace=True):
+            return
         self.load_image(
             clip,
             status_msg=tr("capture.loaded_clipboard", w=clip.width, h=clip.height),
@@ -208,14 +224,20 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
 
     def _capture_new(self):
         """Oculta momentáneamente el editor, captura una región y la carga aquí."""
-        if not self._alive():
+        if not self._alive() or not self._confirm_discard(replace=True):
             return
         self.window.withdraw()
 
         def _launch():
             def _on_done(img, _x, _y):
                 copy_image_to_clipboard(img)
-                self.show(img)
+                if self._alive():  # ya se confirmó el descarte antes de capturar
+                    self.window.deiconify()
+                    self.window.lift()
+                    self.window.focus_force()
+                    self.load_image(img)
+                else:
+                    self.show(img)
 
             def _on_err(msg):
                 if self._alive():
@@ -259,11 +281,8 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
             self._set_status(tr("capture.save_error", error=exc))
 
     def _close(self):
-        if self._alive() and self._dirty and self._annotations:
-            if not messagebox.askyesno(
-                tr("editor.discard_title"), tr("editor.discard_msg"), parent=self.window
-            ):
-                return
+        if not self._confirm_discard():
+            return
         if self._alive():
             self.window.destroy()
         self.window = None

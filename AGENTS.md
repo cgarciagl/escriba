@@ -196,7 +196,7 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 | `repeat_hotkey` | string | Atajo secundario para repetir la última acción sin abrir menú |
 | `launcher_hotkey` | string | Atajo global del lanzador universal (por defecto: `"Alt+Space"`; `""` desactiva) |
 | `capture_hotkey` | string | Atajo global de captura de pantalla (por defecto: `"Alt+PrintScreen"`; `""` desactiva) |
-| `capture_after_action` | string | Acción tras capturar región (`"quickbar"`, `"editor"`, `"copy"`, `"save"`) |
+| `capture_after_action` | string | Acción tras capturar región: `"menu"` (barra rápida, por defecto), `"editor"` o `"copy"` |
 | `module_launcher_enabled` | boolean | Activa o desactiva el módulo del lanzador universal (por defecto: `true`) |
 | `module_capture_enabled` | boolean | Activa o desactiva el módulo de captura y editor de pantalla (por defecto: `true`) |
 | `clipboard_history_enabled` | boolean | Activa o desactiva el sondeo del historial de portapapeles `cb` (por defecto: `true`; en Windows y Linux omite lo marcado como privado por los gestores de contraseñas) |

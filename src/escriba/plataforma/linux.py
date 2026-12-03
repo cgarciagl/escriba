@@ -52,7 +52,12 @@ def wl_copy(text: str, html_text: str | None = None) -> bool:
         if html_text is not None:
             cmd.extend(["--type", "text/html"])
             payload = html_text
-        subprocess.run(cmd, input=payload, text=True, capture_output=True, timeout=2, check=True)
+        # wl-copy deja un proceso en segundo plano sirviendo el portapapeles: si se capturara
+        # su salida, `run` esperaría a que cerrara el pipe (bloqueo hasta el timeout).
+        subprocess.run(
+            cmd, input=payload, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=2, check=True,
+        )
         return True
     except Exception:
         return False

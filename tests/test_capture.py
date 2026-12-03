@@ -161,3 +161,72 @@ def test_editor_show_without_image_starts_empty():
 
 
 
+
+
+class TestEditorDiscardConfirmation:
+    """El editor no pierde cambios sin copiar ni guardar sin preguntar."""
+
+    @staticmethod
+    def _editor(dirty: bool):
+        from unittest.mock import MagicMock
+
+        from escriba.capture import editor as ui_editor
+
+        ed = ui_editor.ImageEditorWindow(MagicMock())
+        ed.window = MagicMock()
+        ed.window.winfo_exists.return_value = True
+        ed._base_image = Image.new("RGBA", (20, 20))
+        ed._dirty = dirty
+        ed._fit_zoom = MagicMock()
+        ed._refresh_canvas = MagicMock()
+        return ed, ui_editor
+
+    def test_new_image_while_dirty_asks_and_keeps_work_on_no(self):
+        from unittest.mock import patch
+
+        ed, ui_editor = self._editor(dirty=True)
+        current = ed._base_image
+        with patch.object(ui_editor.messagebox, "askyesno", return_value=False) as ask:
+            ed.show(Image.new("RGBA", (5, 5)))
+        ask.assert_called_once()
+        assert ed._base_image is current
+
+    def test_new_image_while_dirty_replaces_on_yes(self):
+        from unittest.mock import patch
+
+        ed, ui_editor = self._editor(dirty=True)
+        with patch.object(ui_editor.messagebox, "askyesno", return_value=True):
+            ed.show(Image.new("RGBA", (5, 5)))
+        assert ed._base_image.size == (5, 5)
+
+    def test_clean_editor_does_not_ask(self):
+        from unittest.mock import patch
+
+        ed, ui_editor = self._editor(dirty=False)
+        with patch.object(ui_editor.messagebox, "askyesno") as ask:
+            ed.show(Image.new("RGBA", (5, 5)))
+            ed._close()
+        ask.assert_not_called()
+
+    def test_close_after_crop_only_asks(self):
+        """Un recorte sin anotaciones también es un cambio sin guardar."""
+        from unittest.mock import patch
+
+        ed, ui_editor = self._editor(dirty=True)
+        ed._annotations = []
+        with patch.object(ui_editor.messagebox, "askyesno", return_value=False) as ask:
+            ed._close()
+        ask.assert_called_once()
+        ed.window.destroy.assert_not_called()
+
+    def test_paste_from_clipboard_while_dirty_asks(self):
+        from unittest.mock import patch
+
+        ed, ui_editor = self._editor(dirty=True)
+        current = ed._base_image
+        with (
+            patch.object(ui_editor, "get_clipboard_image", return_value=Image.new("RGBA", (5, 5))),
+            patch.object(ui_editor.messagebox, "askyesno", return_value=False),
+        ):
+            ed._paste_clipboard()
+        assert ed._base_image is current

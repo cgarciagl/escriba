@@ -520,3 +520,16 @@ class TestPollClipboardSensitive:
         eapp.launcher_module.stop_background(clear_clipboard=True)
         self._poll(eapp, "uno", sensitive=False)
         assert [e.text for e in eapp.clipboard_history.entries()] == ["uno"]
+
+
+class TestLauncherAutoTranslate:
+    @pytest.mark.parametrize(("lang", "native", "other"), [("es", "Spanish", "English"), ("en", "English", "Spanish")])
+    def test_auto_target_follows_ui_language(self, monkeypatch, lang, native, other):
+        from escriba.core.config import ConfigManager
+        from escriba.launcher.inline_ai import build_ai_request
+
+        monkeypatch.setattr(ConfigManager, "get_language", classmethod(lambda cls: lang))
+        prompt, text, _, kwargs = build_ai_request({"kind": "ai_tr", "query": "Guten Tag", "target_lang": ""})
+        assert f"is in {native}, translate it to {other}" in prompt
+        assert f"Otherwise, translate it to {native}" in prompt
+        assert text == "Guten Tag" and kwargs["apply_language"] is False

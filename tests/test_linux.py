@@ -4,6 +4,8 @@ import sys
 import types
 from unittest.mock import MagicMock
 
+import pytest
+
 from escriba.plataforma import linux as linux_platform
 
 
@@ -346,3 +348,19 @@ class TestSecretService:
             lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr=""),
         )
         assert linux_platform.secret_service_get("api_key") == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="requiere ejecutar un script POSIX como comando")
+def test_wl_copy_does_not_wait_for_background_server(tmp_path, monkeypatch):
+    """wl-copy queda en segundo plano con la salida heredada: no hay que esperar a que la cierre."""
+    import time
+
+    fake = tmp_path / "wl-copy"
+    fake.write_text("#!/bin/sh\ncat >/dev/null\n(sleep 5) &\nexit 0\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.setattr(linux_platform, "is_wayland", lambda: True)
+
+    start = time.monotonic()
+    assert linux_platform.wl_copy("hola") is True
+    assert time.monotonic() - start < 1.5

@@ -44,9 +44,12 @@ def build_ai_request(item: dict) -> tuple[str, str, str, dict]:
                 "Return ONLY the translated text, without explanations or comments."
             )
         else:
+            # Sin idioma explícito: lo que no esté en el idioma del usuario se traduce a él;
+            # si ya lo está, al otro idioma de la app (es ↔ en).
+            native, other = ("Spanish", "English") if ConfigManager.get_language() == "es" else ("English", "Spanish")
             prompt = (
-                "If the following text is in Spanish, translate it to English. "
-                "Otherwise, translate it to Spanish. "
+                f"If the following text is in {native}, translate it to {other}. "
+                f"Otherwise, translate it to {native}. "
                 "Return ONLY the translated text, without explanations or comments."
             )
         return prompt, query, f"◐  {query}", {"temperature": 0.2, "apply_language": False}
