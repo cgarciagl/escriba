@@ -13,7 +13,7 @@ IS_LINUX = sys.platform.startswith('linux')
 
 COMMON_IMPORTS = ['constants', 'i18n', 'config', 'actions', 'history', 'plataforma', 'ai_clients',
                   'updater', 'launcher_core', 'ui_windows', 'ui_common', 'ui_capture', 'ui_config',
-                  'ui_menu', 'ui_result', 'tray']
+                  'ui_launcher', 'ui_menu', 'ui_result', 'tray']
 if IS_MAC:
     PLATFORM_IMPORTS = ['macos', 'pynput.keyboard._darwin', 'pynput.mouse._darwin',
                         'AppKit', 'Quartz', 'pystray._darwin']

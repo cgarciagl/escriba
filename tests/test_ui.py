@@ -514,7 +514,7 @@ class TestLauncherWindow:
         _pump(app.root)
         assert launcher._items[0]["name"] == "Google Chrome"
 
-        with patch("ui_menu.launch_app") as mock_launch:
+        with patch("ui_launcher.launch_app") as mock_launch:
             launcher._on_enter()
         mock_launch.assert_called_once()
         assert mock_launch.call_args[0][0]["name"] == "Google Chrome"
@@ -534,7 +534,7 @@ class TestLauncherWindow:
         _pump(app.root)
         assert launcher._items[0]["command_id"] == "shutdown"
 
-        with patch("ui_menu.run_system_command") as mock_run:
+        with patch("ui_launcher.run_system_command") as mock_run:
             # Primer Enter: solo pide confirmación
             launcher._on_enter()
             mock_run.assert_not_called()
@@ -574,7 +574,7 @@ class TestLauncherWindow:
         launcher = LauncherWindow(app, cache_path=cache_file)
         assert len(launcher._apps_cache) == 3
 
-        with patch("ui_menu.discover_installed_apps") as mock_discover:
+        with patch("ui_launcher.discover_installed_apps") as mock_discover:
             launcher.preload_apps()
         mock_discover.assert_not_called()
 
@@ -643,8 +643,8 @@ class TestLauncherWindow:
         assert launcher._items[0]["value"] == "500"
 
         with (
-            patch("ui_menu.clipboard_copy", return_value=False),
-            patch("ui_menu.pyperclip.copy") as mock_copy,
+            patch("ui_launcher.clipboard_copy", return_value=False),
+            patch("ui_launcher.pyperclip.copy") as mock_copy,
         ):
             launcher._on_enter()
         mock_copy.assert_called_once_with("500")
@@ -708,9 +708,9 @@ class TestLauncherWindow:
         launcher._apps_loaded_at = 10**12
 
         with (
-            patch("ui_menu.is_ready", return_value=True),
-            patch("ui_menu.generate_text", return_value=("Reikiavik", "gemini")),
-            patch("ui_menu.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+            patch("ui_launcher.is_ready", return_value=True),
+            patch("ui_launcher.generate_text", return_value=("Reikiavik", "gemini")),
+            patch("ui_launcher.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
         ):
             launcher.show()
             _pump(app.root)
@@ -740,9 +740,9 @@ class TestLauncherWindow:
         launcher._apps_loaded_at = 10**12
 
         with (
-            patch("ui_menu.is_ready", return_value=True),
+            patch("ui_launcher.is_ready", return_value=True),
             patch.object(launcher, "_read_clipboard", return_value="Texto copiado de prueba"),
-            patch("ui_menu.start_ai_action") as mock_start,
+            patch("ui_launcher.start_ai_action") as mock_start,
         ):
             launcher.show()
             _pump(app.root)
@@ -755,8 +755,8 @@ class TestLauncherWindow:
             assert mock_start.call_args[0][2] == "Texto copiado de prueba"
 
         with (
-            patch("ui_menu.is_ready", return_value=True),
-            patch("ui_menu.start_ai_action") as mock_start,
+            patch("ui_launcher.is_ready", return_value=True),
+            patch("ui_launcher.start_ai_action") as mock_start,
         ):
             launcher.show()
             _pump(app.root)
@@ -787,7 +787,7 @@ class TestLauncherWindow:
         launcher.search_var.set("g python")
         launcher._on_query_change()
         _pump(app.root)
-        with patch("ui_menu.webbrowser.open") as mock_open:
+        with patch("ui_launcher.webbrowser.open") as mock_open:
             launcher._on_enter()
         mock_open.assert_called_once_with("https://www.google.com/search?q=python")
 
@@ -818,7 +818,7 @@ class TestLauncherWindow:
         launcher.search_var.set("chrome")
         launcher._on_query_change()
         _pump(app.root)
-        with patch("ui_menu.launch_app") as mock_launch:
+        with patch("ui_launcher.launch_app") as mock_launch:
             launcher._on_admin_enter()
         mock_launch.assert_called_once()
         assert mock_launch.call_args.kwargs["as_admin"] is True
@@ -903,7 +903,7 @@ class TestLauncherWindow:
         launcher._on_query_change()
         _pump(app.root)
         assert launcher._items[0]["kind"] == "folder"
-        with patch("ui_menu.open_folder") as mock_open:
+        with patch("ui_launcher.open_folder") as mock_open:
             launcher._on_admin_enter()
         mock_open.assert_called_once_with(str(repo_dir), mode="zed", custom_cmd="")
 

@@ -72,10 +72,11 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `macos.py` | (macOS) atajo con `pynput`, `⌘C/⌘V` con Quartz, app activa y `get_foreground_app_name` con `NSWorkspace`, `StartupManager` (LaunchAgent) y Llavero (`security -i`). |
 | `linux_platform.py` | (Linux X11/Wayland) atajo con `pynput`, `xdotool`, `xclip`, detección Wayland (`is_wayland`/`has_wayland_tools`), portapapeles `wl-copy`/`wl-paste`, foco/app en Hyprland/Sway y respaldo `wtype`, más arranque `.desktop`. |
 | `updater.py` | Auto-actualización contra GitHub Releases (`ReleaseInfo` con `release_notes`, verificación SHA-256 obligatoria para auto-instalación, descarga segura y extracción verificada). |
-| `ui_windows.py` | Fachada que reexporta las ventanas de la UI (`ui_common`, `ui_menu`, `ui_result`, `ui_config`, `ui_capture`). |
+| `ui_windows.py` | Fachada que reexporta las ventanas de la UI (`ui_common`, `ui_menu`, `ui_launcher`, `ui_result`, `ui_config`, `ui_capture`). |
 | `ui_common.py` | Paleta `_FM_*`, estilos ttk `Escriba.*`, DPI awareness, `TooltipNotification`, `ThinkingWindow`, `SplashBanner`, `AboutWindow`, `UpdateDialog`. |
 | `launcher_core.py` | Lógica pura del lanzador universal (sin Tk): comandos del sistema, búsqueda difusa y ranking, calculadora, conversores (unidades, color, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), parsers de IA/web/portapapeles, caché y carpetas favoritas. |
-| `ui_menu.py` | `FloatingMenu` (paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}`) y `LauncherWindow` (UI del lanzador universal; re-exporta `launcher_core.py`). |
+| `ui_menu.py` | `FloatingMenu`: paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}` (re-exporta `ui_launcher.py` y `launcher_core.py` por compatibilidad). |
+| `ui_launcher.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. |
 | `ui_capture.py` | `ScreenCaptureOverlay` (selección de región), `CaptureQuickBar` (acciones rápidas post-captura) e `ImageEditorWindow` (editor de anotaciones con iconos vectoriales, flechas, pasos, texto, desenfoque, recorte, deshacer/rehacer, copiar/guardar). |
 | `ui_result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
 | `ui_config.py` | `ConfigWindow` con pestañas Gemini / Proveedor alternativo / Acciones (editor visual con `apps` + importar/exportar) / General (atajos, lanzador, captura, `rich_paste`, `persist_history`). |
@@ -243,7 +244,8 @@ escriba/
 ├── ui_windows.py       # Fachada de módulos de interfaz
 ├── ui_common.py        # Paleta oscura, estilos ttk, DPI awareness y notificaciones
 ├── launcher_core.py    # Lógica pura del lanzador (scoring, calculadora, conversores, caché)
-├── ui_menu.py          # Paleta de comandos IA y UI del lanzador universal
+├── ui_menu.py          # Paleta de comandos IA (FloatingMenu)
+├── ui_launcher.py      # Interfaz del lanzador universal (LauncherWindow)
 ├── ui_capture.py       # Captura de pantalla, barra rápida y editor de anotaciones
 ├── ui_result.py        # Ventana de resultados: streaming, diff, Markdown y ajuste
 ├── ui_config.py        # Configuración por pestañas y editor visual de acciones

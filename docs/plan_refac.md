@@ -39,7 +39,7 @@ Antes de empezar cualquier fase:
 | :---: | --- | :---: | :---: | :---: |
 | 1 ✅ | Separar traducciones de `constants.py` → `i18n.py` | Muy baja | Muy bajo | Medio |
 | 2 ✅ | Extraer lógica pura del lanzador de `ui_menu.py` → `launcher_core.py` | Baja | Bajo | Muy alto |
-| 3 | Separar `FloatingMenu` y `LauncherWindow` | Baja | Bajo | Alto |
+| 3 ✅ | Separar `FloatingMenu` y `LauncherWindow` → `ui_launcher.py` | Baja | Bajo | Alto |
 | 4 | Separar motor de anotaciones y editor en `ui_capture.py` | Media | Bajo-Medio | Alto |
 | 5 | Dividir pestañas y editor de acciones en `ui_config.py` | Media | Medio | Medio-Alto |
 | 6 | Modularizar `plataforma.py` por dominio (fachada) | Media-Alta | Medio | Alto |
@@ -84,18 +84,18 @@ Antes de empezar cualquier fase:
 
 ---
 
-## Fase 3 — Separar `FloatingMenu` y `LauncherWindow`
+## Fase 3 ✅ — Separar `FloatingMenu` y `LauncherWindow` *(Completada)*
 
-**Complejidad:** Baja · **Riesgo:** Bajo
+**Complejidad:** Baja · **Riesgo:** Bajo · **Estado:** Terminada
 
 ### Qué hacer
-- Dejar en `ui_menu.py` únicamente la paleta de acciones de IA (`FloatingMenu` y sus helpers: `group_by_section`, `button_text`, `build_items`, `_with_frequent_first`).
-- Mover `LauncherWindow` (~925 líneas) a `ui_launcher.py`.
-- Actualizar `ui_windows.py` para importar `LauncherWindow` desde `ui_launcher.py` (manteniendo la fachada intacta para `escriba.py`).
-- Añadir `ui_launcher` a `COMMON_IMPORTS` en `Escriba.spec`.
+- [x] Dejar en `ui_menu.py` únicamente la paleta de acciones de IA (`FloatingMenu` y sus helpers: `group_by_section`, `button_text`, `build_items`, `_with_frequent_first`), re-exportando `LauncherWindow` y `launcher_core` por compatibilidad.
+- [x] Mover `LauncherWindow` a `ui_launcher.py`.
+- [x] Actualizar `ui_windows.py` para importar `LauncherWindow` desde `ui_launcher.py` y actualizar los `patch("ui_menu....")` de `TestLauncherWindow` en `tests/test_ui.py` hacia `ui_launcher`.
+- [x] Añadir `ui_launcher` a `COMMON_IMPORTS` en `Escriba.spec`.
 
-### Resultado esperado
-- `ui_menu.py` (~650 líneas) y `ui_launcher.py` (~930 líneas) tienen responsabilidades claras e independientes.
+### Resultado obtenido
+- `ui_menu.py` (~643 líneas) y `ui_launcher.py` (~996 líneas) tienen responsabilidades claras e independientes.
 
 ---
 

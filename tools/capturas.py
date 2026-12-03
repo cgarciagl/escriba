@@ -39,7 +39,8 @@ configure_styles(root)
 from history import History  # noqa: E402
 from ui_common import ThinkingWindow, TooltipNotification  # noqa: E402
 from ui_config import ConfigWindow  # noqa: E402
-from ui_menu import FloatingMenu, LauncherWindow  # noqa: E402
+from ui_launcher import LauncherWindow  # noqa: E402
+from ui_menu import FloatingMenu  # noqa: E402
 from ui_result import ResultWindow  # noqa: E402
 
 OUT_DIR = args.out
@@ -169,12 +170,12 @@ _cmd_query = "cmd find files larger than 100MB" if args.lang == "en" else "cmd b
 _cmd_ans = "Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB } | Select-Object FullName, Length"
 
 with (
-    patch("ui_menu.get_foreground_window", return_value=1),
-    patch("ui_menu.get_foreground_app_name", return_value=""),
-    patch("ui_menu.bring_app_to_front"),
-    patch("ui_menu.is_ready", return_value=True),
-    patch("ui_menu.generate_text", return_value=(_cmd_ans, "Gemini", "gemini-3.5-flash-lite")),
-    patch("ui_menu.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+    patch("ui_launcher.get_foreground_window", return_value=1),
+    patch("ui_launcher.get_foreground_app_name", return_value=""),
+    patch("ui_launcher.bring_app_to_front"),
+    patch("ui_launcher.is_ready", return_value=True),
+    patch("ui_launcher.generate_text", return_value=(_cmd_ans, "Gemini", "gemini-3.5-flash-lite")),
+    patch("ui_launcher.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
 ):
     launcher = LauncherWindow(app, cache_path=os.path.join(_tmp_cfg_dir, "launcher_cache.json"))
     launcher._apps_cache = _sample_apps
