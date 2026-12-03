@@ -248,7 +248,7 @@ escriba/
 
 ## Fase 10 — Dividir los archivos grandes que quedan
 
-**Complejidad:** Media · **Riesgo:** Bajo-Medio · **Estado:** En curso (10.1 ✅, 10.2 ✅)
+**Complejidad:** Media · **Riesgo:** Bajo-Medio · **Estado:** En curso (10.1 ✅, 10.2 ✅, 10.3 ✅)
 
 Tras la fase 9 siguen cuatro archivos con más de 900 líneas o clases de más de 750. Se abordan de menor a mayor riesgo, una subfase por PR, manteniendo las re-exportaciones del módulo original para no romper imports ni `patch`/`monkeypatch`:
 
@@ -281,9 +281,14 @@ No se dividen (tamaño justificado): `core/i18n.py` (casi todo es el diccionario
 
 **Resultado:** `editor.py` pasa de 1.212 a 269 líneas (`editor_toolbar.py`: 599, `editor_canvas.py`: 431). Los 55 miembros de la clase original quedaron idénticos (verificado por AST) antes de dividir `_build_window`; `ruff`, `pytest` (lógica + UI), la captura `tools/capturas.py` del editor y `dist\Escriba.exe` correctos.
 
-### 10.3 — Simplificar `launcher/window.py`
-- [ ] Sustituir la cadena de casos de `_execute_item` por una tabla de funciones por tipo de resultado.
-- [ ] Mover `_build_ai_request` y `_run_inline_ai` a `launcher/inline_ai.py`.
+### 10.3 ✅ — Simplificar `launcher/window.py` *(Completada)*
+- [x] `_execute_item` (167 líneas) pasa a 3 líneas que consultan la tabla `_ITEM_HANDLERS` (tipo → método) y delegan en 12 manejadores `_exec_*` con docstring (`_exec_ai_query`, `_exec_ai_clip`, `_exec_ai_action`, `_exec_clipboard_entry`, `_exec_util_json`, `_exec_folder`, `_exec_web`, `_exec_copy_value`, `_exec_system`, `_exec_app`…); el aviso «IA sin configurar», repetido 4 veces, queda en `_warn_not_configured()`.
+- [x] `launcher/inline_ai.py`: `build_ai_request()` como función pura (antes método sin estado) y `LauncherInlineAIMixin` con `_run_inline_ai`, `_dismiss_inline`, `_set_inline_text` y `_expand_inline_to_window`.
+- [x] `_run_inline_ai` ya no repite la comprobación de `is_ready()`: su único llamador (`_exec_ai_query`) la hace justo antes.
+- [x] Test nuevo `test_launcher_execute_item_dispatch_table` (todos los tipos apuntan a un manejador existente, lo desconocido se lanza como app, `json` válido/ inválido y calculadora). Parches de `generate_text`/`threading.Thread` movidos a `escriba.launcher.inline_ai` en `tests/test_ui.py` y `tools/capturas.py`.
+- [x] Corregido de paso un fallo previo de `tools/capturas.py`: el `generate_text` simulado devolvía 3 valores en lugar de 2, y la captura `lanzador-ia.png` mostraba «Error de IA: too many values to unpack».
+
+**Resultado:** `window.py` pasa de 990 a 840 líneas (`inline_ai.py`: 196). Métodos movidos idénticos por AST salvo los dos cambios indicados; `ruff`, `pytest` (336 lógica + 50 UI), capturas y `dist\Escriba.exe` correctos. Pendiente: regenerar `docs/capturas/lanzador-ia.png` (ES/EN) desde el artefacto «capturas» de la CI.
 
 ### 10.4 — Separar pestañas de `ui/settings.py`
 - [ ] `ui/settings_ai.py` (pestañas Gemini / Alternativo) y `ui/settings_general.py` (pestaña General), como mixins al estilo de la fase 5.

@@ -178,8 +178,8 @@ with (
     patch("escriba.launcher.window.get_foreground_app_name", return_value=""),
     patch("escriba.launcher.window.bring_app_to_front"),
     patch("escriba.launcher.window.is_ready", return_value=True),
-    patch("escriba.launcher.window.generate_text", return_value=(_cmd_ans, "Gemini", "gemini-3.5-flash-lite")),
-    patch("escriba.launcher.window.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+    patch("escriba.launcher.inline_ai.generate_text", return_value=(_cmd_ans, "gemini")),
+    patch("escriba.launcher.inline_ai.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
 ):
     launcher = LauncherWindow(app, cache_path=os.path.join(_tmp_cfg_dir, "launcher_cache.json"))
     launcher._apps_cache = _sample_apps

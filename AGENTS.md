@@ -90,7 +90,8 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/launcher/search.py` | Comandos del sistema, puntuación difusa (`score_launcher_item`) y `filter_launcher_items` (orden de prioridad de las consultas y ranking por uso). |
 | `src/escriba/launcher/storage.py` | Caché de apps en disco (`launcher_cache.json`, TTL 24 h), apps portables/personalizadas y carpetas favoritas de `config.json`. |
 | `src/escriba/launcher/text.py` | Helper `_truncate` compartido por los submódulos del lanzador. |
-| `src/escriba/launcher/window.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. |
+| `src/escriba/launcher/window.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. Ejecuta cada resultado con la tabla `_ITEM_HANDLERS` (tipo → método `_exec_*`). |
+| `src/escriba/launcher/inline_ai.py` | `build_ai_request()` (prompt, texto, etiqueta y opciones de `?`/`cmd`/`tr`) y `LauncherInlineAIMixin`: respuesta de IA en línea dentro del lanzador (streaming, cancelación, error y paso a `ResultWindow`). |
 | **`capture/`** | **Pilar 3: captura y editor de pantalla** |
 | `src/escriba/capture/engine.py` | Motor gráfico puro sobre Pillow (sin Tk): paleta/herramientas, iconos vectoriales antialiaseados, geometría (`annotation_bbox`, `hit_test_annotation`, `move_annotation`) y render de anotaciones (`render_annotated_image`). |
 | `src/escriba/capture/overlay.py` | `save_image_dialog`, `ScreenCaptureOverlay` (selección de región) y `CaptureQuickBar` (acciones rápidas post-captura; re-exporta `capture.engine` por compatibilidad). |
@@ -286,7 +287,8 @@ escriba/
 │   │   ├── search.py            # Comandos del sistema, puntuación y filtrado
 │   │   ├── storage.py           # Caché de apps, apps personalizadas y carpetas favoritas
 │   │   ├── text.py              # Helper _truncate compartido
-│   │   └── window.py            # Interfaz Tk (LauncherWindow)
+│   │   ├── window.py            # Interfaz Tk (LauncherWindow) y despacho por tipo de resultado
+│   │   └── inline_ai.py         # IA en línea del lanzador (mixin) y build_ai_request
 │   ├── capture/                 # Pilar 3: captura y editor de pantalla
 │   │   ├── engine.py            # Motor Pillow: iconos vectoriales, geometría y anotaciones
 │   │   ├── overlay.py           # Selección de región (ScreenCaptureOverlay) y barra rápida

@@ -734,8 +734,8 @@ class TestLauncherWindow:
 
         with (
             patch("escriba.launcher.window.is_ready", return_value=True),
-            patch("escriba.launcher.window.generate_text", return_value=("Reikiavik", "gemini")),
-            patch("escriba.launcher.window.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+            patch("escriba.launcher.inline_ai.generate_text", return_value=("Reikiavik", "gemini")),
+            patch("escriba.launcher.inline_ai.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
         ):
             launcher.show()
             _pump(app.root)
@@ -847,6 +847,42 @@ class TestLauncherWindow:
             launcher._on_admin_enter()
         mock_launch.assert_called_once()
         assert mock_launch.call_args.kwargs["as_admin"] is True
+
+    def test_launcher_execute_item_dispatch_table(self, app, tmp_path):
+        from escriba.assistant.menu import LauncherWindow
+
+        launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
+        # Cada tipo apunta a un manejador existente; lo desconocido se lanza como app.
+        for kind, handler in LauncherWindow._ITEM_HANDLERS.items():
+            assert callable(getattr(launcher, handler, None)), (kind, handler)
+            with patch.object(launcher, handler) as mock_handler:
+                launcher._execute_item({"kind": kind, "id": "x"}, force_window=True)
+            mock_handler.assert_called_once_with({"kind": kind, "id": "x"}, force_window=True, as_admin=False)
+        with patch.object(launcher, "_exec_app") as mock_app:
+            launcher._execute_item({"kind": "app", "id": "app:x"}, as_admin=True)
+        mock_app.assert_called_once_with({"kind": "app", "id": "app:x"}, force_window=False, as_admin=True)
+
+        # `json`: formatea el JSON del portapapeles, o avisa si no es válido
+        with (
+            patch.object(launcher, "_read_clipboard", return_value='{"b": [1, 2]}'),
+            patch.object(launcher, "_copy_text") as mock_copy,
+        ):
+            launcher._execute_item({"kind": "util_json", "minify": True})
+        mock_copy.assert_called_once_with('{"b":[1,2]}')
+        with (
+            patch.object(launcher, "_read_clipboard", return_value="no es json"),
+            patch.object(launcher, "_copy_text") as mock_copy,
+            patch.object(app.tooltip, "show") as mock_tip,
+        ):
+            launcher._execute_item({"kind": "util_json"})
+        mock_copy.assert_not_called()
+        assert mock_tip.call_args[0][1] == "warning"
+
+        # Calculadora: copia el valor; `cb_empty` no hace nada
+        with patch.object(launcher, "_copy_text") as mock_copy:
+            launcher._execute_item({"kind": "calc", "value": "42"})
+            launcher._execute_item({"kind": "cb_empty"})
+        mock_copy.assert_called_once_with("42")
 
     def test_launcher_extended_offline_utilities(self, app, tmp_path):
         from escriba.assistant.menu import LauncherWindow, parse_launcher_utility_query

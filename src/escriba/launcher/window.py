@@ -21,15 +21,13 @@ from ttkbootstrap.constants import *
 
 from escriba.assistant.actions import (
     action_name, expand_prompt_vars, extract_prompt_inputs, is_translation_action, load_actions,
-    strip_code_fences,
 )
-from escriba.assistant.ai_clients import generate_text, is_ready
+from escriba.assistant.ai_clients import is_ready
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_NAME
+from escriba.launcher.inline_ai import LauncherInlineAIMixin, build_ai_request
 from escriba.launcher.core import (
     LAUNCHER_DISK_CACHE_TTL,
-    _TR_LANG_NAMES,
-    _shell_label,
     _truncate,
     filter_launcher_items,
     get_system_commands,
@@ -47,7 +45,7 @@ from escriba.ui.common import (
     _FM_ACCENT, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_BORDER, _FM_CARD, _FM_DANGER, _FM_HOVER,
     _FM_MUTED, _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT, fade_window, scaled,
 )
-from escriba.assistant.result import ResultWindow, _used_model, provider_badge, start_ai_action
+from escriba.assistant.result import start_ai_action
 
 if TYPE_CHECKING:
     from escriba.app import EscribaApp
@@ -61,7 +59,7 @@ LAUNCHER_MAX_LIST_HEIGHT = 380
 
 
 
-class LauncherWindow:
+class LauncherWindow(LauncherInlineAIMixin):
     """Lanzador rápido estilo Ueli (Alt+Space) para abrir apps y comandos del sistema."""
 
     def __init__(self, app: EscribaApp, cache_path: str | None = None):
@@ -584,45 +582,6 @@ class LauncherWindow:
         except Exception:
             return ""
 
-    def _dismiss_inline(self):
-        if self._inline_cancel is not None:
-            self._inline_cancel.set()
-            self._inline_cancel = None
-        self._inline_data = None
-        if self._inline_frame and self._inline_frame.winfo_ismapped():
-            self._inline_frame.pack_forget()
-            self._sync_scroll_region()
-
-    def _set_inline_text(self, text: str, monospace: bool = False):
-        if not self._inline_text or not self.window or not self.window.winfo_exists():
-            return
-        self._inline_text.configure(
-            state="normal",
-            font=(MONO_FONT if monospace else UI_FONT, 10),
-        )
-        self._inline_text.delete("1.0", tk.END)
-        self._inline_text.insert("1.0", text)
-        lines = max(2, min(8, text.count("\n") + max(1, len(text) // 58 + 1)))
-        self._inline_text.configure(height=lines, state="disabled")
-        self._sync_scroll_region()
-
-    def _expand_inline_to_window(self):
-        data = self._inline_data
-        if not data or not (data.get("text") or "").strip():
-            return
-        hwnd = self._prev_hwnd
-        self.hide()
-        ResultWindow(
-            self.app,
-            data["text"].strip(),
-            hwnd,
-            prompt=data.get("prompt", ""),
-            selected_text=data.get("selected_text", ""),
-            provider=data.get("provider") or ConfigManager.get("provider", "gemini"),
-            label=data.get("label", ""),
-            model=data.get("model", ""),
-        )
-
     def _show_confirm(self, item: dict):
         self._pending_confirm = item
         if self._confirm_bar and self._confirm_lbl and self.window and self.window.winfo_exists():
@@ -665,299 +624,190 @@ class LauncherWindow:
             return
         self._execute_item(item, force_window=force_window, as_admin=as_admin)
 
-    def _build_ai_request(self, item: dict) -> tuple[str, str, str, dict]:
-        """Devuelve (system_prompt, user_text, label, kwargs) para un ítem de IA del lanzador."""
-        kind = item.get("kind")
-        query = item.get("query", "")
-        if kind == "ai_cmd":
-            shell = _shell_label()
-            prompt = (
-                f"Genera el comando exacto de {shell} para la siguiente tarea. "
-                "Devuelve ÚNICAMENTE el comando en una sola línea (o las líneas mínimas necesarias), "
-                "sin explicaciones ni bloques Markdown."
-            )
-            return prompt, query, f"❯  {query}", {"temperature": 0.2, "strip_markdown": True, "apply_language": False}
-        if kind == "ai_tr":
-            target = item.get("target_lang", "")
-            if target and target in _TR_LANG_NAMES:
-                lang_name = _TR_LANG_NAMES[target]
-                prompt = (
-                    f"Translate the following text to {lang_name}. "
-                    "Return ONLY the translated text, without explanations or comments."
-                )
-            else:
-                prompt = (
-                    "If the following text is in Spanish, translate it to English. "
-                    "Otherwise, translate it to Spanish. "
-                    "Return ONLY the translated text, without explanations or comments."
-                )
-            return prompt, query, f"◐  {query}", {"temperature": 0.2, "apply_language": False}
-        # ai_ask (pregunta rápida)
-        prompt = (
-            "Responde de forma directa, clara y concisa. "
-            "Si la respuesta es breve (un dato, fórmula o definición), entrégala en 1 a 4 líneas sin relleno."
-        )
-        return prompt, query, f"⚡  {_truncate(query, 32)}", {"apply_language": True}
-
-    def _run_inline_ai(self, item: dict):
-        if not is_ready():
-            self.hide()
-            self.app.tooltip.show(
-                tr("menu.not_configured"),
-                "warning", duration=None,
-                action=(tr("menu.open_config"), self.app.open_config),
-            )
-            return
-
-        self._dismiss_inline()
-        prompt, user_text, label, kwargs = self._build_ai_request(item)
-        monospace = item.get("kind") == "ai_cmd"
-        cancel = threading.Event()
-        self._inline_cancel = cancel
-        self._inline_data = {
-            "text": "",
-            "prompt": prompt,
-            "selected_text": user_text,
-            "label": label,
-            "provider": "",
-            "model": "",
-        }
-        if self._inline_frame and self.window and self.window.winfo_exists():
-            self._inline_status.configure(text=tr("launcher.inline_thinking", app=APP_NAME), fg=_FM_ACCENT_TEXT)
-            self._set_inline_text("", monospace=monospace)
-            if not self._inline_frame.winfo_ismapped():
-                self._inline_frame.pack(fill=X, pady=(8, 0), before=self._footer_frame)
-            self._sync_scroll_region()
-
-        chunks: list[str] = []
-
-        def on_chunk(piece: str):
-            if cancel.is_set():
-                return
-            chunks.append(piece)
-            joined = "".join(chunks)
-            if kwargs.get("strip_markdown"):
-                joined = strip_code_fences(joined)
-
-            def _upd():
-                if self._inline_cancel is not cancel or not self.window or not self.window.winfo_exists():
-                    return
-                if self._inline_data is not None:
-                    self._inline_data["text"] = joined
-                self._set_inline_text(joined, monospace=monospace)
-
-            self.app.schedule(_upd)
-
-        def task():
-            try:
-                res, provider = generate_text(
-                    prompt, user_text,
-                    on_chunk=on_chunk if ConfigManager.get("streaming", True) else None,
-                    cancel_event=cancel,
-                    temperature=kwargs.get("temperature"),
-                    apply_language=kwargs.get("apply_language", True),
-                )
-                model = _used_model(provider)
-                if kwargs.get("strip_markdown"):
-                    res = strip_code_fences(res)
-                if hasattr(self.app, "history"):
-                    self.app.history.add(label, prompt, user_text, res, provider, model=model)
-
-                def _done():
-                    if self._inline_cancel is not cancel or not self.window or not self.window.winfo_exists():
-                        return
-                    self._inline_cancel = None
-                    self._inline_data = {
-                        "text": res,
-                        "prompt": prompt,
-                        "selected_text": user_text,
-                        "label": label,
-                        "provider": provider,
-                        "model": model,
-                    }
-                    self._inline_status.configure(
-                        text=provider_badge(provider, model),
-                        fg=_FM_ACCENT_TEXT,
-                    )
-                    self._set_inline_text(res, monospace=monospace)
-
-                self.app.schedule(_done)
-            except Exception as exc:
-                if cancel.is_set():
-                    return
-                err_msg = str(exc)
-
-                def _err():
-                    if self._inline_cancel is not cancel or not self.window or not self.window.winfo_exists():
-                        return
-                    self._inline_cancel = None
-                    self._inline_data = None
-                    self._inline_status.configure(text=tr("launcher.inline_error", error=err_msg), fg=_FM_DANGER)
-                    self._sync_scroll_region()
-
-                self.app.schedule(_err)
-
-        threading.Thread(target=task, daemon=True).start()
+    # Tipo de resultado -> manejador. Lo que no esté aquí se lanza como app (`_exec_app`).
+    _ITEM_HANDLERS = {
+        "ai_ask": "_exec_ai_query",
+        "ai_cmd": "_exec_ai_query",
+        "ai_tr": "_exec_ai_query",
+        "ai_clip": "_exec_ai_clip",
+        "ai_action": "_exec_ai_action",
+        "cb_empty": "_exec_noop",
+        "cb": "_exec_clipboard_entry",
+        "util_json": "_exec_util_json",
+        "folder": "_exec_folder",
+        "web": "_exec_web",
+        "calc": "_exec_copy_value",
+        "util": "_exec_copy_value",
+        "system": "_exec_system",
+    }
 
     def _execute_item(self, item: dict, force_window: bool = False, as_admin: bool = False):
-        kind = item.get("kind")
+        handler = getattr(self, self._ITEM_HANDLERS.get(item.get("kind"), "_exec_app"))
+        handler(item, force_window=force_window, as_admin=as_admin)
 
-        if kind in ("ai_ask", "ai_cmd", "ai_tr"):
-            if not is_ready():
-                self.hide()
-                self.app.tooltip.show(
-                    tr("menu.not_configured"),
-                    "warning", duration=None,
-                    action=(tr("menu.open_config"), self.app.open_config),
-                )
-                return
-            if not force_window and item.get("inline", True):
-                self._run_inline_ai(item)
-                return
-            hwnd = self._prev_hwnd
+    def _warn_not_configured(self):
+        self.app.tooltip.show(
+            tr("menu.not_configured"),
+            "warning", duration=None,
+            action=(tr("menu.open_config"), self.app.open_config),
+        )
+
+    def _exec_noop(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        return
+
+    def _exec_ai_query(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`?`/`ai`, `cmd`/`>` y `tr`: respuesta en línea, o en `ResultWindow` con Shift+Enter."""
+        if not is_ready():
             self.hide()
-            prompt, user_text, label, kwargs = self._build_ai_request(item)
-            start_ai_action(self.app, prompt, user_text, hwnd, label, **kwargs)
+            self._warn_not_configured()
             return
-
-        if kind == "ai_clip":
-            hwnd = self._prev_hwnd
-            self.hide()
-            if not is_ready():
-                self.app.tooltip.show(
-                    tr("menu.not_configured"),
-                    "warning", duration=None,
-                    action=(tr("menu.open_config"), self.app.open_config),
-                )
-                return
-            clip_text = self._read_clipboard().strip()
-            if not clip_text:
-                self.app.tooltip.show(tr("launcher.ai_clip_empty"), "warning", 3000)
-                return
-            query = item.get("query", "")
-            expanded = expand_prompt_vars(query, extra_vars={"app": self._app_name})
-            start_ai_action(
-                self.app, expanded, clip_text, hwnd, f"📋  {_truncate(query, 28)}",
-                apply_language=not is_translation_action(expanded),
-            )
+        if not force_window and item.get("inline", True):
+            self._run_inline_ai(item)
             return
-
-        if kind == "ai_action":
-            action = item["action"]
-            hwnd = self._prev_hwnd
-            app_name = self._app_name
-            self.hide()
-            if not is_ready():
-                self.app.tooltip.show(
-                    tr("menu.not_configured"),
-                    "warning", duration=None,
-                    action=(tr("menu.open_config"), self.app.open_config),
-                )
-                return
-            inputs = extract_prompt_inputs(action["prompt"])
-            extra = None
-            if inputs and hasattr(self.app, "floating_menu"):
-                extra = self.app.floating_menu._ask_prompt_inputs(action_name(action), inputs)
-                if extra is None:
-                    return
-            prompt = expand_prompt_vars(action["prompt"], extra_vars={"app": app_name, **(extra or {})})
-            kwargs = {"apply_language": not is_translation_action(action)}
-            if action.get("model"):
-                kwargs["model"] = action["model"]
-            if action.get("temperature") is not None:
-                kwargs["temperature"] = action["temperature"]
-            if action.get("strip_markdown"):
-                kwargs["strip_markdown"] = True
-            start_ai_action(
-                self.app, prompt, "", hwnd, action["label"],
-                auto_replace=bool(action.get("auto_replace")),
-                **kwargs,
-            )
-            return
-
-        if kind == "cb_empty":
-            return
-        if kind == "cb":
-            value = str(item.get("value") or "")
-            hwnd = self._prev_hwnd
-            self.hide()
-            if not value:
-                return
-            if force_window and hasattr(self.app, "floating_menu"):
-                self.app.floating_menu.show(value, hwnd)
-                return
-            self._copy_text(value)
-            self.app.tooltip.show(tr("launcher.cb_copied"), "success", 2200)
-            return
-
+        hwnd = self._prev_hwnd
         self.hide()
-        if kind == "util_json":
-            raw_clip = self._read_clipboard().strip()
-            try:
-                parsed = json.loads(raw_clip)
-            except Exception:
-                self.app.tooltip.show(tr("launcher.util_json_invalid"), "warning", 3000)
-                return
-            if item.get("minify"):
-                formatted = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
-            else:
-                formatted = json.dumps(parsed, ensure_ascii=False, indent=2)
-            self._copy_text(formatted)
-            self.app.tooltip.show(tr("launcher.util_json_copied"), "success", 2200)
-            return
-        if kind == "folder":
-            self._record_usage(item["id"])
-            global_editor = str(ConfigManager.get("launcher_folder_editor", "vscode") or "vscode")
-            global_custom = str(ConfigManager.get("launcher_folder_custom_editor", "") or "")
-            if as_admin:
-                mode = global_editor
-                custom_cmd = global_custom
-            elif force_window:
-                mode = "terminal"
-                custom_cmd = ""
-            else:
-                mode = item.get("open_with", "explorer")
-                custom_cmd = item.get("custom_cmd") or global_custom
-            try:
-                open_folder(item.get("path", ""), mode=mode, custom_cmd=custom_cmd)
-            except Exception as exc:
-                self.app.tooltip.show(
-                    tr("launcher.folder_error", name=item.get("name", ""), error=exc),
-                    "danger",
-                )
-            return
-        if kind == "web":
-            url = str(item.get("url") or "").strip()
-            if url:
-                try:
-                    webbrowser.open(url)
-                except Exception as exc:
-                    self.app.tooltip.show(
-                        tr("launcher.launch_error", name=url, error=exc),
-                        "danger",
-                    )
-            return
-        if kind in ("calc", "util"):
-            value = str(item.get("value") or "")
-            if value:
-                self._copy_text(value)
-                self.app.tooltip.show(tr("launcher.calc_copied", value=value), "success", 2200)
-            return
-        if kind == "system":
-            cmd_id = item.get("command_id", "")
-            if cmd_id == "refresh_apps":
-                self.preload_apps(force=True, notify=True)
-                return
-            self._record_usage(item["id"])
-            try:
-                run_system_command(cmd_id)
-            except Exception as exc:
-                self.app.tooltip.show(
-                    tr("launcher.cmd_error", name=item.get("name", ""), error=exc),
-                    "danger",
-                )
-            return
+        prompt, user_text, label, kwargs = build_ai_request(item)
+        start_ai_action(self.app, prompt, user_text, hwnd, label, **kwargs)
 
+    def _exec_ai_clip(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`clip <instrucción>`: aplica la instrucción al texto del portapapeles."""
+        hwnd = self._prev_hwnd
+        self.hide()
+        if not is_ready():
+            self._warn_not_configured()
+            return
+        clip_text = self._read_clipboard().strip()
+        if not clip_text:
+            self.app.tooltip.show(tr("launcher.ai_clip_empty"), "warning", 3000)
+            return
+        query = item.get("query", "")
+        expanded = expand_prompt_vars(query, extra_vars={"app": self._app_name})
+        start_ai_action(
+            self.app, expanded, clip_text, hwnd, f"📋  {_truncate(query, 28)}",
+            apply_language=not is_translation_action(expanded),
+        )
+
+    def _exec_ai_action(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`/acción`: ejecuta una acción de redacción de `actions.json` (pide `{input:...}` si hace falta)."""
+        action = item["action"]
+        hwnd = self._prev_hwnd
+        app_name = self._app_name
+        self.hide()
+        if not is_ready():
+            self._warn_not_configured()
+            return
+        inputs = extract_prompt_inputs(action["prompt"])
+        extra = None
+        if inputs and hasattr(self.app, "floating_menu"):
+            extra = self.app.floating_menu._ask_prompt_inputs(action_name(action), inputs)
+            if extra is None:
+                return
+        prompt = expand_prompt_vars(action["prompt"], extra_vars={"app": app_name, **(extra or {})})
+        kwargs = {"apply_language": not is_translation_action(action)}
+        if action.get("model"):
+            kwargs["model"] = action["model"]
+        if action.get("temperature") is not None:
+            kwargs["temperature"] = action["temperature"]
+        if action.get("strip_markdown"):
+            kwargs["strip_markdown"] = True
+        start_ai_action(
+            self.app, prompt, "", hwnd, action["label"],
+            auto_replace=bool(action.get("auto_replace")),
+            **kwargs,
+        )
+
+    def _exec_clipboard_entry(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """Entrada de `cb`: la copia, o con Shift+Enter la abre en el menú de acciones de IA."""
+        value = str(item.get("value") or "")
+        hwnd = self._prev_hwnd
+        self.hide()
+        if not value:
+            return
+        if force_window and hasattr(self.app, "floating_menu"):
+            self.app.floating_menu.show(value, hwnd)
+            return
+        self._copy_text(value)
+        self.app.tooltip.show(tr("launcher.cb_copied"), "success", 2200)
+
+    def _exec_util_json(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`json` / `json min`: formatea o minifica el JSON del portapapeles y lo copia."""
+        self.hide()
+        raw_clip = self._read_clipboard().strip()
+        try:
+            parsed = json.loads(raw_clip)
+        except Exception:
+            self.app.tooltip.show(tr("launcher.util_json_invalid"), "warning", 3000)
+            return
+        if item.get("minify"):
+            formatted = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
+        else:
+            formatted = json.dumps(parsed, ensure_ascii=False, indent=2)
+        self._copy_text(formatted)
+        self.app.tooltip.show(tr("launcher.util_json_copied"), "success", 2200)
+
+    def _exec_folder(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """Carpeta favorita: Enter con su modo, Shift+Enter en terminal y Ctrl+Shift+Enter en el editor global."""
+        self.hide()
+        self._record_usage(item["id"])
+        global_editor = str(ConfigManager.get("launcher_folder_editor", "vscode") or "vscode")
+        global_custom = str(ConfigManager.get("launcher_folder_custom_editor", "") or "")
+        if as_admin:
+            mode = global_editor
+            custom_cmd = global_custom
+        elif force_window:
+            mode = "terminal"
+            custom_cmd = ""
+        else:
+            mode = item.get("open_with", "explorer")
+            custom_cmd = item.get("custom_cmd") or global_custom
+        try:
+            open_folder(item.get("path", ""), mode=mode, custom_cmd=custom_cmd)
+        except Exception as exc:
+            self.app.tooltip.show(
+                tr("launcher.folder_error", name=item.get("name", ""), error=exc),
+                "danger",
+            )
+
+    def _exec_web(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """Búsqueda web o URL directa en el navegador predeterminado."""
+        self.hide()
+        url = str(item.get("url") or "").strip()
+        if url:
+            try:
+                webbrowser.open(url)
+            except Exception as exc:
+                self.app.tooltip.show(
+                    tr("launcher.launch_error", name=url, error=exc),
+                    "danger",
+                )
+
+    def _exec_copy_value(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """Resultado de calculadora o utilidad: copia el valor al portapapeles."""
+        self.hide()
+        value = str(item.get("value") or "")
+        if value:
+            self._copy_text(value)
+            self.app.tooltip.show(tr("launcher.calc_copied", value=value), "success", 2200)
+
+    def _exec_system(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """Comando del sistema (apagar, reiniciar, bloquear…) o recarga del índice de apps."""
+        self.hide()
+        cmd_id = item.get("command_id", "")
+        if cmd_id == "refresh_apps":
+            self.preload_apps(force=True, notify=True)
+            return
+        self._record_usage(item["id"])
+        try:
+            run_system_command(cmd_id)
+        except Exception as exc:
+            self.app.tooltip.show(
+                tr("launcher.cmd_error", name=item.get("name", ""), error=exc),
+                "danger",
+            )
+
+    def _exec_app(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """App instalada o personalizada (Ctrl+Shift+Enter: como administrador)."""
+        self.hide()
         self._record_usage(item["id"])
         try:
             launch_app(item, as_admin=as_admin)
