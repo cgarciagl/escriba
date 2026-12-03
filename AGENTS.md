@@ -84,12 +84,19 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/assistant/menu.py` | `FloatingMenu`: paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}` (re-exporta `launcher.window` y `launcher.core` por compatibilidad). |
 | `src/escriba/assistant/result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
 | **`launcher/`** | **Pilar 2: lanzador universal** |
-| `src/escriba/launcher/core.py` | Lógica pura del lanzador universal (sin Tk): comandos del sistema, búsqueda difusa y ranking, calculadora, conversores (unidades, color, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), parsers de IA/web/portapapeles, caché y carpetas favoritas. |
+| `src/escriba/launcher/core.py` | Fachada de la lógica pura del lanzador universal (sin Tk): re-exporta `text`, `queries`, `calc`, `search` y `storage` para mantener los imports existentes. |
+| `src/escriba/launcher/queries.py` | Consultas con prefijo: IA (`?`, `ai`, `cmd`/`>`, `clip`, `tr`, `/acción`), web (`g`, `yt`, `gh`, `w`, URLs directas) e historial de portapapeles (`cb`). |
+| `src/escriba/launcher/calc.py` | Calculadora segura sobre AST (porcentajes naturales), utilidades offline (`uuid`, `pass`, `b64`/`b64d`, `sha256`/`md5`, `url`/`urld`, `ts`, `json`) y conversores de unidades, colores y zonas horarias. |
+| `src/escriba/launcher/search.py` | Comandos del sistema, puntuación difusa (`score_launcher_item`) y `filter_launcher_items` (orden de prioridad de las consultas y ranking por uso). |
+| `src/escriba/launcher/storage.py` | Caché de apps en disco (`launcher_cache.json`, TTL 24 h), apps portables/personalizadas y carpetas favoritas de `config.json`. |
+| `src/escriba/launcher/text.py` | Helper `_truncate` compartido por los submódulos del lanzador. |
 | `src/escriba/launcher/window.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. |
 | **`capture/`** | **Pilar 3: captura y editor de pantalla** |
 | `src/escriba/capture/engine.py` | Motor gráfico puro sobre Pillow (sin Tk): paleta/herramientas, iconos vectoriales antialiaseados, geometría (`annotation_bbox`, `hit_test_annotation`, `move_annotation`) y render de anotaciones (`render_annotated_image`). |
 | `src/escriba/capture/overlay.py` | `save_image_dialog`, `ScreenCaptureOverlay` (selección de región) y `CaptureQuickBar` (acciones rápidas post-captura; re-exporta `capture.engine` por compatibilidad). |
 | `src/escriba/capture/editor.py` | `ImageEditorWindow`: editor de anotaciones estilo Greenshot (flechas, figuras, pasos, texto, desenfoque, recorte, deshacer/rehacer, zoom, copiar/guardar). |
+| `src/escriba/capture/editor_toolbar.py` | `EditorToolbarMixin`: construcción de la ventana del editor (`_build_window` y sus partes: barra superior, propiedades, zoom, estado, paleta de herramientas, lienzo y atajos), iconos cacheados y selección de herramienta, color, grosor y fuente. |
+| `src/escriba/capture/editor_canvas.py` | `EditorCanvasMixin`: zoom y render en el lienzo, conversión de coordenadas, interacción con el ratón (selección, dibujo con vista previa, Shift para restringir, recorte) y diálogo de texto. |
 | **`ui/`** | **UI compartida** |
 | `src/escriba/ui/windows.py` | Fachada que reexporta las ventanas de la UI (`ui.common`, `ui.settings`, `assistant.menu`, `assistant.result`, `launcher.window`, `capture.overlay`, `capture.editor`). |
 | `src/escriba/ui/common.py` | Paleta `_FM_*`, estilos ttk `Escriba.*`, DPI awareness, `TooltipNotification`, `ThinkingWindow`, `SplashBanner`, `AboutWindow`, `UpdateDialog`. |
@@ -273,12 +280,19 @@ escriba/
 │   │   ├── menu.py              # Paleta de comandos IA (FloatingMenu)
 │   │   └── result.py            # Ventana de resultados: streaming, diff, Markdown y ajuste
 │   ├── launcher/                # Pilar 2: lanzador universal
-│   │   ├── core.py              # Lógica pura (scoring, calculadora, conversores, caché)
+│   │   ├── core.py              # Fachada de la lógica pura (re-exporta los siguientes)
+│   │   ├── queries.py           # Consultas con prefijo: IA, web y portapapeles
+│   │   ├── calc.py              # Calculadora, utilidades offline y conversores
+│   │   ├── search.py            # Comandos del sistema, puntuación y filtrado
+│   │   ├── storage.py           # Caché de apps, apps personalizadas y carpetas favoritas
+│   │   ├── text.py              # Helper _truncate compartido
 │   │   └── window.py            # Interfaz Tk (LauncherWindow)
 │   ├── capture/                 # Pilar 3: captura y editor de pantalla
 │   │   ├── engine.py            # Motor Pillow: iconos vectoriales, geometría y anotaciones
 │   │   ├── overlay.py           # Selección de región (ScreenCaptureOverlay) y barra rápida
-│   │   └── editor.py            # Editor de anotaciones (ImageEditorWindow)
+│   │   ├── editor.py            # Editor de anotaciones (ImageEditorWindow): estado, deshacer y archivo
+│   │   ├── editor_toolbar.py    # Mixin: ventana, barras y controles del editor
+│   │   └── editor_canvas.py     # Mixin: lienzo, zoom e interacción con el ratón
 │   └── ui/                      # UI compartida
 │       ├── windows.py           # Fachada de ventanas
 │       ├── common.py            # Paleta oscura, estilos ttk, DPI awareness y notificaciones

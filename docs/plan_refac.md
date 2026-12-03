@@ -45,7 +45,8 @@ Antes de empezar cualquier fase:
 | 6 ✅ | Modularizar `plataforma.py` por dominio → `platform_clipboard.py` + `platform_apps.py` + `platform_screen.py` | Media-Alta | Medio | Alto |
 | 7 ✅ | Hacer activables/desactivables los módulos de la suite → `app_modules.py` | Alta | Medio-Alto | Alto (producto + rendimiento) |
 | 8 | Portapapeles por eventos/seguro y secretos en Linux | Alta | Alto | Alto (seguridad + SO) |
-| 9 | Reorganizar en paquetes (`core/`, `ui/`, `platform/`) | Alta | Alto | Alto (largo plazo) |
+| 9 ✅ | Reorganizar en el paquete `src/escriba/` (`core/`, `plataforma/`, `assistant/`, `launcher/`, `capture/`, `ui/`) | Alta | Alto | Alto (largo plazo) |
+| 10 | Dividir los archivos grandes que quedan (`launcher/core.py`, `capture/editor.py`, `launcher/window.py`, `ui/settings.py`) | Media | Bajo-Medio | Alto |
 
 ---
 
@@ -192,12 +193,11 @@ Tratar los tres pilares como módulos con ciclo de vida explícito en `EscribaAp
 
 ---
 
-## Fase 9 (Opcional) — Migrar a estructura de paquetes
+## Fase 9 ✅ — Migrar a estructura de paquetes *(Completada)*
 
-**Complejidad:** Alta · **Riesgo:** Alto
+**Complejidad:** Alta · **Riesgo:** Alto · **Estado:** Terminada (pendiente de validar en la CI de macOS y Linux)
 
-Solo recomendable una vez completadas las fases 1–6, cuando los límites entre módulos ya estén validados en producción:
-
+### Propuesta original
 ```text
 escriba/
 ├── escriba.py              # Punto de entrada mínimo
@@ -208,9 +208,86 @@ escriba/
 └── docs/
 ```
 
-### Consideraciones
-- Exige actualizar todos los imports, `Escriba.spec` (`hiddenimports` / `collect_submodules`), `tools/capturas.py` y `AGENTS.md`.
-- Conviene hacerlo en una rama dedicada con pruebas completas en los 3 sistemas operativos de la CI.
+### Estructura aplicada (*src layout* + paquete `escriba` organizado por pilares)
+```text
+escriba/
+├── src/escriba/
+│   ├── __main__.py          # Punto de entrada (PyInstaller y `python src/escriba`)
+│   ├── app.py               # EscribaApp + main() (antes escriba.py)
+│   ├── app_modules.py       # Ciclo de vida de los módulos (fase 7)
+│   ├── core/                # constants, i18n, config, history, updater
+│   ├── plataforma/          # __init__ (fachada), apps, clipboard, screen, hotkey, startup, macos, linux
+│   ├── assistant/           # Pilar 1: actions, ai_clients, menu, result
+│   ├── launcher/            # Pilar 2: core (lógica pura), window (Tk)
+│   ├── capture/             # Pilar 3: engine (Pillow puro), overlay, editor
+│   └── ui/                  # Compartido: common, windows (fachada), settings*, tray
+├── assets/                  # escriba.ico, escriba_logo.png
+├── tests/  tools/  docs/
+```
+
+### Por qué se apartó de la propuesta original
+- **Un único paquete raíz `escriba` en `src/`** en lugar de `core/`, `ui/` y `platform/` en la raíz: `platform` choca con el módulo `platform` de la biblioteca estándar, y nombres genéricos como `core` o `ui` en el nivel superior de `sys.path` pueden chocar con otras dependencias. El *src layout* obliga además a que tests, `tools/` y PyInstaller importen el paquete igual que en producción.
+- **Organizado por pilares (`assistant`, `launcher`, `capture`)** en lugar de por capas (`core` frente a `ui`): coincide con los módulos activables de la fase 7 (`TextAssistantModule`, `LauncherModule`, `CaptureModule`), de modo que cada pilar y su código viven juntos. La separación entre lógica pura y Tk que lograron las fases 2 y 4 se mantiene *dentro* de cada pilar (`launcher/core.py` frente a `launcher/window.py`, `capture/engine.py` frente a `overlay.py`/`editor.py`).
+- **`plataforma/`** conserva el nombre de la fachada existente (sin choque con la stdlib) y la convierte en `__init__.py` del paquete, así `from escriba.plataforma import ...` sigue siendo la única puerta al SO.
+- **Sin re-exportaciones de compatibilidad** con los nombres antiguos (excepción a la regla transversal 2): la migración se hizo de una sola vez actualizando todos los imports y los objetivos de `patch`/`monkeypatch` de `tests/`; dejar módulos sueltos en la raíz habría anulado la reorganización.
+
+### Qué se hizo
+- [x] Mover los 30 módulos con `git mv` (se conserva el historial) y reescribir todos los imports como absolutos (`from escriba.core.config import tr`).
+- [x] Actualizar los objetivos de `patch`/`monkeypatch` en `tests/` (`"escriba.assistant.ai_clients.requests.post"`, etc.) y las resoluciones dinámicas (`sys.modules["escriba.plataforma"]`, `sys.modules.get("escriba.app")`).
+- [x] `Escriba.spec`: script `src/escriba/__main__.py`, `pathex=[src]`, `hiddenimports` con nombres completos y recursos desde `assets/`.
+- [x] `constants.py`: `BASE_DIR` (raíz del repo en desarrollo), `RESOURCE_DIR` (`assets/` en desarrollo, `_MEIPASS` en el EXE) y `MAIN_SCRIPT` para el inicio automático en desarrollo (Windows, macOS y Linux).
+- [x] `pyproject.toml` (`pythonpath = ["src"]`), `tests/conftest.py`, `tools/capturas.py`, `.vscode/settings.json`, `AGENTS.md` y ambos README.
+- [x] Verificado en Windows: `ruff check .`, `pytest` completo (incluido `tests/test_ui.py`) y `dist\Escriba.exe` compilado y arrancando.
+- [ ] Validar `Escriba.app` y el binario Linux en la CI.
+
+### Resultado obtenido
+- La raíz del repositorio pasa de 30 archivos `.py` sueltos a ninguno: todo el código vive en `src/escriba/` agrupado por responsabilidad.
+- Se ejecuta en desarrollo con `python src/escriba`; los scripts `build_exe.bat`/`build_exe.ps1` y los workflows de GitHub no necesitaron cambios porque siguen usando `Escriba.spec`.
+
+---
+
+## Fase 10 — Dividir los archivos grandes que quedan
+
+**Complejidad:** Media · **Riesgo:** Bajo-Medio · **Estado:** En curso (10.1 ✅, 10.2 ✅)
+
+Tras la fase 9 siguen cuatro archivos con más de 900 líneas o clases de más de 750. Se abordan de menor a mayor riesgo, una subfase por PR, manteniendo las re-exportaciones del módulo original para no romper imports ni `patch`/`monkeypatch`:
+
+| Archivo | Líneas | Problema principal |
+| --- | ---: | --- |
+| `launcher/core.py` | 1.163 | Lógica pura pero heterogénea: calculadora y conversores, parsers de IA/web/portapapeles, ranking y persistencia (`parse_launcher_utility_query`: 183 líneas). |
+| `capture/editor.py` | 1.212 | `ImageEditorWindow` de 1.146 líneas (`_build_window`: 300; ratón y lienzo: ~230). |
+| `launcher/window.py` | 990 | `LauncherWindow` de 925 líneas (`_execute_item`: 167, cadena de casos por tipo; `_run_inline_ai`: 99). |
+| `ui/settings.py` | 904 | `ConfigWindow` de 794 líneas con las pestañas de IA y General dentro (`_save`: 116). |
+
+No se dividen (tamaño justificado): `core/i18n.py` (casi todo es el diccionario `TRANSLATIONS`), `assistant/ai_clients.py`, `plataforma/apps.py`, `app_modules.py` y `capture/engine.py`.
+
+### 10.1 ✅ — Separar `launcher/core.py` por dominio *(Completada)*
+- [x] `launcher/calc.py` (575 líneas): calculadora, unidades, colores, zonas horarias, contraseñas y `parse_launcher_utility_query`.
+- [x] `launcher/queries.py` (281 líneas): parsers de consultas de IA, web y portapapeles.
+- [x] `launcher/search.py` (213 líneas): comandos del sistema, puntuación difusa y `filter_launcher_items`.
+- [x] `launcher/storage.py` (144 líneas): caché de apps, carpetas favoritas y apps personalizadas.
+- [x] `launcher/text.py` (10 líneas, no previsto inicialmente): `_truncate`, compartido por `queries`, `calc` y `storage`; así ningún submódulo depende de otro solo por ese helper y no hay ciclos de import.
+- [x] `launcher/core.py` queda como fachada de 45 líneas que re-exporta todo (sin romper `assistant/menu.py`, `launcher/window.py` ni tests).
+- [x] Añadir los módulos nuevos a `COMMON_IMPORTS` en `Escriba.spec` y actualizar `AGENTS.md`.
+
+**Resultado:** las 1.026 líneas de código del original se repartieron sin cambios (verificado línea a línea); `ruff`, `pytest` (lógica + UI) y `dist\Escriba.exe` correctos. `calc.py` sigue siendo el más grande del lanzador: si crece, los conversores (unidades/colores/zonas horarias) pueden pasar a `launcher/converters.py`.
+
+### 10.2 ✅ — Separar `capture/editor.py` *(Completada)*
+- [x] `capture/editor_toolbar.py` (`EditorToolbarMixin`): `_build_window`, barra de herramientas, colores, grosor y fuente.
+- [x] `capture/editor_canvas.py` (`EditorCanvasMixin`): eventos del ratón, zoom, conversión de coordenadas, `_refresh_canvas` y diálogo de texto.
+- [x] `capture/editor.py`: `ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin)` con estado, ciclo de vida, deshacer/rehacer y archivo/portapapeles.
+- [x] Extra: `_build_window` (300 líneas) dividido en `_build_top_bar`, `_build_prop_bar`, `_build_zoom_controls`, `_build_status_bar`, `_build_tool_panel`, `_build_canvas_area` y `_bind_shortcuts`; ahora tiene 22 líneas y conserva el orden de construcción y `pack`.
+- [x] `tests/test_capture.py` revisa las claves `tr()` también en los dos archivos nuevos; `Escriba.spec` y `AGENTS.md` actualizados.
+
+**Resultado:** `editor.py` pasa de 1.212 a 269 líneas (`editor_toolbar.py`: 599, `editor_canvas.py`: 431). Los 55 miembros de la clase original quedaron idénticos (verificado por AST) antes de dividir `_build_window`; `ruff`, `pytest` (lógica + UI), la captura `tools/capturas.py` del editor y `dist\Escriba.exe` correctos.
+
+### 10.3 — Simplificar `launcher/window.py`
+- [ ] Sustituir la cadena de casos de `_execute_item` por una tabla de funciones por tipo de resultado.
+- [ ] Mover `_build_ai_request` y `_run_inline_ai` a `launcher/inline_ai.py`.
+
+### 10.4 — Separar pestañas de `ui/settings.py`
+- [ ] `ui/settings_ai.py` (pestañas Gemini / Alternativo) y `ui/settings_general.py` (pestaña General), como mixins al estilo de la fase 5.
+- [ ] Repartir `_save` para que cada pestaña recoja y valide sus propios valores.
 
 ---
 

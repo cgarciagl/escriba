@@ -112,7 +112,7 @@ def test_all_ui_capture_translation_keys_exist():
 
     root = pathlib.Path(__file__).resolve().parent.parent / "src" / "escriba" / "capture"
     text = "\n".join(
-        (root / name).read_text(encoding="utf-8") for name in ("overlay.py", "editor.py")
+        (root / name).read_text(encoding="utf-8") for name in ("overlay.py", "editor.py", "editor_toolbar.py", "editor_canvas.py")
     )
     keys = set(re.findall(r'\btr\(\s*["\']([^"\']+)["\']', text))
     assert keys

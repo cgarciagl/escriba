@@ -22,8 +22,11 @@ COMMON_IMPORTS = [
     'escriba.plataforma.screen',
     'escriba.assistant.actions', 'escriba.assistant.ai_clients',
     'escriba.assistant.menu', 'escriba.assistant.result',
-    'escriba.launcher.core', 'escriba.launcher.window',
+    'escriba.launcher.core', 'escriba.launcher.text', 'escriba.launcher.queries',
+    'escriba.launcher.calc', 'escriba.launcher.search', 'escriba.launcher.storage',
+    'escriba.launcher.window',
     'escriba.capture.engine', 'escriba.capture.overlay', 'escriba.capture.editor',
+    'escriba.capture.editor_toolbar', 'escriba.capture.editor_canvas',
     'escriba.ui.windows', 'escriba.ui.common', 'escriba.ui.settings',
     'escriba.ui.settings_actions', 'escriba.ui.settings_dialogs', 'escriba.ui.tray',
 ]
