@@ -1,0 +1,867 @@
+"""
+Escriba — Ejecución de acciones de IA y ventana de resultados.
+
+Flujo con streaming:
+  ThinkingWindow (con "Cancelar") → primer fragmento → ResultWindow en modo
+  "generando" (con "Detener") → finish() habilita las acciones.
+Sin streaming (o si la respuesta llega de golpe) se abre ResultWindow al final.
+
+Atajos de la ventana de resultado (⌘ en lugar de Ctrl en macOS):
+  Ctrl+Enter  sustituir el texto original
+  Ctrl+Shift+C copiar
+  Ctrl+R      volver a generar
+  Ctrl+O      alternar resultado / original
+  Esc         cerrar
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import threading
+import time
+import tkinter as tk
+from typing import TYPE_CHECKING
+
+import pyperclip
+import ttkbootstrap as tb
+from ttkbootstrap.constants import *
+
+from escriba.assistant.actions import (
+    expand_prompt_vars,
+    extract_prompt_inputs,
+    is_translation_action,
+    load_actions,
+    strip_code_fences,
+)
+from escriba.assistant.ai_clients import PROVIDER_LABELS, CancelledByUser, generate_text, needs_configuration
+from escriba.core.config import ConfigManager, tr
+from escriba.core.constants import APP_NAME, OPENAI_DEFAULT_MODEL
+from escriba.plataforma import (
+    PRIMARY_MODIFIER_TK,
+    activate_window,
+    copy_rich_text,
+    get_foreground_app_name,
+    send_paste,
+    shortcut_label,
+)
+from escriba.ui.common import (
+    _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_CARD, _FM_HOVER, _FM_MUTED,
+    _FM_SEP, _FM_TEXT, MONO_FONT, UI_FONT, ThinkingWindow, apply_dark_style, center_window,
+)
+
+if TYPE_CHECKING:
+    from escriba.app import EscribaApp
+
+CUSTOM_PROMPT_LABEL = "✏️  Prompt personalizado"
+_MOD = PRIMARY_MODIFIER_TK
+
+
+def provider_badge(provider: str, model: str = "") -> str:
+    """Texto del badge: proveedor + modelo usado."""
+    if not model:
+        if provider == "openai":
+            model = ConfigManager.get("openai_model", OPENAI_DEFAULT_MODEL)
+        else:
+            model = ConfigManager.get("model") or ConfigManager.get_model()
+    return f"⚡ {PROVIDER_LABELS.get(provider, provider)} ({model})"
+
+
+def _used_model(provider: str, custom_model: str = "") -> str:
+    if custom_model:
+        primary = ConfigManager.get("provider", "gemini")
+        if provider == primary:
+            return custom_model
+    if provider == "openai":
+        return ConfigManager.get("openai_model", OPENAI_DEFAULT_MODEL)
+    return ConfigManager.get("model") or ConfigManager.get_model()
+
+
+def _word_count_text(original: str, result: str, elapsed_s: float | None = None) -> str:
+    res_words = len((result or "").split())
+    if (original or "").strip():
+        orig_words = len(original.split())
+        base = tr("result.words_range", orig=orig_words, res=res_words)
+    else:
+        word_lbl = tr("menu.word_singular") if res_words == 1 else tr("menu.word_plural")
+        base = tr("result.words_single", res=res_words, word=word_lbl)
+    if elapsed_s is not None:
+        return f"{base} · {elapsed_s:.1f} s"
+    return base
+
+
+def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
+    """Pega `text` en `prev_hwnd` y restaura el portapapeles original."""
+    original_clip = ""
+    try:
+        original_clip = pyperclip.paste()
+    except Exception:
+        pass
+    try:
+        if ConfigManager.get("rich_paste", False):
+            copy_rich_text(text)
+        else:
+            pyperclip.copy(text)
+        activate_window(prev_hwnd)
+        send_paste()
+        time.sleep(0.30)
+        app.schedule(app.tooltip.show, tr("result.replaced"), "success")
+    except Exception as e:
+        app.schedule(app.tooltip.show, tr("result.replace_error", error=e), "danger")
+    finally:
+        try:
+            pyperclip.copy(original_clip)
+        except Exception:
+            pass
+
+
+# ─────────────────────────────────────────────────────────────
+# Sesión de una petición (puente entre el hilo de trabajo y Tk)
+# ─────────────────────────────────────────────────────────────
+class _ResultSession:
+    """Los métodos on_* se llaman desde el hilo de trabajo; el resto, en Tk."""
+
+    def __init__(
+        self,
+        app: EscribaApp,
+        prompt: str,
+        text: str,
+        prev_hwnd,
+        label: str,
+        auto_replace: bool = False,
+        model: str = "",
+        temperature: float | None = None,
+        strip_markdown: bool = False,
+        history_turns: list[tuple[str, str]] | None = None,
+        user_input: str | None = None,
+        apply_language: bool = True,
+    ):
+        self.app = app
+        self.prompt = prompt
+        self.text = text
+        self.user_input = text if user_input is None else user_input
+        self.prev_hwnd = prev_hwnd
+        self.label = label
+        self.auto_replace = auto_replace
+        self.custom_model = (model or "").strip()
+        self.model = self.custom_model
+        self.temperature = temperature
+        self.strip_markdown = strip_markdown
+        self.history_turns = list(history_turns) if history_turns else []
+        self.apply_language = apply_language
+        self.elapsed_s: float | None = None
+        self.cancel_event = threading.Event()
+        self.thinking: ThinkingWindow | None = None
+        self.window: ResultWindow | None = None
+        self._opened = False  # solo lo toca el hilo de trabajo
+
+    def cancel(self):
+        self.cancel_event.set()
+
+    # ── Hilo de trabajo ─────────────────────────────────────
+    def on_chunk(self, piece: str):
+        if not self._opened:
+            self._opened = True
+            self.app.schedule(self._open_streaming)
+        self.app.schedule(self._append, piece)
+
+    # ── Hilo de Tk ──────────────────────────────────────────
+    def _close_thinking(self):
+        if self.thinking:
+            self.thinking.close()
+
+    def _open_streaming(self):
+        self._close_thinking()
+        self.window = ResultWindow(
+            self.app, "", self.prev_hwnd,
+            prompt=self.prompt, selected_text=self.text,
+            label=self.label, streaming=True, on_stop=self.cancel,
+            temperature=self.temperature, strip_markdown=self.strip_markdown,
+            history_turns=self.history_turns, custom_model=self.custom_model,
+            apply_language=self.apply_language,
+        )
+
+    def _append(self, piece: str):
+        if self.window:
+            self.window.append_chunk(piece)
+
+    def finish(self, result: str, provider: str):
+        self._close_thinking()
+        next_turns = list(self.history_turns)
+        next_turns.append((self.user_input, result))
+        if self.auto_replace and self.prev_hwnd and not self.window:
+            threading.Thread(
+                target=_paste_to_origin,
+                args=(self.app, self.prev_hwnd, result),
+                daemon=True,
+            ).start()
+            return
+        if self.window:
+            if self.model:
+                self.window.model = self.model
+            if self.elapsed_s is not None:
+                self.window.elapsed_s = self.elapsed_s
+            self.window._turns = next_turns
+            self.window.finish(result, provider)
+        else:
+            ResultWindow(
+                self.app, result, self.prev_hwnd,
+                prompt=self.prompt, selected_text=self.text,
+                label=self.label, provider=provider, model=self.model,
+                temperature=self.temperature, strip_markdown=self.strip_markdown,
+                history_turns=next_turns, custom_model=self.custom_model,
+                elapsed_s=self.elapsed_s, apply_language=self.apply_language,
+            )
+
+    def fail(self, exc: Exception):
+        self._close_thinking()
+        if isinstance(exc, CancelledByUser):
+            if self.window:
+                self.window.mark_stopped()
+            else:
+                self.app.tooltip.show(tr("result.cancelled"), "info", 2500)
+            return
+
+        if self.window:
+            self.window.mark_failed()
+        if needs_configuration(exc):
+            action = (tr("menu.open_config"), self.app.open_config)
+        else:
+            action = (tr("result.retry"), lambda: start_ai_action(
+                self.app, self.prompt, self.text, self.prev_hwnd, self.label,
+                auto_replace=self.auto_replace,
+                model=self.custom_model,
+                temperature=self.temperature,
+                strip_markdown=self.strip_markdown,
+                history_turns=self.history_turns,
+                user_input=self.user_input,
+                apply_language=self.apply_language,
+            ))
+        self.app.tooltip.show(str(exc), "danger", action=action)
+
+
+def run_ai_action(app: EscribaApp, session: _ResultSession):
+    """Ejecuta la petición de una sesión (llamar en un hilo secundario)."""
+    streaming = bool(ConfigManager.get("streaming", True)) and not (
+        session.auto_replace and session.prev_hwnd
+    )
+    thinking = session.thinking
+
+    def on_retry(attempt, max_retries, delay, reason):
+        sec = max(1, int(round(delay)))
+        if thinking:
+            thinking.update_status(
+                tr("result.retrying", attempt=attempt, max_retries=max_retries, sec=sec)
+            )
+
+    try:
+        extra_kwargs = {}
+        if session.custom_model:
+            extra_kwargs["model"] = session.custom_model
+        if session.temperature is not None:
+            extra_kwargs["temperature"] = session.temperature
+        if session.history_turns:
+            extra_kwargs["history"] = session.history_turns
+        if not session.apply_language:
+            extra_kwargs["apply_language"] = False
+
+        t0 = time.monotonic()
+        result, provider = generate_text(
+            session.prompt, session.user_input,
+            on_retry=on_retry,
+            on_chunk=session.on_chunk if streaming else None,
+            on_status=thinking.update_status if thinking else None,
+            cancel_event=session.cancel_event,
+            **extra_kwargs,
+        )
+        if session.strip_markdown:
+            result = strip_code_fences(result)
+        session.elapsed_s = round(time.monotonic() - t0, 2)
+        session.model = _used_model(provider, session.custom_model)
+        app.history.add(session.label, session.prompt, session.text, result, provider, model=session.model)
+        app.schedule(session.finish, result, provider)
+    except Exception as e:
+        app.schedule(session.fail, e)
+
+
+def start_ai_action(
+    app: EscribaApp,
+    prompt: str,
+    text: str,
+    prev_hwnd,
+    label: str,
+    status: str | None = None,
+    auto_replace: bool = False,
+    model: str = "",
+    temperature: float | None = None,
+    strip_markdown: bool = False,
+    history_turns: list[tuple[str, str]] | None = None,
+    user_input: str | None = None,
+    apply_language: bool = True,
+) -> _ResultSession:
+    """Muestra el indicador de progreso y lanza la acción en un hilo."""
+    session = _ResultSession(
+        app, prompt, text, prev_hwnd, label,
+        auto_replace=auto_replace,
+        model=model,
+        temperature=temperature,
+        strip_markdown=strip_markdown,
+        history_turns=history_turns,
+        user_input=user_input,
+        apply_language=apply_language,
+    )
+    session.thinking = ThinkingWindow(app.root, status or f"{label.strip()}…", on_cancel=session.cancel)
+    threading.Thread(target=run_ai_action, args=(app, session), daemon=True).start()
+    return session
+
+
+# ─────────────────────────────────────────────────────────────
+# Ventana de Resultados
+# ─────────────────────────────────────────────────────────────
+class ResultWindow:
+    """Resultado de la IA: sustituir (acción principal), copiar, regenerar y comparar."""
+
+    def __init__(
+        self,
+        app: EscribaApp,
+        result: str,
+        prev_hwnd,
+        prompt: str = "",
+        selected_text: str = "",
+        provider: str = "gemini",
+        label: str | None = None,
+        streaming: bool = False,
+        on_stop=None,
+        model: str = "",
+        temperature: float | None = None,
+        strip_markdown: bool = False,
+        history_turns: list[tuple[str, str]] | None = None,
+        custom_model: str = "",
+        elapsed_s: float | None = None,
+        apply_language: bool = True,
+    ):
+        label = label or tr("result.custom_prompt")
+        self.app = app
+        self.result = result
+        self.prev_hwnd = prev_hwnd
+        self.prompt = prompt
+        self.selected_text = selected_text
+        self.provider = provider
+        self.model = model
+        self.custom_model = custom_model
+        self.temperature = temperature
+        self.strip_markdown = strip_markdown
+        self.label = label
+        self.streaming = streaming
+        self._on_stop = on_stop
+        self.elapsed_s = elapsed_s
+        self.apply_language = apply_language
+        self.can_replace = bool(prev_hwnd)
+        self._turns: list[tuple[str, str]] = (
+            list(history_turns)
+            if history_turns
+            else ([(selected_text or prompt, result)] if not streaming and result else [])
+        )
+        self._hist_idx = 0
+
+        win = tb.Toplevel(app.root)
+        win.title(f"{APP_NAME} — {label.split('  ', 1)[-1].strip()}")
+        win.attributes("-topmost", True)
+        win.resizable(True, True)
+        apply_dark_style(win)
+        self.window = win
+        center_window(win, 750, 460)
+
+        frame = tk.Frame(win, bg=_FM_BG, padx=16, pady=12)
+        frame.pack(fill=BOTH, expand=True)
+
+        # ── Encabezado ──────────────────────────────────────
+        hdr = tk.Frame(frame, bg=_FM_BG)
+        hdr.pack(fill=X, pady=(0, 8))
+        self._title_lbl = tk.Label(
+            hdr, text=f"✦  {label.split('  ', 1)[-1].strip()}",
+            font=(UI_FONT, 12, "bold"), bg=_FM_BG, fg=_FM_TEXT,
+        )
+        self._title_lbl.pack(side=LEFT)
+        badge_f = tk.Frame(hdr, bg=_FM_ACCENT)
+        badge_f.pack(side=RIGHT)
+        self._badge = tk.Label(
+            badge_f, text=tr("result.generating") if streaming else provider_badge(provider, model),
+            font=(UI_FONT, 8, "bold"), bg=_FM_ACCENT, fg=_FM_ACCENT_FG, padx=7, pady=3,
+        )
+        self._badge.pack()
+
+        # ── Selector Resultado / Original / Cambios + Historial + Detener ──
+        bar = tk.Frame(frame, bg=_FM_BG)
+        bar.pack(fill=X, pady=(0, 6))
+        self.view_var = tk.StringVar(value="result")
+        tb.Radiobutton(bar, text=tr("result.tab_result"), value="result", variable=self.view_var,
+                       style="Escriba.Toolbutton", command=self._switch_view).pack(side=LEFT)
+        tb.Radiobutton(bar, text=tr("result.tab_original"), value="original", variable=self.view_var,
+                       style="Escriba.Toolbutton", command=self._switch_view).pack(side=LEFT)
+        self._diff_rb = tb.Radiobutton(
+            bar, text=tr("result.tab_diff"), value="diff", variable=self.view_var,
+            style="Escriba.Toolbutton", command=self._switch_view,
+        )
+        if selected_text.strip():
+            self._diff_rb.pack(side=LEFT)
+        tk.Label(bar, text=shortcut_label("Ctrl+O"), font=(UI_FONT, 8),
+                 bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT, padx=(8, 0))
+
+        self._stop_btn = tb.Button(bar, text=tr("result.stop"), style="Escriba.TButton",
+                                   command=self._stop)
+        if streaming and on_stop:
+            self._stop_btn.pack(side=RIGHT)
+
+        self._hist_next_btn = tb.Button(
+            bar, text="▶", style="Escriba.TButton", width=2,
+            command=lambda: self._step_history(-1),
+        )
+        self._hist_prev_btn = tb.Button(
+            bar, text="◀", style="Escriba.TButton", width=2,
+            command=lambda: self._step_history(1),
+        )
+        self._words_lbl = tk.Label(
+            bar, text="" if streaming else _word_count_text(selected_text, result, self.elapsed_s),
+            font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED,
+        )
+        if not streaming:
+            self._pack_bar_extras()
+
+        # ── Botones y barra de ajuste (se empaquetan antes para que siempre se vean) ──
+        tk.Frame(frame, bg=_FM_SEP, height=1).pack(side=BOTTOM, fill=X, pady=(8, 0))
+        btns = tk.Frame(frame, bg=_FM_BG)
+        btns.pack(side=BOTTOM, fill=X, pady=(8, 0))
+
+        refine_row = tk.Frame(frame, bg=_FM_BG)
+        refine_row.pack(side=BOTTOM, fill=X, pady=(8, 0))
+        self._refine_var = tk.StringVar()
+        self._refine_entry = tb.Entry(refine_row, textvariable=self._refine_var,
+                                      font=(UI_FONT, 9), style="Escriba.TEntry")
+        self._refine_entry.pack(side=LEFT, fill=X, expand=True, ipady=2, padx=(0, 6))
+        self._refine_btn = tb.Button(refine_row, text=tr("result.refine"), style="Escriba.TButton",
+                                     command=self._refine)
+        self._refine_btn.pack(side=LEFT)
+        self._refine_entry.bind("<Return>", lambda e: self._refine())
+
+        primary_is_replace = self.can_replace
+        replace_verb = tr("result.replace_verb") if selected_text.strip() else tr("result.insert_verb")
+        self._replace_btn = tb.Button(
+            btns, text=f"⬅  {replace_verb}   {shortcut_label('Ctrl+Enter')}",
+            bootstyle="warning", command=self._replace,
+        )
+        copy_text = f"{tr('result.copy')}   {shortcut_label('Ctrl+Shift+C')}"
+        if primary_is_replace:
+            self._copy_btn = tb.Button(btns, text=copy_text, style="Escriba.TButton", command=self._copy)
+        else:
+            self._copy_btn = tb.Button(btns, text=copy_text, bootstyle="warning", command=self._copy)
+        self._regen_btn = tb.Button(
+            btns, text=f"{tr('result.regenerate')}   {shortcut_label('Ctrl+R')}",
+            style="Escriba.TButton", command=self._regenerate,
+        )
+        self._chain_btn = tb.Button(
+            btns, text=tr("result.chain"),
+            style="Escriba.TButton", command=self._open_chain_menu,
+        )
+
+        if primary_is_replace:
+            self._replace_btn.pack(side=RIGHT, ipady=4)
+            self._copy_btn.pack(side=LEFT, ipady=2)
+        else:
+            self._copy_btn.pack(side=RIGHT, ipady=4)
+        self._regen_btn.pack(side=LEFT, ipady=2, padx=(6, 0))
+        self._chain_btn.pack(side=LEFT, ipady=2, padx=(6, 0))
+        tk.Label(btns, text=tr("result.esc_closes"), font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED
+                 ).pack(side=LEFT, padx=(8, 0))
+
+        # ── Área de texto: resultado, original y diff ────────
+        self.txt_frame = tk.Frame(frame, bg=_FM_BG)
+        self.txt_frame.pack(fill=BOTH, expand=True)
+        self.text_widget = self._make_text(self.txt_frame, result)
+        self.original_widget = self._make_text(self.txt_frame, selected_text)
+        self.original_widget.configure(state="disabled", fg=_FM_MUTED)
+        self.diff_widget = self._make_text(self.txt_frame, "")
+        self.diff_widget.tag_configure("diff_add", background="#14332a", foreground="#6ee7b7")
+        self.diff_widget.tag_configure("diff_del", background="#3b1923", foreground="#fda4af")
+        self.diff_widget.tag_configure("diff_ctx", foreground=_FM_MUTED)
+        self.diff_widget.configure(state="disabled")
+        self._configure_markdown_tags(self.text_widget)
+        self._scroll = tb.Scrollbar(self.txt_frame, style="Escriba.Vertical.TScrollbar")
+        self._show_widget(self.text_widget)
+
+        self._bind_keys(win)
+        if streaming:
+            # Mientras llega el texto no se puede editar ni actuar sobre él.
+            self.text_widget.configure(state="disabled", fg=_FM_MUTED)
+            self._set_actions_enabled(False)
+        else:
+            self._apply_markdown_tags()
+            self._set_actions_enabled(True)
+        self.text_widget.focus_set()
+        win.protocol("WM_DELETE_WINDOW", self._close)
+
+    # ── Construcción ────────────────────────────────────────
+    def _pack_bar_extras(self):
+        try:
+            entries = self.app.history.entries()
+        except Exception:
+            entries = []
+        if len(entries) > 1:
+            self._hist_next_btn.pack(side=RIGHT, padx=(2, 0))
+            self._hist_prev_btn.pack(side=RIGHT)
+            self._sync_history_buttons(len(entries))
+        self._words_lbl.pack(side=RIGHT, padx=(0, 8))
+
+    def _sync_history_buttons(self, total: int):
+        self._hist_prev_btn.configure(state="normal" if self._hist_idx + 1 < total else "disabled")
+        self._hist_next_btn.configure(state="normal" if self._hist_idx > 0 else "disabled")
+
+    def _step_history(self, delta: int):
+        if not self._actions_enabled:
+            return
+        try:
+            entries = self.app.history.entries()
+        except Exception:
+            return
+        new_idx = self._hist_idx + delta
+        if not (0 <= new_idx < len(entries)):
+            return
+        self._hist_idx = new_idx
+        entry = entries[new_idx]
+        self.result = entry.result
+        self.prompt = entry.prompt
+        self.selected_text = entry.selected_text
+        self.provider = entry.provider
+        self.model = entry.model
+        self.label = entry.label
+        self.elapsed_s = None
+        self._turns = [(entry.selected_text or entry.prompt, entry.result)]
+
+        short_lbl = entry.label.split("  ", 1)[-1].strip()
+        self.window.title(f"{APP_NAME} — {short_lbl}")
+        self._title_lbl.configure(text=f"✦  {short_lbl}")
+        self._badge.configure(text=provider_badge(entry.provider, entry.model))
+
+        self.text_widget.configure(state="normal")
+        self.text_widget.delete("1.0", tk.END)
+        self.text_widget.insert("1.0", entry.result)
+        self.text_widget.edit_reset()
+        self._apply_markdown_tags()
+
+        self.original_widget.configure(state="normal")
+        self.original_widget.delete("1.0", tk.END)
+        self.original_widget.insert("1.0", entry.selected_text)
+        self.original_widget.configure(state="disabled")
+
+        if entry.selected_text.strip():
+            if not self._diff_rb.winfo_ismapped():
+                self._diff_rb.pack(side=LEFT)
+        else:
+            self._diff_rb.pack_forget()
+            if self.view_var.get() == "diff":
+                self.view_var.set("result")
+        self._switch_view()
+        self._words_lbl.configure(text=_word_count_text(entry.selected_text, entry.result))
+        self._sync_history_buttons(len(entries))
+
+    @staticmethod
+    def _make_text(parent, content: str) -> tk.Text:
+        widget = tk.Text(parent, font=(UI_FONT, 10), wrap=tk.WORD, relief="flat",
+                         bg=_FM_CARD, fg=_FM_TEXT, insertbackground=_FM_ACCENT,
+                         padx=10, pady=10, undo=True)
+        widget.insert("1.0", content)
+        return widget
+
+    @staticmethod
+    def _configure_markdown_tags(widget: tk.Text):
+        widget.tag_configure("md_bold", font=(UI_FONT, 10, "bold"), foreground="#ffffff")
+        widget.tag_configure("md_heading", font=(UI_FONT, 11, "bold"), foreground=_FM_ACCENT_TEXT)
+        widget.tag_configure("md_code", font=(MONO_FONT, 9), background=_FM_BADGE, foreground=_FM_ACCENT_TEXT)
+
+    def _apply_markdown_tags(self):
+        w = self.text_widget
+        for tag in ("md_bold", "md_heading", "md_code"):
+            w.tag_remove(tag, "1.0", tk.END)
+        content = w.get("1.0", "end-1c")
+        for m in re.finditer(r"```[\s\S]*?```|`[^`\n]+`", content):
+            w.tag_add("md_code", f"1.0+{m.start()}c", f"1.0+{m.end()}c")
+        for m in re.finditer(r"\*\*[^*\n]+\*\*", content):
+            w.tag_add("md_bold", f"1.0+{m.start()}c", f"1.0+{m.end()}c")
+        for m in re.finditer(r"(?m)^#{1,3}\s+.+$", content):
+            w.tag_add("md_heading", f"1.0+{m.start()}c", f"1.0+{m.end()}c")
+
+    def _render_diff(self):
+        current = self.text_widget.get("1.0", "end-1c").splitlines(keepends=True)
+        orig = self.selected_text.splitlines(keepends=True)
+        w = self.diff_widget
+        w.configure(state="normal")
+        w.delete("1.0", tk.END)
+        sm = difflib.SequenceMatcher(None, orig, current)
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                w.insert(tk.END, "".join(current[j1:j2]), "diff_ctx")
+            elif tag in ("replace", "delete"):
+                for line in orig[i1:i2]:
+                    w.insert(tk.END, f"- {line}", "diff_del")
+                    if not line.endswith("\n"):
+                        w.insert(tk.END, "\n", "diff_del")
+            if tag in ("replace", "insert"):
+                for line in current[j1:j2]:
+                    w.insert(tk.END, f"+ {line}", "diff_add")
+                    if not line.endswith("\n"):
+                        w.insert(tk.END, "\n", "diff_add")
+        w.configure(state="disabled")
+
+    def _show_widget(self, widget: tk.Text):
+        for w in (self.text_widget, self.original_widget, self.diff_widget, self._scroll):
+            w.pack_forget()
+        self._scroll.pack(side=RIGHT, fill=Y)
+        widget.pack(fill=BOTH, expand=True)
+        widget.configure(yscrollcommand=self._scroll.set)
+        self._scroll.configure(command=widget.yview)
+
+    def _bind_keys(self, win):
+        def stop(handler):
+            def wrapper(event):
+                handler()
+                return "break"
+            return wrapper
+
+        bindings = {
+            f"<{_MOD}-Return>": self._replace_if_enabled,
+            f"<{_MOD}-C>": self._copy_if_enabled,       # Ctrl+Shift+C (C mayúscula = con Shift)
+            f"<{_MOD}-r>": self._regenerate_if_enabled,
+            f"<{_MOD}-R>": self._regenerate_if_enabled,  # con Bloq Mayús
+            f"<{_MOD}-o>": self._toggle_view,
+            f"<{_MOD}-O>": self._toggle_view,            # con Bloq Mayús
+            "<Escape>": self._close,
+        }
+        for seq, handler in bindings.items():
+            win.bind(seq, stop(handler))
+            self.text_widget.bind(seq, stop(handler))
+            self.original_widget.bind(seq, stop(handler))
+            self.diff_widget.bind(seq, stop(handler))
+
+    # ── Vista ───────────────────────────────────────────────
+    def _switch_view(self):
+        mode = self.view_var.get()
+        if mode == "original":
+            self._show_widget(self.original_widget)
+        elif mode == "diff":
+            self._render_diff()
+            self._show_widget(self.diff_widget)
+        else:
+            self._show_widget(self.text_widget)
+            self.text_widget.focus_set()
+
+    def _toggle_view(self):
+        self.view_var.set("original" if self.view_var.get() == "result" else "result")
+        self._switch_view()
+
+    # ── Estado ──────────────────────────────────────────────
+    def _alive(self) -> bool:
+        return bool(self.window and self.window.winfo_exists())
+
+    def _set_actions_enabled(self, enabled: bool):
+        self._actions_enabled = enabled
+        state = "normal" if enabled else "disabled"
+        self._copy_btn.configure(state=state)
+        self._refine_btn.configure(state=state)
+        self._refine_entry.configure(state=state)
+        self._chain_btn.configure(state=state)
+        self._regen_btn.configure(state="normal" if enabled and self.prompt else "disabled")
+        self._replace_btn.configure(state="normal" if enabled and self.can_replace else "disabled")
+
+    def _end_streaming(self):
+        self.streaming = False
+        self._stop_btn.pack_forget()
+        self.text_widget.configure(state="normal", fg=_FM_TEXT)
+        self._set_actions_enabled(True)
+        self._pack_bar_extras()
+
+    # ── Streaming ───────────────────────────────────────────
+    def append_chunk(self, piece: str):
+        if not self._alive():
+            return
+        self.text_widget.configure(state="normal")
+        self.text_widget.insert(tk.END, piece)
+        self.text_widget.see(tk.END)
+        self.text_widget.configure(state="disabled")
+
+    def finish(self, result: str, provider: str, model: str = ""):
+        self.result = result
+        self.provider = provider
+        if model:
+            self.model = model
+        if not self._alive():
+            self.streaming = False
+            return
+        self._end_streaming()
+        self.text_widget.delete("1.0", tk.END)
+        self.text_widget.insert("1.0", result)
+        self.text_widget.edit_reset()
+        self._apply_markdown_tags()
+        self._badge.configure(text=provider_badge(provider, self.model))
+        self._words_lbl.configure(text=_word_count_text(self.selected_text, result, self.elapsed_s))
+        self.text_widget.focus_set()
+
+    def mark_failed(self):
+        if not self._alive():
+            self.streaming = False
+            return
+        self._end_streaming()
+        self._badge.configure(text=tr("result.interrupted"))
+
+    def mark_stopped(self):
+        if not self._alive():
+            self.streaming = False
+            return
+        self._end_streaming()
+        current = self.text_widget.get("1.0", "end-1c")
+        self._words_lbl.configure(text=_word_count_text(self.selected_text, current, self.elapsed_s))
+        self._badge.configure(text=tr("result.stopped"))
+
+    def _stop(self):
+        self._stop_btn.configure(state="disabled", text=tr("result.stopping"))
+        if self._on_stop:
+            self._on_stop()
+
+    def _close(self):
+        if self.streaming and self._on_stop:
+            self._on_stop()
+        if self._alive():
+            self.window.destroy()
+
+    # ── Acciones ────────────────────────────────────────────
+    def _replace_if_enabled(self):
+        if self._actions_enabled and self.can_replace:
+            self._replace()
+
+    def _copy_if_enabled(self):
+        if self._actions_enabled:
+            self._copy()
+
+    def _regenerate_if_enabled(self):
+        if self._actions_enabled and self.prompt:
+            self._regenerate()
+
+    def _copy(self):
+        text = self.text_widget.get("1.0", "end-1c")
+        if ConfigManager.get("rich_paste", False):
+            copy_rich_text(text)
+        else:
+            pyperclip.copy(text)
+        self.app.tooltip.show(tr("result.copied"), "success", 2000)
+
+    def _replace(self):
+        text = self.text_widget.get("1.0", "end-1c")
+        self.window.destroy()
+        threading.Thread(target=self._do_replace, args=(text,), daemon=True).start()
+
+    def _do_replace(self, text: str):
+        _paste_to_origin(self.app, self.prev_hwnd, text)
+
+    def _open_chain_menu(self):
+        if not self._actions_enabled:
+            return
+        actions, _ = load_actions()
+        chainable = [
+            a for a in actions
+            if (a.get("mode", "selection") or "selection") in ("selection", "both")
+            and not extract_prompt_inputs(a["prompt"])
+        ]
+        if not chainable:
+            return
+        menu = tk.Menu(
+            self.window, tearoff=0,
+            bg=_FM_CARD, fg=_FM_TEXT,
+            activebackground=_FM_HOVER, activeforeground=_FM_TEXT,
+            bd=1,
+        )
+        for action in chainable:
+            menu.add_command(
+                label=action["label"],
+                command=lambda a=action: self._chain_action(a),
+            )
+        try:
+            x = self._chain_btn.winfo_rootx()
+            y = self._chain_btn.winfo_rooty() + self._chain_btn.winfo_height()
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
+
+    def _chain_action(self, action: dict):
+        current = self.text_widget.get("1.0", "end-1c")
+        if not current.strip():
+            return
+        app_name = get_foreground_app_name(self.prev_hwnd) if self.prev_hwnd else ""
+        expanded = expand_prompt_vars(action["prompt"], extra_vars={"app": app_name})
+        apply_language = not is_translation_action(action)
+        kwargs = {"apply_language": apply_language}
+        if action.get("model"):
+            kwargs["model"] = action["model"]
+        if action.get("temperature") is not None:
+            kwargs["temperature"] = action["temperature"]
+        if action.get("strip_markdown"):
+            kwargs["strip_markdown"] = True
+        if hasattr(self.app, "remember_last_action"):
+            self.app.remember_last_action(
+                prompt=action["prompt"],
+                label=action["label"],
+                auto_replace=bool(action.get("auto_replace")),
+                **kwargs,
+            )
+        if self._alive():
+            self.window.destroy()
+        start_ai_action(
+            self.app,
+            expanded,
+            current,
+            self.prev_hwnd,
+            action["label"],
+            **kwargs,
+        )
+
+    def _refine(self):
+        if not self._actions_enabled:
+            return
+        instruction = self._refine_var.get().strip()
+        if not instruction:
+            return
+        current = self.text_widget.get("1.0", "end-1c")
+        turns = list(self._turns)
+        if turns:
+            turns[-1] = (turns[-1][0], current)
+        else:
+            turns = [(self.selected_text or self.prompt, current)]
+        sys_prompt = self.prompt or tr("result.refine_prompt")
+        self.window.destroy()
+        start_ai_action(
+            self.app,
+            sys_prompt,
+            self.selected_text,
+            self.prev_hwnd,
+            tr("result.refine"),
+            status=tr("result.refining"),
+            model=self.custom_model,
+            temperature=self.temperature,
+            strip_markdown=self.strip_markdown,
+            history_turns=turns,
+            user_input=instruction,
+            apply_language=self.apply_language,
+        )
+
+    def _regenerate(self):
+        self.window.destroy()
+        start_ai_action(
+            self.app,
+            self.prompt,
+            self.selected_text,
+            self.prev_hwnd,
+            self.label,
+            status=tr("result.regenerating"),
+            model=self.custom_model,
+            temperature=self.temperature,
+            strip_markdown=self.strip_markdown,
+            apply_language=self.apply_language,
+        )

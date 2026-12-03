@@ -4,12 +4,12 @@ from PIL import Image
 
 import sys
 
-import constants
-import hotkey
-import linux_platform
-import macos
-import plataforma
-from ui_capture import (
+from escriba.core import constants
+from escriba.plataforma import hotkey
+from escriba.plataforma import linux as linux_platform
+from escriba.plataforma import macos
+from escriba import plataforma
+from escriba.capture.overlay import (
     annotation_bbox,
     hit_test_annotation,
     move_annotation,
@@ -108,11 +108,11 @@ def test_hit_test_and_move_annotations():
 def test_all_ui_capture_translation_keys_exist():
     import pathlib
     import re
-    import constants
+    from escriba.core import constants
 
-    root = pathlib.Path(__file__).resolve().parent.parent
+    root = pathlib.Path(__file__).resolve().parent.parent / "src" / "escriba" / "capture"
     text = "\n".join(
-        (root / name).read_text(encoding="utf-8") for name in ("ui_capture.py", "ui_editor.py")
+        (root / name).read_text(encoding="utf-8") for name in ("overlay.py", "editor.py")
     )
     keys = set(re.findall(r'\btr\(\s*["\']([^"\']+)["\']', text))
     assert keys
@@ -122,7 +122,7 @@ def test_all_ui_capture_translation_keys_exist():
 
 
 def test_editor_vector_icons_and_swatches():
-    import capture_engine
+    from escriba.capture import engine as capture_engine
 
     names = [tid for tid, _, _ in capture_engine._TOOLS] + [
         "open", "paste", "capture", "undo", "redo", "clear", "save", "copy", "palette",
@@ -145,7 +145,7 @@ def test_editor_vector_icons_and_swatches():
 
 def test_editor_show_without_image_starts_empty():
     from unittest.mock import MagicMock, patch
-    import ui_editor
+    from escriba.capture import editor as ui_editor
 
     ed = ui_editor.ImageEditorWindow(MagicMock())
     ed._base_image = Image.new("RGBA", (20, 20), (255, 0, 0, 255))

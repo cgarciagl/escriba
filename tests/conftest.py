@@ -22,26 +22,27 @@ if sys.platform != "win32":
 try:
     import tkinter  # noqa: F401
 except ImportError:
-    for _mod in ("tkinter", "ttkbootstrap", "ttkbootstrap.constants", "ui_windows"):
+    for _mod in ("tkinter", "ttkbootstrap", "ttkbootstrap.constants", "escriba.ui.windows"):
         sys.modules.setdefault(_mod, MagicMock())
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# El código vive en src/escriba (paquete `escriba`).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import pytest  # noqa: E402
-from config import ConfigManager  # noqa: E402
+from escriba.core.config import ConfigManager  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def reset_config_cache(tmp_path, monkeypatch):
     # Ningún test debe leer ni escribir el config.json real del usuario.
-    monkeypatch.setattr("config.CONFIG_FILE", str(tmp_path / "isolated" / "config.json"))
-    monkeypatch.setattr("config.LEGACY_CONFIG_FILE", str(tmp_path / "no-legacy" / "config.json"))
+    monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(tmp_path / "isolated" / "config.json"))
+    monkeypatch.setattr("escriba.core.config.LEGACY_CONFIG_FILE", str(tmp_path / "no-legacy" / "config.json"))
     # Nunca tocar el Llavero ni DPAPI reales; los tests que lo necesitan lo simulan.
-    monkeypatch.setattr("config._keychain_available", lambda: False)
-    monkeypatch.setattr("config._dpapi_available", lambda: False)
+    monkeypatch.setattr("escriba.core.config._keychain_available", lambda: False)
+    monkeypatch.setattr("escriba.core.config._dpapi_available", lambda: False)
     # Fijar idioma base en tests existentes (independiente del locale del runner).
-    monkeypatch.setattr("config._windows_ui_language", lambda: None)
-    monkeypatch.setattr("config.locale.getlocale", lambda: ("es_ES", "UTF-8"))
+    monkeypatch.setattr("escriba.core.config._windows_ui_language", lambda: None)
+    monkeypatch.setattr("escriba.core.config.locale.getlocale", lambda: ("es_ES", "UTF-8"))
     monkeypatch.setenv("LANG", "es_ES.UTF-8")
     monkeypatch.delenv("LC_ALL", raising=False)
     monkeypatch.delenv("LC_MESSAGES", raising=False)

@@ -264,8 +264,10 @@ Descarga la última versión desde [GitHub Releases](https://github.com/cgarciag
 git clone https://github.com/cgarciagl/escriba.git
 cd escriba
 pip install -r requirements.txt
-python escriba.py
+python src/escriba
 ```
+
+El código fuente vive en el paquete `escriba` dentro de `src/` (`core`, `plataforma`, `assistant`, `launcher`, `capture`, `ui`); los íconos están en `assets/`.
 
 En el primer arranque, Escriba crea su carpeta de configuración, muestra el banner de bienvenida y abre **Configuración** si aún no hay ningún proveedor listo.
 

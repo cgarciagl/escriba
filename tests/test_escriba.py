@@ -2,24 +2,24 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-import escriba
-from escriba import EscribaApp
+from escriba import app as escriba
+from escriba.app import EscribaApp
 
 
 @pytest.fixture
 def mock_escriba_deps():
-    with patch("escriba.tb.Window") as mock_window:
+    with patch("escriba.app.tb.Window") as mock_window:
         mock_window_instance = MagicMock()
         mock_window.return_value = mock_window_instance
-        with patch("escriba.ConfigWindow"):
-            with patch("escriba.FloatingMenu"):
-                with patch("escriba.LauncherWindow"):
-                    with patch("escriba.TooltipNotification"):
-                        with patch("escriba.TrayIconManager"):
+        with patch("escriba.app.ConfigWindow"):
+            with patch("escriba.app.FloatingMenu"):
+                with patch("escriba.app.LauncherWindow"):
+                    with patch("escriba.app.TooltipNotification"):
+                        with patch("escriba.app.TrayIconManager"):
                             with (
-                                patch("escriba.HotkeyManager", side_effect=lambda *a, **kw: MagicMock()),
-                                patch("escriba.init_app"),
-                                patch("escriba.configure_styles"),
+                                patch("escriba.app.HotkeyManager", side_effect=lambda *a, **kw: MagicMock()),
+                                patch("escriba.app.init_app"),
+                                patch("escriba.app.configure_styles"),
                             ):
                                 yield mock_window_instance
 
@@ -27,9 +27,9 @@ def mock_escriba_deps():
 @pytest.fixture
 def app(mock_escriba_deps):
     with (
-        patch("escriba.pyperclip") as mock_pyperclip,
-        patch("escriba.send_copy") as mock_send_ctrl_c,
-        patch("escriba.time.sleep") as mock_sleep,
+        patch("escriba.app.pyperclip") as mock_pyperclip,
+        patch("escriba.app.send_copy") as mock_send_ctrl_c,
+        patch("escriba.app.time.sleep") as mock_sleep,
     ):
         eapp = EscribaApp()
         yield eapp, mock_pyperclip, mock_send_ctrl_c, mock_sleep
@@ -93,7 +93,7 @@ class TestCaptureSelectedText:
         eapp, mock_pyperclip, mock_send, _ = app
         mock_pyperclip.paste.side_effect = ["", "selected text"]
 
-        with patch("escriba.clipboard_has_non_text", return_value=False):
+        with patch("escriba.app.clipboard_has_non_text", return_value=False):
             result = eapp._capture_selected_text()
 
         assert result == "selected text"
@@ -102,7 +102,7 @@ class TestCaptureSelectedText:
     def test_preserves_non_text_clipboard_when_image_present(self, app):
         eapp, mock_pyperclip, mock_send, _ = app
         mock_pyperclip.paste.return_value = ""
-        with patch("escriba.clipboard_has_non_text", return_value=True):
+        with patch("escriba.app.clipboard_has_non_text", return_value=True):
             result = eapp._capture_selected_text()
 
         assert result == ""
@@ -174,8 +174,8 @@ class TestRepeatHotkeyAndWayland:
             temperature=0.3,
         )
         with (
-            patch("escriba.get_foreground_window", return_value=42),
-            patch("escriba.get_foreground_app_name", return_value="slack"),
+            patch("escriba.app.get_foreground_window", return_value=42),
+            patch("escriba.app.get_foreground_app_name", return_value="slack"),
         ):
             eapp._on_repeat_hotkey(error=False)
 
@@ -190,13 +190,13 @@ class TestRepeatHotkeyAndWayland:
     def test_repeat_hotkey_without_last_action_opens_menu(self, app):
         eapp, mock_pyperclip, _, _ = app
         mock_pyperclip.paste.side_effect = ["orig", "hola"]
-        with patch("escriba.get_foreground_window", return_value=1):
+        with patch("escriba.app.get_foreground_window", return_value=1):
             eapp._on_repeat_hotkey(error=False)
         eapp.root.after.assert_called_once_with(0, eapp.floating_menu.show, "hola")
 
     def test_repeat_hotkey_error_shows_tooltip(self, app):
         eapp, _, _, _ = app
-        with patch("escriba.ConfigManager.get", return_value="Ctrl+Alt+R"):
+        with patch("escriba.app.ConfigManager.get", return_value="Ctrl+Alt+R"):
             eapp._on_repeat_hotkey(error=True)
         eapp.tooltip.show.assert_called_once()
         assert eapp.tooltip.show.call_args[0][1] == "danger"
@@ -215,8 +215,8 @@ class TestQuitAppAndMain:
         eapp, _, _, _ = app
 
         with (
-            patch("escriba.os._exit") as mock_exit,
-            patch("escriba.release_single_instance") as mock_rel,
+            patch("escriba.app.os._exit") as mock_exit,
+            patch("escriba.app.release_single_instance") as mock_rel,
         ):
             eapp.quit_app()
 
@@ -237,8 +237,8 @@ class TestQuitAppAndMain:
         eapp.root.destroy.side_effect = Exception("destroy error")
 
         with (
-            patch("escriba.os._exit") as mock_exit,
-            patch("escriba.release_single_instance"),
+            patch("escriba.app.os._exit") as mock_exit,
+            patch("escriba.app.release_single_instance"),
         ):
             eapp.quit_app()
             mock_exit.assert_called_once_with(0)
@@ -249,8 +249,8 @@ class TestQuitAppAndMain:
         mock_tk = MagicMock()
         with (
             patch.dict(sys.modules, {"tkinter": mock_tk, "tkinter.messagebox": mock_tk.messagebox}),
-            patch("escriba.acquire_single_instance", return_value=False),
-            patch("escriba.EscribaApp") as mock_app_cls,
+            patch("escriba.app.acquire_single_instance", return_value=False),
+            patch("escriba.app.EscribaApp") as mock_app_cls,
         ):
             escriba.main()
         mock_app_cls.assert_not_called()
@@ -258,8 +258,8 @@ class TestQuitAppAndMain:
 
     def test_main_starts_app_when_lock_acquired(self):
         with (
-            patch("escriba.acquire_single_instance", return_value=True),
-            patch("escriba.EscribaApp") as mock_app_cls,
+            patch("escriba.app.acquire_single_instance", return_value=True),
+            patch("escriba.app.EscribaApp") as mock_app_cls,
         ):
             escriba.main()
         mock_app_cls.return_value.run.assert_called_once()
@@ -302,10 +302,10 @@ class TestUpdateWithoutSha256:
     def test_start_update_without_sha256_opens_download_page(self, app):
         eapp, _, _, _ = app
         with (
-            patch("updater.can_self_update", return_value=True),
-            patch("escriba.webbrowser.open") as mock_open,
-            patch("escriba.download_and_prepare") as mock_download,
-            patch("escriba.ThinkingWindow") as mock_thinking,
+            patch("escriba.core.updater.can_self_update", return_value=True),
+            patch("escriba.app.webbrowser.open") as mock_open,
+            patch("escriba.app.download_and_prepare") as mock_download,
+            patch("escriba.app.ThinkingWindow") as mock_thinking,
         ):
             eapp.start_update(self._info(""))
         mock_open.assert_called_once_with("https://example.com/release")
@@ -315,10 +315,10 @@ class TestUpdateWithoutSha256:
     def test_start_update_with_sha256_downloads(self, app):
         eapp, _, _, _ = app
         with (
-            patch("updater.can_self_update", return_value=True),
-            patch("escriba.webbrowser.open") as mock_open,
-            patch("escriba.ThinkingWindow"),
-            patch("escriba.threading.Thread") as mock_thread,
+            patch("escriba.core.updater.can_self_update", return_value=True),
+            patch("escriba.app.webbrowser.open") as mock_open,
+            patch("escriba.app.ThinkingWindow"),
+            patch("escriba.app.threading.Thread") as mock_thread,
         ):
             eapp.start_update(self._info("ab" * 32))
         mock_open.assert_not_called()
@@ -456,7 +456,7 @@ class TestModuleLifecycle:
         eapp.tray.update_hotkey.assert_called_once()
 
     def test_tray_hides_disabled_module_entries(self, app):
-        from tray import TrayIconManager
+        from escriba.ui.tray import TrayIconManager
 
         eapp, _, _, _ = app
         tray = TrayIconManager(eapp)
@@ -471,7 +471,7 @@ class TestModuleLifecycle:
         assert not any("Editor" in t for t in visible_texts)
 
     def test_resolve_hotkey_conflicts_ignores_disabled_modules(self):
-        from ui_config import resolve_hotkey_conflicts
+        from escriba.ui.settings import resolve_hotkey_conflicts
 
         hk, rep, lhk, chk, note = resolve_hotkey_conflicts(
             "Alt+Space", "", "Alt+Space", "Alt+Space",

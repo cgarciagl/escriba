@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import plataforma
+from escriba import plataforma
 
 
 class TestHelpers:
@@ -33,7 +33,7 @@ class TestHelpers:
     def test_active_hotkey_label_uses_config(self, monkeypatch):
         monkeypatch.setattr(plataforma, "IS_MAC", False)
         monkeypatch.setattr(plataforma, "IS_LINUX", False)
-        with patch("config.ConfigManager.get", return_value="ctrl+shift+e"):
+        with patch("escriba.core.config.ConfigManager.get", return_value="ctrl+shift+e"):
             assert plataforma.active_hotkey_label() == "Ctrl + Shift + E"
 
 
@@ -92,7 +92,7 @@ class TestDispatch:
         monkeypatch.setattr(sys, "platform", "darwin")
         try:
             mod = importlib.reload(plataforma)
-            import macos
+            from escriba.plataforma import macos
 
             assert mod.IS_MAC is True
             assert mod.HotkeyManager is macos.HotkeyManager
@@ -107,7 +107,7 @@ class TestDispatch:
         monkeypatch.setattr(sys, "platform", "linux")
         try:
             mod = importlib.reload(plataforma)
-            import linux_platform
+            from escriba.plataforma import linux as linux_platform
 
             assert mod.IS_LINUX is True
             assert mod.IS_MAC is False
@@ -225,7 +225,7 @@ class TestLauncherBackend:
     def test_launch_app_windows_uwp_and_shortcut(self, monkeypatch):
         monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
         monkeypatch.setattr(plataforma, "IS_MAC", False)
-        with patch("plataforma.subprocess.Popen") as mock_popen:
+        with patch("escriba.plataforma.subprocess.Popen") as mock_popen:
             plataforma.launch_app({"name": "Calc", "target": "Calc!App", "kind": "uwp"})
         mock_popen.assert_called_once()
         assert mock_popen.call_args[0][0] == ["explorer.exe", r"shell:AppsFolder\Calc!App"]
@@ -238,14 +238,14 @@ class TestLauncherBackend:
     def test_launch_app_linux_strips_field_codes(self, monkeypatch):
         monkeypatch.setattr(plataforma, "IS_WINDOWS", False)
         monkeypatch.setattr(plataforma, "IS_MAC", False)
-        with patch("plataforma.subprocess.Popen") as mock_popen:
+        with patch("escriba.plataforma.subprocess.Popen") as mock_popen:
             plataforma.launch_app({"name": "Firefox", "target": "firefox --new-window %U", "kind": "app"})
         assert mock_popen.call_args[0][0] == ["firefox", "--new-window"]
 
     def test_run_system_command_windows_shutdown_and_restart(self, monkeypatch):
         monkeypatch.setattr(plataforma, "IS_WINDOWS", True)
         monkeypatch.setattr(plataforma, "IS_MAC", False)
-        with patch("plataforma.subprocess.Popen") as mock_popen:
+        with patch("escriba.plataforma.subprocess.Popen") as mock_popen:
             plataforma.run_system_command("shutdown")
             assert mock_popen.call_args[0][0] == ["shutdown", "/s", "/t", "0"]
             plataforma.run_system_command("restart")
@@ -263,7 +263,7 @@ class TestLauncherBackend:
         portable = tmp_path / "MyTool.exe"
         portable.write_text("", encoding="utf-8")
 
-        with patch("plataforma.subprocess.Popen") as mock_popen:
+        with patch("escriba.plataforma.subprocess.Popen") as mock_popen:
             plataforma.launch_app({
                 "name": "MyTool",
                 "target": str(portable),
@@ -299,22 +299,22 @@ class TestLauncherBackend:
 
         # Terminal (Windows Terminal)
         with (
-            patch("plataforma.shutil.which", side_effect=lambda name: r"C:\wt.exe" if name == "wt" else None),
-            patch("plataforma.subprocess.Popen") as mock_popen,
+            patch("escriba.plataforma.shutil.which", side_effect=lambda name: r"C:\wt.exe" if name == "wt" else None),
+            patch("escriba.plataforma.subprocess.Popen") as mock_popen,
         ):
             plataforma.open_folder(str(tmp_path), mode="terminal")
         mock_popen.assert_called_once_with(["wt", "-d", str(tmp_path)])
 
         # VS Code & Zed
         with (
-            patch("plataforma._find_editor_executable", return_value=r"C:\Zed\Zed.exe"),
-            patch("plataforma.subprocess.Popen") as mock_popen,
+            patch("escriba.plataforma._find_editor_executable", return_value=r"C:\Zed\Zed.exe"),
+            patch("escriba.plataforma.subprocess.Popen") as mock_popen,
         ):
             plataforma.open_folder(str(tmp_path), mode="zed")
         mock_popen.assert_called_once_with([r"C:\Zed\Zed.exe", str(tmp_path)])
 
         # Custom program
-        with patch("plataforma.subprocess.Popen") as mock_popen:
+        with patch("escriba.plataforma.subprocess.Popen") as mock_popen:
             plataforma.open_folder(str(tmp_path), mode="custom", custom_cmd=r"C:\Tools\cursor.exe --reuse-window")
         mock_popen.assert_called_once_with([r"C:\Tools\cursor.exe", "--reuse-window", str(tmp_path)])
 

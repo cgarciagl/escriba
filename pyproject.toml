@@ -8,3 +8,7 @@ ignore = ["F403", "F405"]
 
 [tool.ruff.lint.per-file-ignores]
 "tools/capturas.py" = ["E402"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

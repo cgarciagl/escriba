@@ -1,4 +1,4 @@
-from constants import (
+from escriba.core.constants import (
     AI_ACTIONS,
     APP_NAME,
     APP_VERSION,
@@ -44,9 +44,10 @@ class TestAppConstants:
         import importlib
         import os
         import sys
-        import constants as c
+        from escriba.core import constants as c
 
-        assert c.RESOURCE_DIR == c.BASE_DIR
+        assert c.RESOURCE_DIR == os.path.join(c.BASE_DIR, "assets")
+        assert os.path.exists(c.MAIN_SCRIPT)
         assert os.path.exists(os.path.join(c.RESOURCE_DIR, "escriba_logo.png"))
         assert os.path.exists(os.path.join(c.RESOURCE_DIR, "escriba.ico"))
 
@@ -110,7 +111,7 @@ class TestAIActions:
         assert len(labels) == len(set(labels)), f"Duplicate labels: {labels}"
 
     def test_every_action_has_valid_shortcut(self):
-        from actions import shortcut_to_tk
+        from escriba.assistant.actions import shortcut_to_tk
 
         for action in AI_ACTIONS:
             assert "shortcut" in action, f"Action '{action['label']}' missing 'shortcut'"

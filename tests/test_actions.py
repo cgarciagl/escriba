@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-import actions
-from actions import (
+from escriba.assistant import actions
+from escriba.assistant.actions import (
     action_icon,
     action_name,
     display_shortcut,
@@ -18,19 +18,19 @@ from actions import (
     strip_code_fences,
     write_defaults,
 )
-from constants import AI_ACTIONS
+from escriba.core.constants import AI_ACTIONS
 
 
 @pytest.fixture(autouse=True)
 def windows_shortcuts(monkeypatch):
     # Las expectativas usan la convención de Windows; la de macOS se prueba aparte.
-    monkeypatch.setattr("actions.IS_MAC", False)
+    monkeypatch.setattr("escriba.assistant.actions.IS_MAC", False)
 
 
 @pytest.fixture
 def actions_file(tmp_path, monkeypatch):
     path = tmp_path / "actions.json"
-    monkeypatch.setattr("actions.ACTIONS_FILE", str(path))
+    monkeypatch.setattr("escriba.assistant.actions.ACTIONS_FILE", str(path))
     return path
 
 
@@ -266,7 +266,7 @@ class TestSaveAndVars:
 
 class TestAppsAndCustomSave:
     def test_apps_normalization_and_matching(self, actions_file):
-        from actions import action_matches_app, save_actions
+        from escriba.assistant.actions import action_matches_app, save_actions
 
         warnings = save_actions([
             {"label": "💻  Código", "prompt": "Revisa en {app}", "apps": "Code, Cursor"},
@@ -282,7 +282,7 @@ class TestAppsAndCustomSave:
         assert action_matches_app(loaded[1], "notepad") is True
 
     def test_add_custom_action_appends_and_deduplicates_label(self, actions_file):
-        from actions import add_custom_action
+        from escriba.assistant.actions import add_custom_action
 
         add_custom_action("Mi resumen", "Resume en 2 líneas")
         add_custom_action("Mi resumen", "Resume en 3 líneas")
@@ -297,7 +297,7 @@ class TestAppsAndCustomSave:
 
 class TestBilingualActions:
     def test_default_actions_follow_configured_language(self, actions_file):
-        from config import ConfigManager
+        from escriba.core.config import ConfigManager
 
         ConfigManager.set_language("en")
         en_actions, _ = load_actions()
@@ -310,8 +310,8 @@ class TestBilingualActions:
         assert es_actions[0]["section"] == "Texto y Contenido"
 
     def test_custom_actions_file_is_preserved_across_language_change(self, actions_file):
-        from actions import save_actions
-        from config import ConfigManager
+        from escriba.assistant.actions import save_actions
+        from escriba.core.config import ConfigManager
 
         save_actions([{"label": "★  Custom", "prompt": "My prompt"}])
         ConfigManager.set_language("en")
@@ -319,14 +319,14 @@ class TestBilingualActions:
         assert [a["label"] for a in loaded] == ["★  Custom"]
 
     def test_is_translation_action(self):
-        from actions import is_translation_action
+        from escriba.assistant.actions import is_translation_action
 
         assert is_translation_action({"label": "◐  Traducir al español", "prompt": "..."}) is True
         assert is_translation_action({"label": "Custom", "prompt": "Translate to French"}) is True
         assert is_translation_action({"label": "✎  Rewrite", "prompt": "Rewrite text"}) is False
 
     def test_expand_lang_uses_configured_language(self):
-        from config import ConfigManager
+        from escriba.core.config import ConfigManager
 
         ConfigManager.set_language("en")
         assert expand_prompt_vars("Respond in {lang}") == "Respond in en"

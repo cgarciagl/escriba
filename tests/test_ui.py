@@ -25,7 +25,7 @@ def tk_root():
     except tkinter.TclError as exc:  # sin pantalla
         pytest.skip(f"No se pudo crear la ventana Tk: {exc}")
     root.withdraw()
-    from ui_common import configure_styles
+    from escriba.ui.common import configure_styles
 
     configure_styles(root)
     yield root
@@ -34,7 +34,7 @@ def tk_root():
 
 @pytest.fixture
 def app(tk_root):
-    from history import History
+    from escriba.core.history import History
 
     app = MagicMock()
     app.root = tk_root
@@ -51,7 +51,7 @@ def _pump(root):
 
 class TestPureHelpers:
     def test_group_by_section_keeps_order(self):
-        from ui_menu import group_by_section
+        from escriba.assistant.menu import group_by_section
 
         actions = [{"section": "B", "label": "1"}, {"section": "A", "label": "2"},
                    {"section": "B", "label": "3"}]
@@ -60,8 +60,8 @@ class TestPureHelpers:
         ]
 
     def test_button_text_shows_only_valid_shortcuts(self):
-        from actions import display_shortcut
-        from ui_menu import button_text
+        from escriba.assistant.actions import display_shortcut
+        from escriba.assistant.menu import button_text
 
         # "Ctrl+J" en Windows, "⌘J" en macOS
         expected = display_shortcut("Ctrl+J")
@@ -69,7 +69,7 @@ class TestPureHelpers:
         assert button_text({"label": "X", "shortcut": "malo", "shortcut_key": None}) == "X"
 
     def test_word_count_text(self):
-        from ui_result import _word_count_text
+        from escriba.assistant.result import _word_count_text
 
         assert _word_count_text("uno dos tres", "cuatro cinco") == "3 → 2 palabras"
         assert _word_count_text("uno dos tres", "cuatro cinco", 1.25) == "3 → 2 palabras · 1.2 s"
@@ -79,7 +79,7 @@ class TestPureHelpers:
 
 class TestBuildItems:
     def test_custom_row_only_with_query(self):
-        from ui_menu import build_items
+        from escriba.assistant.menu import build_items
 
         actions = [{"label": "✎  Reescribir", "section": "T"}]
         assert [i["kind"] for i in build_items(actions, "")] == ["action"]
@@ -89,7 +89,7 @@ class TestBuildItems:
         assert items[0]["prompt"] == "hazlo poético"
 
     def test_compose_mode_without_selection_filters_by_action_mode(self):
-        from ui_menu import build_items
+        from escriba.assistant.menu import build_items
 
         actions = [
             {"label": "✎  Reescribir", "section": "T"},
@@ -106,7 +106,7 @@ class TestBuildItems:
         assert items == [{"kind": "custom", "prompt": "redacta un correo"}]
 
     def test_app_name_filters_and_promotes_and_shows_recent_prompts(self):
-        from ui_menu import build_items
+        from escriba.assistant.menu import build_items
 
         actions = [
             {"label": "✎  General", "section": "T"},
@@ -122,7 +122,7 @@ class TestBuildItems:
 
 
 def _make_result(app, **kwargs):
-    from ui_result import ResultWindow
+    from escriba.assistant.result import ResultWindow
 
     result = kwargs.pop("result", "")
     prev = kwargs.pop("prev", 1234)
@@ -200,7 +200,7 @@ class TestResultWindow:
         win = _make_result(app, result="v1", selected_text="original del usuario", prompt="mejora")
         assert "Sustituir texto" in win._replace_btn["text"]
         win._refine_var.set("más breve")
-        with patch("ui_result.start_ai_action") as mock_start:
+        with patch("escriba.assistant.result.start_ai_action") as mock_start:
             win._refine()
         kwargs = mock_start.call_args.kwargs
         args = mock_start.call_args.args
@@ -222,8 +222,8 @@ class TestResultWindow:
         win = _make_result(app, result="texto generado", selected_text="orig", elapsed_s=0.8)
         assert "0.8 s" in win._words_lbl["text"]
         with (
-            patch("ui_result.get_foreground_app_name", return_value="word"),
-            patch("ui_result.start_ai_action") as mock_start,
+            patch("escriba.assistant.result.get_foreground_app_name", return_value="word"),
+            patch("escriba.assistant.result.start_ai_action") as mock_start,
         ):
             win._chain_action({"label": "🌐  Traducir", "prompt": "Traduce para {app}"})
         args = mock_start.call_args.args
@@ -231,16 +231,16 @@ class TestResultWindow:
         assert args[2] == "texto generado"
 
     def test_paste_to_origin_uses_rich_paste_when_enabled(self, app):
-        from ui_result import _paste_to_origin
+        from escriba.assistant.result import _paste_to_origin
 
         with (
-            patch("ui_result.ConfigManager.get", return_value=True),
-            patch("ui_result.copy_rich_text") as mock_rich,
-            patch("ui_result.activate_window"),
-            patch("ui_result.send_paste"),
-            patch("ui_result.time.sleep"),
-            patch("ui_result.pyperclip.paste", return_value="prev"),
-            patch("ui_result.pyperclip.copy"),
+            patch("escriba.assistant.result.ConfigManager.get", return_value=True),
+            patch("escriba.assistant.result.copy_rich_text") as mock_rich,
+            patch("escriba.assistant.result.activate_window"),
+            patch("escriba.assistant.result.send_paste"),
+            patch("escriba.assistant.result.time.sleep"),
+            patch("escriba.assistant.result.pyperclip.paste", return_value="prev"),
+            patch("escriba.assistant.result.pyperclip.copy"),
         ):
             _paste_to_origin(app, 123, "**Negrita**")
         mock_rich.assert_called_once_with("**Negrita**")
@@ -248,14 +248,14 @@ class TestResultWindow:
 
 class TestRunAiAction:
     def _session(self, app, prompt="p", text="t", prev=99, label="≡  Resumir", **kwargs):
-        from ui_result import _ResultSession
+        from escriba.assistant.result import _ResultSession
 
         session = _ResultSession(app, prompt, text, prev, label, **kwargs)
         session.thinking = MagicMock()
         return session
 
     def test_streaming_opens_window_and_records_history(self, app):
-        import ui_result
+        from escriba.assistant import result as ui_result
 
         session = self._session(app)
 
@@ -266,9 +266,9 @@ class TestRunAiAction:
             return "Hola", "gemini"
 
         with (
-            patch("ui_result.generate_text", side_effect=fake_generate),
-            patch("ui_result.ConfigManager.get", return_value=True),
-            patch("ui_result.ResultWindow") as mock_window,
+            patch("escriba.assistant.result.generate_text", side_effect=fake_generate),
+            patch("escriba.assistant.result.ConfigManager.get", return_value=True),
+            patch("escriba.assistant.result.ResultWindow") as mock_window,
         ):
             ui_result.run_ai_action(app, session)
 
@@ -278,23 +278,23 @@ class TestRunAiAction:
         assert app.history.entries()[0].label == "≡  Resumir"
 
     def test_strip_markdown_removes_outer_code_fences(self, app):
-        import ui_result
+        from escriba.assistant import result as ui_result
 
         session = self._session(app, strip_markdown=True)
         with (
-            patch("ui_result.generate_text", return_value=("```sql\nSELECT 1;\n```", "gemini")),
-            patch("ui_result.ConfigManager.get", return_value=False),
-            patch("ui_result.ResultWindow") as mock_window,
+            patch("escriba.assistant.result.generate_text", return_value=("```sql\nSELECT 1;\n```", "gemini")),
+            patch("escriba.assistant.result.ConfigManager.get", return_value=False),
+            patch("escriba.assistant.result.ResultWindow") as mock_window,
         ):
             ui_result.run_ai_action(app, session)
         assert mock_window.call_args.args[1] == "SELECT 1;"
 
     def test_config_error_offers_settings(self, app):
-        import ui_result
+        from escriba.assistant import result as ui_result
 
         with (
-            patch("ui_result.generate_text", side_effect=ValueError("API Key de Google Gemini no configurada.")),
-            patch("ui_result.ConfigManager.get", return_value=False),
+            patch("escriba.assistant.result.generate_text", side_effect=ValueError("API Key de Google Gemini no configurada.")),
+            patch("escriba.assistant.result.ConfigManager.get", return_value=False),
         ):
             ui_result.run_ai_action(app, self._session(app))
 
@@ -304,22 +304,22 @@ class TestRunAiAction:
         assert len(app.history) == 0
 
     def test_transient_error_offers_retry(self, app):
-        import ui_result
+        from escriba.assistant import result as ui_result
 
         with (
-            patch("ui_result.generate_text", side_effect=RuntimeError("Error de red: sin conexión")),
-            patch("ui_result.ConfigManager.get", return_value=False),
+            patch("escriba.assistant.result.generate_text", side_effect=RuntimeError("Error de red: sin conexión")),
+            patch("escriba.assistant.result.ConfigManager.get", return_value=False),
         ):
             ui_result.run_ai_action(app, self._session(app))
         assert app.tooltip.show.call_args.kwargs["action"][0] == "Reintentar"
 
     def test_cancel_is_quiet(self, app):
-        import ui_result
-        from ai_clients import CancelledByUser
+        from escriba.assistant import result as ui_result
+        from escriba.assistant.ai_clients import CancelledByUser
 
         with (
-            patch("ui_result.generate_text", side_effect=CancelledByUser()),
-            patch("ui_result.ConfigManager.get", return_value=False),
+            patch("escriba.assistant.result.generate_text", side_effect=CancelledByUser()),
+            patch("escriba.assistant.result.ConfigManager.get", return_value=False),
         ):
             ui_result.run_ai_action(app, self._session(app))
         args, _ = app.tooltip.show.call_args
@@ -328,7 +328,7 @@ class TestRunAiAction:
 
 class TestTooltip:
     def test_error_stays_and_runs_action(self, app):
-        from ui_common import TooltipNotification
+        from escriba.ui.common import TooltipNotification
 
         action = MagicMock()
         tip = TooltipNotification(app.root)
@@ -345,9 +345,9 @@ class TestTooltip:
 
 class TestWindowsBuild:
     def test_config_window_builds_with_welcome(self, app, monkeypatch):
-        from ui_config import ConfigWindow
+        from escriba.ui.settings import ConfigWindow
 
-        monkeypatch.setattr("ui_config.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings.StartupManager.is_enabled", lambda: False)
         cw = ConfigWindow(app)
         cw.show(welcome=True)
         _pump(app.root)
@@ -356,31 +356,31 @@ class TestWindowsBuild:
         cw._close()
 
     def test_config_save_persists_dirty_actions(self, app, monkeypatch):
-        from ui_config import ConfigWindow
+        from escriba.ui.settings import ConfigWindow
 
-        monkeypatch.setattr("ui_config.StartupManager.is_enabled", lambda: False)
-        monkeypatch.setattr("ui_config.StartupManager.disable", lambda: None)
-        monkeypatch.setattr("ui_config.ConfigManager.set", lambda *a, **kw: None)
-        monkeypatch.setattr("ui_config.ConfigManager.set_api_key", lambda *a, **kw: None)
-        monkeypatch.setattr("ui_config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)
         cw._act_label_var.set("✎  Editada")
-        with patch("ui_config.save_actions", return_value=[]) as mock_save_actions:
+        with patch("escriba.ui.settings.save_actions", return_value=[]) as mock_save_actions:
             cw._save()
         mock_save_actions.assert_called_once()
         cw._close()
 
     def test_config_module_toggles_sync_and_reload(self, app, monkeypatch):
-        from ui_config import ConfigWindow
+        from escriba.ui.settings import ConfigWindow
 
         saved = {}
-        monkeypatch.setattr("ui_config.StartupManager.is_enabled", lambda: False)
-        monkeypatch.setattr("ui_config.StartupManager.disable", lambda: None)
-        monkeypatch.setattr("ui_config.ConfigManager.set", lambda k, v: saved.__setitem__(k, v))
-        monkeypatch.setattr("ui_config.ConfigManager.set_api_key", lambda *a, **kw: None)
-        monkeypatch.setattr("ui_config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set", lambda k, v: saved.__setitem__(k, v))
+        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_api_key", lambda *a, **kw: None)
+        monkeypatch.setattr("escriba.ui.settings.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)
@@ -399,12 +399,12 @@ class TestWindowsBuild:
 
     @pytest.fixture
     def menu(self, app):
-        from ui_menu import FloatingMenu
+        from escriba.assistant.menu import FloatingMenu
 
         menu = FloatingMenu(app)
-        with patch("ui_menu.get_foreground_window", return_value=1), \
-             patch("ui_menu.bring_app_to_front"), \
-             patch("ui_menu.is_ready", return_value=True):
+        with patch("escriba.assistant.menu.get_foreground_window", return_value=1), \
+             patch("escriba.assistant.menu.bring_app_to_front"), \
+             patch("escriba.assistant.menu.is_ready", return_value=True):
             menu.show("Un texto de prueba")
         _pump(app.root)
         yield menu
@@ -429,7 +429,7 @@ class TestWindowsBuild:
     def test_arrows_and_enter_run_selected(self, menu):
         self._type(menu, "hazlo más formal")
         assert [i["kind"] for i in menu._items] == ["custom"]
-        with patch("ui_menu.start_ai_action") as start:
+        with patch("escriba.assistant.menu.start_ai_action") as start:
             menu._run_selected()
         args = start.call_args[0]
         assert args[1] == "hazlo más formal" and args[2] == "Un texto de prueba"
@@ -442,10 +442,10 @@ class TestWindowsBuild:
         assert menu._sel == 0
 
     def test_not_ready_shows_settings_hint(self, app):
-        from ui_menu import FloatingMenu
+        from escriba.assistant.menu import FloatingMenu
 
         menu = FloatingMenu(app)
-        with patch("ui_menu.is_ready", return_value=False):
+        with patch("escriba.assistant.menu.is_ready", return_value=False):
             menu.show("texto")
         assert menu.window is None
         assert app.tooltip.show.call_args.kwargs["action"][0] == "Abrir configuración"
@@ -461,8 +461,8 @@ class TestWindowsBuild:
 
     def test_save_custom_prompt_adds_action_and_reloads(self, menu):
         with (
-            patch("ui_menu.add_custom_action") as mock_add,
-            patch("ui_menu.load_actions", return_value=([{"label": "✨  Mi prompt", "prompt": "Mi prompt", "section": "Personalizadas"}], [])),
+            patch("escriba.assistant.menu.add_custom_action") as mock_add,
+            patch("escriba.assistant.menu.load_actions", return_value=([{"label": "✨  Mi prompt", "prompt": "Mi prompt", "section": "Personalizadas"}], [])),
         ):
             menu._save_custom_prompt("Mi prompt")
         mock_add.assert_called_once()
@@ -471,7 +471,7 @@ class TestWindowsBuild:
 
 class TestTrayMenu:
     def test_history_items_with_and_without_entries(self, app):
-        from tray import TrayIconManager
+        from escriba.ui.tray import TrayIconManager
 
         tray = TrayIconManager(app)
         # Sin historial
@@ -499,7 +499,7 @@ class TestLauncherWindow:
     ]
 
     def test_filter_launcher_items_matches_acronyms_and_bilingual_system_commands(self):
-        from ui_menu import filter_launcher_items, get_system_commands
+        from escriba.assistant.menu import filter_launcher_items, get_system_commands
 
         sys_cmds = get_system_commands()
         # Acrónimo
@@ -524,7 +524,7 @@ class TestLauncherWindow:
             assert res[0]["command_id"] == expected_cmd, f"Falló para '{query}'"
 
     def test_launcher_opens_filters_and_launches_app(self, app):
-        from ui_menu import LauncherWindow
+        from escriba.assistant.menu import LauncherWindow
 
         launcher = LauncherWindow(app)
         launcher._apps_cache = list(self.SAMPLE_APPS)
@@ -539,14 +539,14 @@ class TestLauncherWindow:
         _pump(app.root)
         assert launcher._items[0]["name"] == "Google Chrome"
 
-        with patch("ui_launcher.launch_app") as mock_launch:
+        with patch("escriba.launcher.window.launch_app") as mock_launch:
             launcher._on_enter()
         mock_launch.assert_called_once()
         assert mock_launch.call_args[0][0]["name"] == "Google Chrome"
         assert launcher.window is None
 
     def test_launcher_requires_confirmation_before_shutdown(self, app):
-        from ui_menu import LauncherWindow
+        from escriba.assistant.menu import LauncherWindow
 
         launcher = LauncherWindow(app)
         launcher._apps_cache = list(self.SAMPLE_APPS)
@@ -559,7 +559,7 @@ class TestLauncherWindow:
         _pump(app.root)
         assert launcher._items[0]["command_id"] == "shutdown"
 
-        with patch("ui_launcher.run_system_command") as mock_run:
+        with patch("escriba.launcher.window.run_system_command") as mock_run:
             # Primer Enter: solo pide confirmación
             launcher._on_enter()
             mock_run.assert_not_called()
@@ -578,7 +578,7 @@ class TestLauncherWindow:
             assert launcher.window is None
 
     def test_launcher_toggle_closes_when_open(self, app):
-        from ui_menu import LauncherWindow
+        from escriba.assistant.menu import LauncherWindow
 
         launcher = LauncherWindow(app)
         launcher._apps_cache = list(self.SAMPLE_APPS)
@@ -591,7 +591,7 @@ class TestLauncherWindow:
         assert launcher.window is None
 
     def test_launcher_reuses_fresh_disk_cache_without_rescanning(self, app, tmp_path):
-        from ui_menu import LauncherWindow, save_launcher_cache
+        from escriba.assistant.menu import LauncherWindow, save_launcher_cache
 
         cache_file = str(tmp_path / "launcher_cache.json")
         save_launcher_cache(self.SAMPLE_APPS, cache_file)
@@ -599,13 +599,13 @@ class TestLauncherWindow:
         launcher = LauncherWindow(app, cache_path=cache_file)
         assert len(launcher._apps_cache) == 3
 
-        with patch("ui_launcher.discover_installed_apps") as mock_discover:
+        with patch("escriba.launcher.window.discover_installed_apps") as mock_discover:
             launcher.preload_apps()
         mock_discover.assert_not_called()
 
     def test_launcher_includes_portable_custom_apps(self, app, tmp_path):
-        from config import ConfigManager
-        from ui_menu import LauncherWindow
+        from escriba.core.config import ConfigManager
+        from escriba.assistant.menu import LauncherWindow
 
         ConfigManager.set("launcher_custom_apps", [
             {"name": "HeidiSQL Portable", "target": r"D:\Tools\heidisql.exe", "args": "--no-splash"},
@@ -625,7 +625,7 @@ class TestLauncherWindow:
         launcher.hide()
 
     def test_evaluate_math_expression_safe_and_accurate(self):
-        from ui_menu import evaluate_math_expression
+        from escriba.assistant.menu import evaluate_math_expression
 
         assert evaluate_math_expression("2 + 2") == "4"
         assert evaluate_math_expression("0.1 + 0.2") == "0.3"
@@ -653,7 +653,7 @@ class TestLauncherWindow:
         assert evaluate_math_expression("__import__('os').system('echo hi')") is None
 
     def test_launcher_arithmetic_copies_result_on_enter(self, app, tmp_path):
-        from ui_menu import LauncherWindow
+        from escriba.assistant.menu import LauncherWindow
 
         launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
         launcher._apps_cache = list(self.SAMPLE_APPS)
@@ -668,16 +668,16 @@ class TestLauncherWindow:
         assert launcher._items[0]["value"] == "500"
 
         with (
-            patch("ui_launcher.clipboard_copy", return_value=False),
-            patch("ui_launcher.pyperclip.copy") as mock_copy,
+            patch("escriba.launcher.window.clipboard_copy", return_value=False),
+            patch("escriba.launcher.window.pyperclip.copy") as mock_copy,
         ):
             launcher._on_enter()
         mock_copy.assert_called_once_with("500")
         assert launcher.window is None
 
     def test_launcher_portable_overrides_same_name_installed_app(self, app, tmp_path):
-        from config import ConfigManager
-        from ui_menu import LauncherWindow
+        from escriba.core.config import ConfigManager
+        from escriba.assistant.menu import LauncherWindow
 
         ConfigManager.set("launcher_custom_apps", [
             {"name": "Google Chrome", "target": r"D:\Portables\Chrome\chrome.exe"},
@@ -697,7 +697,7 @@ class TestLauncherWindow:
         launcher.hide()
 
     def test_parse_launcher_ai_prefixes_and_fallback(self):
-        from ui_menu import filter_launcher_items, get_system_commands, parse_launcher_ai_query
+        from escriba.assistant.menu import filter_launcher_items, get_system_commands, parse_launcher_ai_query
 
         actions = [
             {"label": "✉  Redactar correo", "prompt": "Redacta", "section": "Redacción", "mode": "compose"},
@@ -726,16 +726,16 @@ class TestLauncherWindow:
         assert len(fb) == 1 and fb[0]["kind"] == "ai_ask"
 
     def test_launcher_inline_ai_and_copy_on_enter(self, app, tmp_path):
-        from ui_menu import LauncherWindow
+        from escriba.assistant.menu import LauncherWindow
 
         launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
         launcher._apps_cache = list(self.SAMPLE_APPS)
         launcher._apps_loaded_at = 10**12
 
         with (
-            patch("ui_launcher.is_ready", return_value=True),
-            patch("ui_launcher.generate_text", return_value=("Reikiavik", "gemini")),
-            patch("ui_launcher.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+            patch("escriba.launcher.window.is_ready", return_value=True),
+            patch("escriba.launcher.window.generate_text", return_value=("Reikiavik", "gemini")),
+            patch("escriba.launcher.window.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
         ):
             launcher.show()
             _pump(app.root)
@@ -758,16 +758,16 @@ class TestLauncherWindow:
             assert launcher.window is None
 
     def test_launcher_clip_and_shift_enter_open_full_window(self, app, tmp_path):
-        from ui_menu import LauncherWindow
+        from escriba.assistant.menu import LauncherWindow
 
         launcher = LauncherWindow(app, cache_path=str(tmp_path / "empty.json"))
         launcher._apps_cache = list(self.SAMPLE_APPS)
         launcher._apps_loaded_at = 10**12
 
         with (
-            patch("ui_launcher.is_ready", return_value=True),
+            patch("escriba.launcher.window.is_ready", return_value=True),
             patch.object(launcher, "_read_clipboard", return_value="Texto copiado de prueba"),
-            patch("ui_launcher.start_ai_action") as mock_start,
+            patch("escriba.launcher.window.start_ai_action") as mock_start,
         ):
             launcher.show()
             _pump(app.root)
@@ -780,8 +780,8 @@ class TestLauncherWindow:
             assert mock_start.call_args[0][2] == "Texto copiado de prueba"
 
         with (
-            patch("ui_launcher.is_ready", return_value=True),
-            patch("ui_launcher.start_ai_action") as mock_start,
+            patch("escriba.launcher.window.is_ready", return_value=True),
+            patch("escriba.launcher.window.start_ai_action") as mock_start,
         ):
             launcher.show()
             _pump(app.root)
@@ -794,7 +794,7 @@ class TestLauncherWindow:
             assert mock_start.call_args.kwargs.get("strip_markdown") is True
 
     def test_launcher_web_searches_and_urls(self, app, tmp_path):
-        from ui_menu import LauncherWindow, parse_launcher_web_query
+        from escriba.assistant.menu import LauncherWindow, parse_launcher_web_query
 
         assert parse_launcher_web_query("g python asyncio")[0]["url"] == "https://www.google.com/search?q=python+asyncio"
         assert "youtube.com/results" in parse_launcher_web_query("yt lo-fi")[0]["url"]
@@ -812,12 +812,12 @@ class TestLauncherWindow:
         launcher.search_var.set("g python")
         launcher._on_query_change()
         _pump(app.root)
-        with patch("ui_launcher.webbrowser.open") as mock_open:
+        with patch("escriba.launcher.window.webbrowser.open") as mock_open:
             launcher._on_enter()
         mock_open.assert_called_once_with("https://www.google.com/search?q=python")
 
     def test_launcher_offline_utilities_and_admin_enter(self, app, tmp_path):
-        from ui_menu import LauncherWindow, parse_launcher_utility_query
+        from escriba.assistant.menu import LauncherWindow, parse_launcher_utility_query
 
         u = parse_launcher_utility_query("uuid")[0]
         assert u["kind"] == "util" and len(u["value"]) == 36
@@ -843,13 +843,13 @@ class TestLauncherWindow:
         launcher.search_var.set("chrome")
         launcher._on_query_change()
         _pump(app.root)
-        with patch("ui_launcher.launch_app") as mock_launch:
+        with patch("escriba.launcher.window.launch_app") as mock_launch:
             launcher._on_admin_enter()
         mock_launch.assert_called_once()
         assert mock_launch.call_args.kwargs["as_admin"] is True
 
     def test_launcher_extended_offline_utilities(self, app, tmp_path):
-        from ui_menu import LauncherWindow, parse_launcher_utility_query
+        from escriba.assistant.menu import LauncherWindow, parse_launcher_utility_query
 
         # Unidades (longitud, masa, temperatura, datos)
         assert parse_launcher_utility_query("10 km a m")[0]["value"] == "10000 m"
@@ -888,9 +888,9 @@ class TestLauncherWindow:
         mock_copy.assert_called_once_with('{\n  "a": 1,\n  "b": [\n    2,\n    3\n  ]\n}')
 
     def test_launcher_clipboard_history_and_favorite_folders(self, app, tmp_path):
-        from config import ConfigManager
-        from history import ClipboardHistory
-        from ui_menu import LauncherWindow
+        from escriba.core.config import ConfigManager
+        from escriba.core.history import ClipboardHistory
+        from escriba.assistant.menu import LauncherWindow
 
         cb = ClipboardHistory(max_items=5)
         cb.record("primer texto copiado")
@@ -928,7 +928,7 @@ class TestLauncherWindow:
         launcher._on_query_change()
         _pump(app.root)
         assert launcher._items[0]["kind"] == "folder"
-        with patch("ui_launcher.open_folder") as mock_open:
+        with patch("escriba.launcher.window.open_folder") as mock_open:
             launcher._on_admin_enter()
         mock_open.assert_called_once_with(str(repo_dir), mode="zed", custom_cmd="")
 

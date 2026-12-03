@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from history import History, HistoryEntry
+from escriba.core.history import History, HistoryEntry
 
 
 class TestHistory:

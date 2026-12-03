@@ -265,8 +265,10 @@ Download the latest release from [GitHub Releases](https://github.com/cgarciagl/
 git clone https://github.com/cgarciagl/escriba.git
 cd escriba
 pip install -r requirements.txt
-python escriba.py
+python src/escriba
 ```
+
+The source code lives in the `escriba` package under `src/` (`core`, `plataforma`, `assistant`, `launcher`, `capture`, `ui`); icons are in `assets/`.
 
 On first launch, Escriba creates its config directory, displays the welcome banner, and opens **Settings** if no AI provider is configured yet.
 

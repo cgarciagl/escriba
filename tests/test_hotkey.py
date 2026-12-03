@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hotkey import (
+from escriba.plataforma.hotkey import (
     HotkeyManager,
     _KEYEVENTF_KEYUP,
     _release_modifiers,
@@ -19,10 +19,10 @@ class FakeMSG:
 
 @pytest.fixture
 def mock_hotkey():
-    with patch("hotkey.ctypes.windll") as windll:
-        with patch("hotkey.ctypes.wintypes") as wintypes:
-            with patch("hotkey.ctypes.byref", lambda x: x):
-                with patch("hotkey.keyboard") as keyboard:
+    with patch("escriba.plataforma.hotkey.ctypes.windll") as windll:
+        with patch("escriba.plataforma.hotkey.ctypes.wintypes") as wintypes:
+            with patch("escriba.plataforma.hotkey.ctypes.byref", lambda x: x):
+                with patch("escriba.plataforma.hotkey.keyboard") as keyboard:
                     mock_msg = FakeMSG()
                     wintypes.MSG = lambda: mock_msg
                     yield {
@@ -48,8 +48,8 @@ class TestReleaseModifiers:
 
 
 class TestSendCtrlC:
-    @patch("hotkey._release_modifiers")
-    @patch("hotkey.keyboard.send")
+    @patch("escriba.plataforma.hotkey._release_modifiers")
+    @patch("escriba.plataforma.hotkey.keyboard.send")
     def test_sends_ctrl_c_after_release(self, mock_send, mock_release):
         send_ctrl_c()
         mock_release.assert_called_once()
@@ -57,7 +57,7 @@ class TestSendCtrlC:
 
 
 class TestSendCtrlV:
-    @patch("hotkey.keyboard.send")
+    @patch("escriba.plataforma.hotkey.keyboard.send")
     def test_sends_ctrl_v(self, mock_send):
         send_ctrl_v()
         mock_send.assert_called_once_with("ctrl+v")
@@ -164,13 +164,13 @@ class TestHotkeyManager:
 
 class TestParseHotkey:
     def test_parses_custom_combinations(self):
-        from hotkey import parse_hotkey
+        from escriba.plataforma.hotkey import parse_hotkey
 
         assert parse_hotkey("Ctrl+Alt+K") == (0x0002 | 0x0001, ord("K"))
         assert parse_hotkey("Ctrl+Shift+Space") == (0x0002 | 0x0004, 0x20)
 
     def test_invalid_falls_back_to_win_alt_e(self):
-        from hotkey import parse_hotkey
+        from escriba.plataforma.hotkey import parse_hotkey
 
         assert parse_hotkey("") == (0x0008 | 0x0001, 0x45)
         assert parse_hotkey("InvalidMod+E") == (0x0008 | 0x0001, 0x45)

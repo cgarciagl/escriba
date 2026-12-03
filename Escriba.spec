@@ -7,31 +7,42 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.abspath(SPECPATH))  # para importar constants
+SRC_DIR = os.path.join(os.path.abspath(SPECPATH), 'src')
+ASSETS_DIR = os.path.join(os.path.abspath(SPECPATH), 'assets')
+sys.path.insert(0, SRC_DIR)  # para importar escriba.core.constants
 IS_MAC = sys.platform == 'darwin'
 IS_LINUX = sys.platform.startswith('linux')
 
-COMMON_IMPORTS = ['constants', 'i18n', 'config', 'actions', 'history', 'plataforma',
-                  'platform_apps', 'platform_clipboard', 'platform_screen', 'ai_clients',
-                  'app_modules', 'updater', 'launcher_core', 'capture_engine', 'ui_windows', 'ui_common',
-                  'ui_capture', 'ui_config', 'ui_config_actions', 'ui_config_dialogs', 'ui_editor',
-                  'ui_launcher', 'ui_menu', 'ui_result', 'tray']
+# Paquete `escriba` (src/escriba), agrupado por subpaquete.
+COMMON_IMPORTS = [
+    'escriba', 'escriba.app', 'escriba.app_modules',
+    'escriba.core.constants', 'escriba.core.i18n', 'escriba.core.config',
+    'escriba.core.history', 'escriba.core.updater',
+    'escriba.plataforma', 'escriba.plataforma.apps', 'escriba.plataforma.clipboard',
+    'escriba.plataforma.screen',
+    'escriba.assistant.actions', 'escriba.assistant.ai_clients',
+    'escriba.assistant.menu', 'escriba.assistant.result',
+    'escriba.launcher.core', 'escriba.launcher.window',
+    'escriba.capture.engine', 'escriba.capture.overlay', 'escriba.capture.editor',
+    'escriba.ui.windows', 'escriba.ui.common', 'escriba.ui.settings',
+    'escriba.ui.settings_actions', 'escriba.ui.settings_dialogs', 'escriba.ui.tray',
+]
 if IS_MAC:
-    PLATFORM_IMPORTS = ['macos', 'pynput.keyboard._darwin', 'pynput.mouse._darwin',
+    PLATFORM_IMPORTS = ['escriba.plataforma.macos', 'pynput.keyboard._darwin', 'pynput.mouse._darwin',
                         'AppKit', 'Quartz', 'pystray._darwin']
 elif IS_LINUX:
-    PLATFORM_IMPORTS = ['linux_platform', 'pynput.keyboard._xorg', 'pynput.mouse._xorg',
+    PLATFORM_IMPORTS = ['escriba.plataforma.linux', 'pynput.keyboard._xorg', 'pynput.mouse._xorg',
                         'pystray._xorg', 'pystray._appindicator',
                         'PIL._tkinter_finder', 'PIL._imagingtk']
 else:
-    PLATFORM_IMPORTS = ['hotkey', 'startup']
+    PLATFORM_IMPORTS = ['escriba.plataforma.hotkey', 'escriba.plataforma.startup']
 
 
 a = Analysis(
-    ['escriba.py'],
-    pathex=[],
+    [os.path.join(SRC_DIR, 'escriba', '__main__.py')],
+    pathex=[SRC_DIR],
     binaries=[],
-    datas=[('escriba.ico', '.'), ('escriba_logo.png', '.')],
+    datas=[(os.path.join(ASSETS_DIR, 'escriba.ico'), '.'), (os.path.join(ASSETS_DIR, 'escriba_logo.png'), '.')],
     hiddenimports=COMMON_IMPORTS + PLATFORM_IMPORTS,
     hookspath=[],
     hooksconfig={},
@@ -82,10 +93,10 @@ if not IS_MAC:
         target_arch=None,
         codesign_identity=None,
         entitlements_file=None,
-        icon=None if IS_LINUX else ['escriba.ico'],
+        icon=None if IS_LINUX else [os.path.join(ASSETS_DIR, 'escriba.ico')],
     )
 else:
-    from constants import APP_VERSION
+    from escriba.core.constants import APP_VERSION
 
     exe = EXE(
         pyz,
@@ -106,7 +117,7 @@ else:
     app = BUNDLE(
         coll,
         name='Escriba.app',
-        icon='escriba.ico',   # PyInstaller lo convierte a .icns (requiere Pillow)
+        icon=os.path.join(ASSETS_DIR, 'escriba.ico'),   # PyInstaller lo convierte a .icns (requiere Pillow)
         bundle_identifier='com.cgarciagl.escriba',
         info_plist={
             'CFBundleName': 'Escriba',

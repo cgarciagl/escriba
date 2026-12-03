@@ -1,4 +1,4 @@
-"""Pruebas de macos.py con las APIs del sistema simuladas (corren en cualquier SO)."""
+"""Pruebas de escriba/plataforma/macos.py con las APIs del sistema simuladas (corren en cualquier SO)."""
 
 import plistlib
 import sys
@@ -7,13 +7,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import macos
+from escriba.plataforma import macos
 
 
 class TestStartupManager:
     @pytest.fixture(autouse=True)
     def agents_dir(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("macos.LAUNCH_AGENTS_DIR", str(tmp_path / "LaunchAgents"))
+        monkeypatch.setattr("escriba.plataforma.macos.LAUNCH_AGENTS_DIR", str(tmp_path / "LaunchAgents"))
         return tmp_path / "LaunchAgents"
 
     def test_enable_writes_plist(self, agents_dir):
@@ -25,7 +25,7 @@ class TestStartupManager:
         assert data["Label"] == macos.LAUNCH_AGENT_LABEL
         assert data["RunAtLoad"] is True
         assert data["ProgramArguments"][0] == sys.executable
-        assert data["ProgramArguments"][1].endswith("escriba.py")
+        assert data["ProgramArguments"][1].endswith("__main__.py")
 
     def test_frozen_app_uses_executable_only(self, monkeypatch):
         monkeypatch.setattr(sys, "frozen", True, raising=False)
@@ -40,18 +40,18 @@ class TestStartupManager:
 
 class TestKeychain:
     def test_get_returns_password(self):
-        with patch("macos.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="clave\n", stderr="")) as run:
+        with patch("escriba.plataforma.macos.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="clave\n", stderr="")) as run:
             assert macos.keychain_get("api_key") == "clave"
         args = run.call_args[0][0]
         assert args[:2] == ["security", "find-generic-password"]
         assert ["-s", "Escriba"] == args[2:4] and ["-a", "api_key"] == args[4:6]
 
     def test_get_missing_returns_empty(self):
-        with patch("macos.subprocess.run", return_value=SimpleNamespace(returncode=44, stdout="", stderr="")):
+        with patch("escriba.plataforma.macos.subprocess.run", return_value=SimpleNamespace(returncode=44, stdout="", stderr="")):
             assert macos.keychain_get("api_key") == ""
 
     def test_set_updates_entry(self):
-        with patch("macos.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")) as run:
+        with patch("escriba.plataforma.macos.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")) as run:
             macos.keychain_set("api_key", "nueva")
         args = run.call_args[0][0]
         assert args == ["security", "-i"]
@@ -61,12 +61,12 @@ class TestKeychain:
         assert '"nueva"' in stdin_cmd
 
     def test_set_empty_deletes_entry(self):
-        with patch("macos.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")) as run:
+        with patch("escriba.plataforma.macos.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")) as run:
             macos.keychain_set("api_key", "")
         assert run.call_args[0][0][1] == "delete-generic-password"
 
     def test_set_failure_raises(self):
-        with patch("macos.subprocess.run", return_value=SimpleNamespace(returncode=1, stdout="", stderr="denegado")):
+        with patch("escriba.plataforma.macos.subprocess.run", return_value=SimpleNamespace(returncode=1, stdout="", stderr="denegado")):
             with pytest.raises(OSError, match="denegado"):
                 macos.keychain_set("api_key", "x")
 
@@ -74,7 +74,7 @@ class TestKeychain:
 class TestKeyboard:
     def test_copy_posts_cmd_c_with_explicit_flags(self):
         quartz = MagicMock()
-        with patch.dict(sys.modules, {"Quartz": quartz}), patch("macos.time.sleep"):
+        with patch.dict(sys.modules, {"Quartz": quartz}), patch("escriba.plataforma.macos.time.sleep"):
             macos.send_copy()
 
         keycodes = [c.args[1] for c in quartz.CGEventCreateKeyboardEvent.call_args_list]
@@ -86,7 +86,7 @@ class TestKeyboard:
 
     def test_paste_posts_cmd_v(self):
         quartz = MagicMock()
-        with patch.dict(sys.modules, {"Quartz": quartz}), patch("macos.time.sleep"):
+        with patch.dict(sys.modules, {"Quartz": quartz}), patch("escriba.plataforma.macos.time.sleep"):
             macos.send_paste()
         assert quartz.CGEventCreateKeyboardEvent.call_args_list[0].args[1] == macos._KVK_ANSI_V
 
@@ -96,7 +96,7 @@ class TestForegroundApp:
         appkit = MagicMock()
         front = MagicMock()
         appkit.NSWorkspace.sharedWorkspace.return_value.frontmostApplication.return_value = front
-        with patch.dict(sys.modules, {"AppKit": appkit}), patch("macos.time.sleep"):
+        with patch.dict(sys.modules, {"AppKit": appkit}), patch("escriba.plataforma.macos.time.sleep"):
             handle = macos.get_foreground_window()
             macos.activate_window(handle)
         assert handle is front
@@ -113,9 +113,9 @@ class TestForegroundApp:
         front = MagicMock()
         front.localizedName.return_value = "Visual Studio Code"
         assert macos.get_foreground_app_name(front) == "visual studio code"
-        with patch("macos.get_foreground_window", return_value=front):
+        with patch("escriba.plataforma.macos.get_foreground_window", return_value=front):
             assert macos.get_foreground_app_name(None) == "visual studio code"
-        with patch("macos.get_foreground_window", return_value=None):
+        with patch("escriba.plataforma.macos.get_foreground_window", return_value=None):
             assert macos.get_foreground_app_name(None) == ""
 
 
@@ -135,7 +135,7 @@ class TestHotkeyManager:
     def test_fire_runs_callback_in_thread(self):
         callback = MagicMock()
         hm = macos.HotkeyManager(MagicMock(), callback)
-        with patch("macos.threading.Thread") as thread:
+        with patch("escriba.plataforma.macos.threading.Thread") as thread:
             hm._fire()
         thread.assert_called_once_with(target=callback, daemon=True)
 

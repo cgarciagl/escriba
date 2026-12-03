@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from constants import GEMINI_DEFAULT_MODEL, GEMINI_FALLBACK_MODELS
-from ai_clients import (
+from escriba.core.constants import GEMINI_DEFAULT_MODEL, GEMINI_FALLBACK_MODELS
+from escriba.assistant.ai_clients import (
     CancelledByUser,
     GeminiClient,
     OpenAICompatibleClient,
@@ -21,9 +21,9 @@ from ai_clients import (
 class TestGeminiClient:
     def test_generate_success(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="fake_gemini_key"),
-            patch("ai_clients.ConfigManager.get", return_value="gemini-3.5-flash-lite"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="fake_gemini_key"),
+            patch("escriba.assistant.ai_clients.ConfigManager.get", return_value="gemini-3.5-flash-lite"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             mock_response = MagicMock()
             mock_response.json.return_value = {
@@ -50,14 +50,14 @@ class TestGeminiClient:
             assert kwargs["json"]["contents"][0]["parts"][0]["text"] == "hello"
 
     def test_generate_no_api_key(self):
-        with patch("ai_clients.ConfigManager.get_api_key", return_value=""):
+        with patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value=""):
             with pytest.raises(ValueError, match="API Key de Google Gemini no configurada"):
                 GeminiClient.generate("prompt", "text")
 
     def test_generate_empty_candidates(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             mock_response = MagicMock()
             mock_response.json.return_value = {"candidates": []}
@@ -69,8 +69,8 @@ class TestGeminiClient:
 
     def test_generate_empty_text_part(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             mock_response = MagicMock()
             mock_response.json.return_value = {
@@ -84,8 +84,8 @@ class TestGeminiClient:
 
     def test_generate_http_error_with_json_message(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="bad_key"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="bad_key"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             response = requests.Response()
             response.status_code = 400
@@ -98,9 +98,9 @@ class TestGeminiClient:
 
     def test_generate_retry_on_429_then_succeed(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep") as mock_sleep,
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep") as mock_sleep,
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             resp_429 = requests.Response()
             resp_429.status_code = 429
@@ -127,9 +127,9 @@ class TestGeminiClient:
 
     def test_generate_retry_on_503_overloaded_then_succeed(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             resp_503 = requests.Response()
             resp_503.status_code = 503
@@ -150,9 +150,9 @@ class TestGeminiClient:
 
     def test_generate_retry_exhausted_on_429(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             resp_429 = requests.Response()
             resp_429.status_code = 429
@@ -167,9 +167,9 @@ class TestGeminiClient:
 
     def test_generate_retry_on_text_overloaded_message(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             resp_busy = MagicMock()
             resp_busy.raise_for_status.return_value = None
@@ -191,10 +191,10 @@ class TestGeminiClient:
 
     def test_generate_connection_error_exhausted(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep"),
             patch(
-                "ai_clients.requests.post",
+                "escriba.assistant.ai_clients.requests.post",
                 side_effect=requests.exceptions.ConnectionError,
             ) as mock_post,
         ):
@@ -203,7 +203,7 @@ class TestGeminiClient:
             assert mock_post.call_count == 2
 
     def test_fetch_available_models_success(self):
-        with patch("ai_clients.requests.get") as mock_get:
+        with patch("escriba.assistant.ai_clients.requests.get") as mock_get:
             mock_response = MagicMock()
             mock_response.json.return_value = {
                 "models": [
@@ -237,7 +237,7 @@ class TestGeminiClient:
             assert "embedding-001" not in models
 
     def test_fetch_available_models_does_not_insert_unavailable_default(self):
-        with patch("ai_clients.requests.get") as mock_get:
+        with patch("escriba.assistant.ai_clients.requests.get") as mock_get:
             mock_response = MagicMock()
             mock_response.json.return_value = {
                 "models": [
@@ -253,7 +253,7 @@ class TestGeminiClient:
             ]
 
     def test_fetch_available_models_empty_api_response_returns_empty(self):
-        with patch("ai_clients.requests.get") as mock_get:
+        with patch("escriba.assistant.ai_clients.requests.get") as mock_get:
             mock_response = MagicMock()
             mock_response.json.return_value = {"models": []}
             mock_response.raise_for_status.return_value = None
@@ -266,7 +266,7 @@ class TestGeminiClient:
         assert models == GEMINI_FALLBACK_MODELS
 
     def test_fetch_available_models_network_failure_returns_fallback(self):
-        with patch("ai_clients.requests.get", side_effect=requests.exceptions.ConnectionError):
+        with patch("escriba.assistant.ai_clients.requests.get", side_effect=requests.exceptions.ConnectionError):
             models = GeminiClient.fetch_available_models("test_key")
             assert models == GEMINI_FALLBACK_MODELS
 
@@ -299,7 +299,7 @@ class TestIsRetryableError:
 class TestGenerateText:
     def test_uses_gemini_with_callback(self):
         callback = MagicMock()
-        with patch("ai_clients.GeminiClient.generate", return_value="gemini result") as mock_gemini:
+        with patch("escriba.assistant.ai_clients.GeminiClient.generate", return_value="gemini result") as mock_gemini:
             result, provider = generate_text("prompt", "text", on_retry=callback)
 
             assert result == "gemini result"
@@ -312,10 +312,10 @@ class TestGenerateText:
             )
 
     def test_injects_english_instruction_when_language_is_en(self):
-        from config import ConfigManager
+        from escriba.core.config import ConfigManager
 
         ConfigManager.set_language("en")
-        with patch("ai_clients.GeminiClient.generate", return_value="ok") as mock_gemini:
+        with patch("escriba.assistant.ai_clients.GeminiClient.generate", return_value="ok") as mock_gemini:
             generate_text("Rewrite this", "hola")
             mock_gemini.assert_called_once_with(
                 "Rewrite this\n\nIMPORTANT: Always respond in English.",
@@ -325,10 +325,10 @@ class TestGenerateText:
             )
 
     def test_skips_language_instruction_when_apply_language_false(self):
-        from config import ConfigManager
+        from escriba.core.config import ConfigManager
 
         ConfigManager.set_language("en")
-        with patch("ai_clients.GeminiClient.generate", return_value="ok") as mock_gemini:
+        with patch("escriba.assistant.ai_clients.GeminiClient.generate", return_value="ok") as mock_gemini:
             generate_text("Translate to Spanish", "hello", apply_language=False)
             mock_gemini.assert_called_once_with(
                 "Translate to Spanish",
@@ -341,8 +341,8 @@ class TestGenerateText:
 class TestErrorMessages:
     def test_own_runtime_errors_are_not_double_wrapped(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             mock_response = MagicMock()
             mock_response.json.return_value = {"candidates": []}
@@ -376,9 +376,9 @@ class TestGeminiStreaming:
     def test_streams_chunks_and_returns_full_text(self):
         chunks = []
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.ConfigManager.get", return_value="gemini-x"),
-            patch("ai_clients.requests.post",
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.ConfigManager.get", return_value="gemini-x"),
+            patch("escriba.assistant.ai_clients.requests.post",
                   return_value=_sse_response(["", _gemini_chunk("Hola "), _gemini_chunk("mundo ")])) as mock_post,
         ):
             result = GeminiClient.generate("p", "t", on_chunk=chunks.append)
@@ -398,9 +398,9 @@ class TestGeminiStreaming:
         resp.raise_for_status.return_value = None
         resp.iter_lines.return_value = broken_stream()
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep"),
-            patch("ai_clients.requests.post", return_value=resp) as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.requests.post", return_value=resp) as mock_post,
         ):
             with pytest.raises(RuntimeError, match="Error de red"):
                 GeminiClient.generate("p", "t", on_chunk=lambda _: None)
@@ -412,9 +412,9 @@ class TestGeminiStreaming:
         http_resp.status_code = 503
         resp_err.raise_for_status.side_effect = requests.exceptions.HTTPError(response=http_resp)
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.time.sleep"),
-            patch("ai_clients.requests.post",
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.requests.post",
                   side_effect=[resp_err, _sse_response([_gemini_chunk("ok")])]) as mock_post,
         ):
             assert GeminiClient.generate("p", "t", on_chunk=lambda _: None) == "ok"
@@ -422,15 +422,15 @@ class TestGeminiStreaming:
 
     def test_empty_stream_raises(self):
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post", return_value=_sse_response([])),
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post", return_value=_sse_response([])),
         ):
             with pytest.raises(RuntimeError, match="vino vacía"):
                 GeminiClient.generate("p", "t", on_chunk=lambda _: None, max_retries=1)
 
 
 def _openai_settings(base="http://localhost:11434/v1", model="llama", key=""):
-    return patch("ai_clients.OpenAICompatibleClient.settings", return_value=(base, model, key))
+    return patch("escriba.assistant.ai_clients.OpenAICompatibleClient.settings", return_value=(base, model, key))
 
 
 class TestOpenAICompatibleClient:
@@ -438,7 +438,7 @@ class TestOpenAICompatibleClient:
         resp = MagicMock()
         resp.raise_for_status.return_value = None
         resp.json.return_value = {"choices": [{"message": {"content": "  respuesta  "}}]}
-        with _openai_settings(key="sk-1"), patch("ai_clients.requests.post", return_value=resp) as mock_post:
+        with _openai_settings(key="sk-1"), patch("escriba.assistant.ai_clients.requests.post", return_value=resp) as mock_post:
             assert OpenAICompatibleClient.generate("instr", "texto") == "respuesta"
 
         args, kwargs = mock_post.call_args
@@ -454,14 +454,14 @@ class TestOpenAICompatibleClient:
         resp = MagicMock()
         resp.raise_for_status.return_value = None
         resp.json.return_value = {"choices": [{"message": {"content": "x"}}]}
-        with _openai_settings(), patch("ai_clients.requests.post", return_value=resp) as mock_post:
+        with _openai_settings(), patch("escriba.assistant.ai_clients.requests.post", return_value=resp) as mock_post:
             OpenAICompatibleClient.generate("p", "t")
         assert "Authorization" not in mock_post.call_args[1]["headers"]
 
     def test_streaming(self):
         chunks = []
         lines = [_openai_chunk("Ho"), _openai_chunk("la"), "data: [DONE]", _openai_chunk("ignorado")]
-        with _openai_settings(), patch("ai_clients.requests.post", return_value=_sse_response(lines)) as mock_post:
+        with _openai_settings(), patch("escriba.assistant.ai_clients.requests.post", return_value=_sse_response(lines)) as mock_post:
             assert OpenAICompatibleClient.generate("p", "t", on_chunk=chunks.append) == "Hola"
         assert chunks == ["Ho", "la"]
         assert mock_post.call_args[1]["json"]["stream"] is True
@@ -474,8 +474,8 @@ class TestOpenAICompatibleClient:
     def test_connection_error_message_mentions_provider(self):
         with (
             _openai_settings(),
-            patch("ai_clients.time.sleep"),
-            patch("ai_clients.requests.post", side_effect=requests.exceptions.ConnectionError),
+            patch("escriba.assistant.ai_clients.time.sleep"),
+            patch("escriba.assistant.ai_clients.requests.post", side_effect=requests.exceptions.ConnectionError),
         ):
             with pytest.raises(RuntimeError, match="proveedor alternativo"):
                 OpenAICompatibleClient.generate("p", "t", max_retries=2)
@@ -484,16 +484,16 @@ class TestOpenAICompatibleClient:
         resp = MagicMock()
         resp.raise_for_status.return_value = None
         resp.json.return_value = {"data": [{"id": "b"}, {"id": "a"}]}
-        with patch("ai_clients.requests.get", return_value=resp):
+        with patch("escriba.assistant.ai_clients.requests.get", return_value=resp):
             assert OpenAICompatibleClient.fetch_available_models("http://x/v1/") == ["a", "b"]
 
     def test_fetch_models_failure_returns_empty(self):
-        with patch("ai_clients.requests.get", side_effect=requests.exceptions.ConnectionError):
+        with patch("escriba.assistant.ai_clients.requests.get", side_effect=requests.exceptions.ConnectionError):
             assert OpenAICompatibleClient.fetch_available_models("http://x/v1") == []
 
 
 def _config(values):
-    return patch("ai_clients.ConfigManager.get", side_effect=lambda k, d=None: values.get(k, d))
+    return patch("escriba.assistant.ai_clients.ConfigManager.get", side_effect=lambda k, d=None: values.get(k, d))
 
 
 class TestProviderSelection:
@@ -503,9 +503,9 @@ class TestProviderSelection:
 
     def test_fallback_added_only_when_configured(self):
         with _config({"provider": "gemini", "fallback_enabled": True}):
-            with patch("ai_clients.OpenAICompatibleClient.is_configured", return_value=True):
+            with patch("escriba.assistant.ai_clients.OpenAICompatibleClient.is_configured", return_value=True):
                 assert provider_order() == ["gemini", "openai"]
-            with patch("ai_clients.OpenAICompatibleClient.is_configured", return_value=False):
+            with patch("escriba.assistant.ai_clients.OpenAICompatibleClient.is_configured", return_value=False):
                 assert provider_order() == ["gemini"]
 
     def test_unknown_provider_defaults_to_gemini(self):
@@ -515,9 +515,9 @@ class TestProviderSelection:
     def test_fallback_on_failure(self):
         status = MagicMock()
         with (
-            patch("ai_clients.provider_order", return_value=["gemini", "openai"]),
-            patch("ai_clients.GeminiClient.generate", side_effect=RuntimeError("caído")),
-            patch("ai_clients.OpenAICompatibleClient.generate", return_value="respaldo"),
+            patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini", "openai"]),
+            patch("escriba.assistant.ai_clients.GeminiClient.generate", side_effect=RuntimeError("caído")),
+            patch("escriba.assistant.ai_clients.OpenAICompatibleClient.generate", return_value="respaldo"),
         ):
             assert generate_text("p", "t", on_status=status) == ("respaldo", "openai")
         status.assert_called_once()
@@ -528,9 +528,9 @@ class TestProviderSelection:
             raise RuntimeError("cortado")
 
         with (
-            patch("ai_clients.provider_order", return_value=["gemini", "openai"]),
-            patch("ai_clients.GeminiClient.generate", side_effect=partial),
-            patch("ai_clients.OpenAICompatibleClient.generate") as mock_openai,
+            patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini", "openai"]),
+            patch("escriba.assistant.ai_clients.GeminiClient.generate", side_effect=partial),
+            patch("escriba.assistant.ai_clients.OpenAICompatibleClient.generate") as mock_openai,
         ):
             with pytest.raises(RuntimeError, match="cortado"):
                 generate_text("p", "t", on_chunk=lambda _: None)
@@ -538,9 +538,9 @@ class TestProviderSelection:
 
     def test_last_error_is_raised(self):
         with (
-            patch("ai_clients.provider_order", return_value=["gemini", "openai"]),
-            patch("ai_clients.GeminiClient.generate", side_effect=RuntimeError("uno")),
-            patch("ai_clients.OpenAICompatibleClient.generate", side_effect=RuntimeError("dos")),
+            patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini", "openai"]),
+            patch("escriba.assistant.ai_clients.GeminiClient.generate", side_effect=RuntimeError("uno")),
+            patch("escriba.assistant.ai_clients.OpenAICompatibleClient.generate", side_effect=RuntimeError("dos")),
         ):
             with pytest.raises(RuntimeError, match="dos"):
                 generate_text("p", "t")
@@ -556,8 +556,8 @@ class TestCancellation:
         ev = threading.Event()
         ev.set()
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post") as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post") as mock_post,
         ):
             with pytest.raises(CancelledByUser):
                 GeminiClient.generate("p", "t", cancel_event=ev)
@@ -573,8 +573,8 @@ class TestCancellation:
 
         lines = [_gemini_chunk("uno"), _gemini_chunk("dos"), _gemini_chunk("tres")]
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post", return_value=_sse_response(lines)) as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post", return_value=_sse_response(lines)) as mock_post,
         ):
             with pytest.raises(CancelledByUser):
                 GeminiClient.generate("p", "t", on_chunk=on_chunk, cancel_event=ev)
@@ -592,8 +592,8 @@ class TestCancellation:
             ev.set()
 
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post", return_value=err) as mock_post,
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post", return_value=err) as mock_post,
         ):
             with pytest.raises(CancelledByUser):
                 GeminiClient.generate("p", "t", on_retry=on_retry, cancel_event=ev, initial_delay=5)
@@ -610,17 +610,17 @@ class TestCancellation:
 
         resp.json.side_effect = fake_json
         with (
-            patch("ai_clients.ConfigManager.get_api_key", return_value="key"),
-            patch("ai_clients.requests.post", return_value=resp),
+            patch("escriba.assistant.ai_clients.ConfigManager.get_api_key", return_value="key"),
+            patch("escriba.assistant.ai_clients.requests.post", return_value=resp),
         ):
             with pytest.raises(CancelledByUser):
                 GeminiClient.generate("p", "t", cancel_event=ev)
 
     def test_no_fallback_after_cancel(self):
         with (
-            patch("ai_clients.provider_order", return_value=["gemini", "openai"]),
-            patch("ai_clients.GeminiClient.generate", side_effect=CancelledByUser()),
-            patch("ai_clients.OpenAICompatibleClient.generate") as mock_openai,
+            patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini", "openai"]),
+            patch("escriba.assistant.ai_clients.GeminiClient.generate", side_effect=CancelledByUser()),
+            patch("escriba.assistant.ai_clients.OpenAICompatibleClient.generate") as mock_openai,
         ):
             with pytest.raises(CancelledByUser):
                 generate_text("p", "t", cancel_event=threading.Event())
@@ -629,13 +629,13 @@ class TestCancellation:
 
 class TestIsReady:
     def test_ready_when_primary_configured(self):
-        with patch("ai_clients.provider_order", return_value=["gemini"]), \
-             patch("ai_clients.GeminiClient.is_configured", return_value=True):
+        with patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini"]), \
+             patch("escriba.assistant.ai_clients.GeminiClient.is_configured", return_value=True):
             assert is_ready()
 
     def test_not_ready_without_any_provider(self):
-        with patch("ai_clients.provider_order", return_value=["gemini"]), \
-             patch("ai_clients.GeminiClient.is_configured", return_value=False):
+        with patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini"]), \
+             patch("escriba.assistant.ai_clients.GeminiClient.is_configured", return_value=False):
             assert not is_ready()
 
 
@@ -659,7 +659,7 @@ class TestNeedsConfiguration:
 
 def test_iter_sse_data_preserves_utf8_accents():
     import io
-    from ai_clients import iter_sse_data
+    from escriba.assistant.ai_clients import iter_sse_data
 
     r = requests.Response()
     r.headers["content-type"] = "text/event-stream"
@@ -702,9 +702,9 @@ class TestPayloadsAndActionOverrides:
 
     def test_generate_text_sends_model_only_to_primary_on_fallback(self):
         with (
-            patch("ai_clients.provider_order", return_value=["gemini", "openai"]),
-            patch("ai_clients.GeminiClient.generate", side_effect=RuntimeError("fallo")) as mock_gem,
-            patch("ai_clients.OpenAICompatibleClient.generate", return_value="ok") as mock_oai,
+            patch("escriba.assistant.ai_clients.provider_order", return_value=["gemini", "openai"]),
+            patch("escriba.assistant.ai_clients.GeminiClient.generate", side_effect=RuntimeError("fallo")) as mock_gem,
+            patch("escriba.assistant.ai_clients.OpenAICompatibleClient.generate", return_value="ok") as mock_oai,
         ):
             res, prov = generate_text(
                 "p", "t", model="gemini-2.5-pro", temperature=0.2, history=[("u", "a")]

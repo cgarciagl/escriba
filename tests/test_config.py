@@ -2,13 +2,13 @@ import json
 
 import pytest
 
-from config import ConfigManager
+from escriba.core.config import ConfigManager
 
 
 class TestConfigManagerLoad:
     def test_load_creates_default_when_no_file(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         data = ConfigManager.load()
 
@@ -26,7 +26,7 @@ class TestConfigManagerLoad:
         config_file.write_text(
             json.dumps({"api_key": "abc123", "model": "gemini-2.5-flash", "autostart": False}), encoding="utf-8"
         )
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         data = ConfigManager.load()
 
@@ -35,7 +35,7 @@ class TestConfigManagerLoad:
     def test_load_handles_corrupted_file(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
         config_file.write_text("not valid json", encoding="utf-8")
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         data = ConfigManager.load()
 
@@ -48,7 +48,7 @@ class TestConfigManagerLoad:
 
     def test_cache_avoids_reload(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.load()
         config_file.write_text(
@@ -60,7 +60,7 @@ class TestConfigManagerLoad:
 
     def test_cache_reset_reloads(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.load()
         config_file.write_text(
@@ -75,7 +75,7 @@ class TestConfigManagerLoad:
 class TestConfigManagerSave:
     def test_save_persists_to_disk(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.save({"api_key": "saved", "autostart": True})
 
@@ -86,7 +86,7 @@ class TestConfigManagerSave:
 
     def test_save_updates_cache(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.save({"api_key": "cached", "autostart": False})
         assert ConfigManager._cache["api_key"] == "cached"
@@ -98,20 +98,20 @@ class TestConfigManagerGetSet:
         config_file.write_text(
             json.dumps({"api_key": "mykey", "autostart": False}), encoding="utf-8"
         )
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         assert ConfigManager.get("api_key") == "mykey"
 
     def test_get_returns_default_for_missing_key(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         result = ConfigManager.get("nonexistent", "default_val")
         assert result == "default_val"
 
     def test_set_updates_and_persists(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.set("api_key", "new_key")
 
@@ -123,7 +123,7 @@ class TestConfigManagerGetSet:
 
     def test_set_adds_new_key(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.set("custom_key", "custom_value")
 
@@ -131,7 +131,7 @@ class TestConfigManagerGetSet:
 
     def test_save_with_unicode(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.save({"api_key": "ñóü", "autostart": True})
 
@@ -142,20 +142,20 @@ class TestConfigManagerGetSet:
 class TestConfigManagerApiKey:
     def test_get_api_key_returns_empty_by_default(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         assert ConfigManager.get_api_key() == ""
 
     def test_get_api_key_after_set(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.set("api_key", "my-key-123")
         assert ConfigManager.get_api_key() == "my-key-123"
 
     def test_is_configured_false_when_no_key(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         assert ConfigManager.is_configured() is False
 
@@ -164,7 +164,7 @@ class TestConfigManagerApiKey:
         config_file.write_text(
             json.dumps({"api_key": "   ", "autostart": True}), encoding="utf-8"
         )
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         assert ConfigManager.is_configured() is False
 
@@ -173,7 +173,7 @@ class TestConfigManagerApiKey:
         config_file.write_text(
             json.dumps({"api_key": "abc", "autostart": True}), encoding="utf-8"
         )
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         assert ConfigManager.is_configured() is True
 
@@ -181,13 +181,13 @@ class TestConfigManagerApiKey:
 class TestConfigManagerModel:
     def test_get_model_default(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         assert ConfigManager.get_model() == "gemini-3.5-flash-lite"
 
     def test_set_and_get_model(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         ConfigManager.set_model("gemini-2.5-pro")
         assert ConfigManager.get_model() == "gemini-2.5-pro"
@@ -195,8 +195,8 @@ class TestConfigManagerModel:
 
 class TestApiKeyStorage:
     def test_plain_storage_when_dpapi_unavailable(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("config.CONFIG_FILE", str(tmp_path / "config.json"))
-        monkeypatch.setattr("config._dpapi_available", lambda: False)
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(tmp_path / "config.json"))
+        monkeypatch.setattr("escriba.core.config._dpapi_available", lambda: False)
 
         ConfigManager.set_api_key("  secreta  ")
 
@@ -205,10 +205,10 @@ class TestApiKeyStorage:
 
     def test_encrypted_storage_when_dpapi_available(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
-        monkeypatch.setattr("config._dpapi_available", lambda: True)
-        monkeypatch.setattr("config.encrypt_secret", lambda v: "ENC:" + v[::-1])
-        monkeypatch.setattr("config.decrypt_secret", lambda v: v[4:][::-1])
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config._dpapi_available", lambda: True)
+        monkeypatch.setattr("escriba.core.config.encrypt_secret", lambda v: "ENC:" + v[::-1])
+        monkeypatch.setattr("escriba.core.config.decrypt_secret", lambda v: v[4:][::-1])
 
         ConfigManager.set_api_key("secreta")
 
@@ -220,10 +220,10 @@ class TestApiKeyStorage:
     def test_plain_key_is_migrated_to_encrypted(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
         config_file.write_text(json.dumps({"api_key": "vieja"}), encoding="utf-8")
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
-        monkeypatch.setattr("config._dpapi_available", lambda: True)
-        monkeypatch.setattr("config.encrypt_secret", lambda v: "ENC:" + v)
-        monkeypatch.setattr("config.decrypt_secret", lambda v: v[4:])
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config._dpapi_available", lambda: True)
+        monkeypatch.setattr("escriba.core.config.encrypt_secret", lambda v: "ENC:" + v)
+        monkeypatch.setattr("escriba.core.config.decrypt_secret", lambda v: v[4:])
 
         assert ConfigManager.get_api_key() == "vieja"
 
@@ -234,12 +234,12 @@ class TestApiKeyStorage:
     def test_undecryptable_key_returns_empty(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
         config_file.write_text(json.dumps({"api_key": "", "api_key_enc": "basura"}), encoding="utf-8")
-        monkeypatch.setattr("config.CONFIG_FILE", str(config_file))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         def boom(_):
             raise OSError("no")
 
-        monkeypatch.setattr("config.decrypt_secret", boom)
+        monkeypatch.setattr("escriba.core.config.decrypt_secret", boom)
         assert ConfigManager.get_api_key() == ""
 
 
@@ -249,8 +249,8 @@ class TestLegacyMigration:
         legacy.parent.mkdir()
         legacy.write_text(json.dumps({"api_key": "x", "model": "m", "autostart": True}), encoding="utf-8")
         new = tmp_path / "appdata" / "Escriba" / "config.json"
-        monkeypatch.setattr("config.CONFIG_FILE", str(new))
-        monkeypatch.setattr("config.LEGACY_CONFIG_FILE", str(legacy))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(new))
+        monkeypatch.setattr("escriba.core.config.LEGACY_CONFIG_FILE", str(legacy))
 
         data = ConfigManager.load()
 
@@ -262,11 +262,11 @@ class TestKeychainSecrets:
     @pytest.fixture
     def keychain(self, tmp_path, monkeypatch):
         store = {}
-        monkeypatch.setattr("config.CONFIG_FILE", str(tmp_path / "config.json"))
-        monkeypatch.setattr("config._keychain_available", lambda: True)
-        monkeypatch.setattr("config._dpapi_available", lambda: False)
-        monkeypatch.setattr("config.keychain_get", lambda n: store.get(n, ""))
-        monkeypatch.setattr("config.keychain_set", lambda n, v: store.__setitem__(n, v))
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(tmp_path / "config.json"))
+        monkeypatch.setattr("escriba.core.config._keychain_available", lambda: True)
+        monkeypatch.setattr("escriba.core.config._dpapi_available", lambda: False)
+        monkeypatch.setattr("escriba.core.config.keychain_get", lambda n: store.get(n, ""))
+        monkeypatch.setattr("escriba.core.config.keychain_set", lambda n, v: store.__setitem__(n, v))
         return store
 
     def test_secret_goes_to_keychain_not_file(self, keychain, tmp_path):
@@ -303,7 +303,7 @@ class TestLanguageConfig:
         assert ConfigManager.get_language() == "es"
 
     def test_tr_switches_between_es_and_en(self):
-        from config import tr
+        from escriba.core.config import tr
 
         ConfigManager.set_language("es")
         assert tr("tray.config") == "⚙️  Configuración"
@@ -311,16 +311,16 @@ class TestLanguageConfig:
         assert tr("tray.config") == "⚙️  Settings"
 
     def test_detect_system_language_from_locale(self, monkeypatch):
-        import config as cfg
+        from escriba.core import config as cfg
 
-        monkeypatch.setattr("config.sys.platform", "linux")
-        monkeypatch.setattr("config.locale.getlocale", lambda: ("en_US", "UTF-8"))
+        monkeypatch.setattr("escriba.core.config.sys.platform", "linux")
+        monkeypatch.setattr("escriba.core.config.locale.getlocale", lambda: ("en_US", "UTF-8"))
         assert cfg.detect_system_language() == "en"
 
-        monkeypatch.setattr("config.locale.getlocale", lambda: ("es_MX", "UTF-8"))
+        monkeypatch.setattr("escriba.core.config.locale.getlocale", lambda: ("es_MX", "UTF-8"))
         assert cfg.detect_system_language() == "es"
 
-        monkeypatch.setattr("config.locale.getlocale", lambda: ("fr_FR", "UTF-8"))
+        monkeypatch.setattr("escriba.core.config.locale.getlocale", lambda: ("fr_FR", "UTF-8"))
         monkeypatch.delenv("LC_ALL", raising=False)
         monkeypatch.delenv("LC_MESSAGES", raising=False)
         monkeypatch.delenv("LANG", raising=False)

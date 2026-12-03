@@ -4,7 +4,7 @@ import sys
 import types
 from unittest.mock import MagicMock
 
-import linux_platform
+from escriba.plataforma import linux as linux_platform
 
 
 class TestToPynput:

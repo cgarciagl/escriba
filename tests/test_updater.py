@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import updater
-from updater import (
+from escriba.core import updater
+from escriba.core.updater import (
     ReleaseInfo,
     UpdateCancelled,
     apply_update_and_restart,
@@ -95,7 +95,7 @@ class TestCheckForUpdate:
         mock_resp.raise_for_status.return_value = None
 
         with (
-            patch("updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
             patch.object(updater.ConfigManager, "set") as mock_set,
         ):
             info, err = check_for_update()
@@ -120,7 +120,7 @@ class TestCheckForUpdate:
         mock_resp.raise_for_status.return_value = None
 
         with (
-            patch("updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
             patch.object(updater.ConfigManager, "set"),
         ):
             info, err = check_for_update()
@@ -135,7 +135,7 @@ class TestCheckForUpdate:
         mock_resp.raise_for_status.return_value = None
 
         with (
-            patch("updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
             patch.object(updater.ConfigManager, "set"),
         ):
             info, err = check_for_update()
@@ -144,7 +144,7 @@ class TestCheckForUpdate:
         assert err is None
 
     def test_returns_error_on_network_failure(self):
-        with patch("updater.requests.get", side_effect=OSError("sin red")):
+        with patch("escriba.core.updater.requests.get", side_effect=OSError("sin red")):
             info, err = check_for_update()
 
         assert info is None
@@ -183,9 +183,9 @@ class TestDownloadAndPrepare:
 
         progress = []
         with (
-            patch("updater.sys.platform", "linux"),
-            patch("updater.requests.get", return_value=mock_resp),
-            patch("updater.tempfile.mkdtemp", return_value=str(tmp_path)),
+            patch("escriba.core.updater.sys.platform", "linux"),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.tempfile.mkdtemp", return_value=str(tmp_path)),
         ):
             target = download_and_prepare(info, on_progress=progress.append)
 
@@ -213,9 +213,9 @@ class TestDownloadAndPrepare:
         mock_resp.raise_for_status.return_value = None
 
         with (
-            patch("updater.sys.platform", "linux"),
-            patch("updater.requests.get", return_value=mock_resp),
-            patch("updater.tempfile.mkdtemp", return_value=str(tmp_path / "stage")),
+            patch("escriba.core.updater.sys.platform", "linux"),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.tempfile.mkdtemp", return_value=str(tmp_path / "stage")),
         ):
             os.makedirs(tmp_path / "stage", exist_ok=True)
             with pytest.raises(RuntimeError, match="SHA-256"):
@@ -241,8 +241,8 @@ class TestDownloadAndPrepare:
         mock_resp.raise_for_status.return_value = None
 
         with (
-            patch("updater.requests.get", return_value=mock_resp),
-            patch("updater.tempfile.mkdtemp", return_value=str(tmp_path / "stage")),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.tempfile.mkdtemp", return_value=str(tmp_path / "stage")),
         ):
             os.makedirs(tmp_path / "stage", exist_ok=True)
             with pytest.raises(UpdateCancelled):
@@ -257,9 +257,9 @@ class TestApplyUpdateAndRestart:
         on_quit = MagicMock()
 
         with (
-            patch("updater.sys.platform", "linux"),
-            patch("updater.sys.executable", "/opt/escriba/Escriba"),
-            patch("updater.subprocess.Popen") as mock_popen,
+            patch("escriba.core.updater.sys.platform", "linux"),
+            patch("escriba.core.updater.sys.executable", "/opt/escriba/Escriba"),
+            patch("escriba.core.updater.subprocess.Popen") as mock_popen,
         ):
             apply_update_and_restart(str(new_bin), on_quit)
 
@@ -295,9 +295,9 @@ class TestApplyUpdateAndRestart:
         on_quit = MagicMock()
 
         with (
-            patch("updater.sys.platform", "win32"),
-            patch("updater.sys.executable", r"C:\Apps\Escriba.exe"),
-            patch("updater.subprocess.Popen") as mock_popen,
+            patch("escriba.core.updater.sys.platform", "win32"),
+            patch("escriba.core.updater.sys.executable", r"C:\Apps\Escriba.exe"),
+            patch("escriba.core.updater.subprocess.Popen") as mock_popen,
         ):
             apply_update_and_restart(str(new_exe), on_quit)
 
@@ -323,9 +323,9 @@ class TestApplyUpdateAndRestart:
         on_quit = MagicMock()
 
         with (
-            patch("updater.sys.platform", "darwin"),
-            patch("updater.sys.executable", str(cur_exe)),
-            patch("updater.subprocess.Popen") as mock_popen,
+            patch("escriba.core.updater.sys.platform", "darwin"),
+            patch("escriba.core.updater.sys.executable", str(cur_exe)),
+            patch("escriba.core.updater.subprocess.Popen") as mock_popen,
         ):
             apply_update_and_restart(str(new_app), on_quit)
 
@@ -379,7 +379,7 @@ class TestSha256Required:
         mock_resp.json.return_value = payload
         mock_resp.raise_for_status.return_value = None
         with (
-            patch("updater.requests.get", return_value=mock_resp),
+            patch("escriba.core.updater.requests.get", return_value=mock_resp),
             patch.object(updater.ConfigManager, "set"),
         ):
             info, err = check_for_update()
@@ -390,15 +390,15 @@ class TestSha256Required:
         assert info.html_url
 
     def test_can_auto_install_requires_sha256(self):
-        with patch("updater.can_self_update", return_value=True):
+        with patch("escriba.core.updater.can_self_update", return_value=True):
             assert can_auto_install(self._info("ab" * 32)) is True
             assert can_auto_install(self._info("")) is False
             assert can_auto_install(None) is False
-        with patch("updater.can_self_update", return_value=False):
+        with patch("escriba.core.updater.can_self_update", return_value=False):
             assert can_auto_install(self._info("ab" * 32)) is False
 
     def test_download_refuses_without_sha256(self):
-        with patch("updater.requests.get") as mock_get:
+        with patch("escriba.core.updater.requests.get") as mock_get:
             with pytest.raises(RuntimeError):
                 download_and_prepare(self._info(""))
         mock_get.assert_not_called()

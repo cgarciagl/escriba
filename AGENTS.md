@@ -8,15 +8,15 @@
 2. **Lanzador universal** (`launcher_hotkey`, por defecto `Alt+Space`): búsqueda difusa de apps instaladas y portables, carpetas favoritas, historial de portapapeles (`cb`), calculadora, conversores (unidades, colores, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), comandos del sistema e IA instantánea (`?`, `cmd`, `tr`, `clip`).
 3. **Captura y editor de pantalla** (`capture_hotkey`, por defecto `Alt+PrintScreen`): captura de región con barra rápida y editor de anotaciones estilo Greenshot (flechas, figuras, pasos numerados, texto, desenfoque, recorte, copia o guardado), además de poder abrir el editor vacío desde la bandeja.
 
-- **Versión:** `APP_VERSION` en `constants.py` (fuente única de verdad; actualmente `1.5.6`)
-- **Plataformas:** Windows (`ctypes.windll`, `winreg`, `RegisterHotKey`), macOS (`pynput`, PyObjC) y Linux X11/Wayland (`pynput`, `xdotool`, `xclip`, respaldo `wtype`/`wl-copy`/`wl-paste`). Todo lo dependiente del sistema pasa por `plataforma.py`.
+- **Versión:** `APP_VERSION` en `src/escriba/core/constants.py` (fuente única de verdad; actualmente `1.5.6`)
+- **Plataformas:** Windows (`ctypes.windll`, `winreg`, `RegisterHotKey`), macOS (`pynput`, PyObjC) y Linux X11/Wayland (`pynput`, `xdotool`, `xclip`, respaldo `wtype`/`wl-copy`/`wl-paste`). Todo lo dependiente del sistema pasa por el paquete `escriba.plataforma`.
 - **Atajos globales:** Configurables desde Configuración (`hotkey`, `repeat_hotkey`, `launcher_hotkey`, `capture_hotkey`).
 
 ---
 
 ## Después de cada modificación a cualquier archivo del proyecto
 
-Cada vez que modifiques cualquier archivo del proyecto (`escriba.py`, `Escriba.spec`, módulos, etc.), ejecuta los siguientes pasos **en orden**:
+Cada vez que modifiques cualquier archivo del proyecto (`src/escriba/**`, `Escriba.spec`, etc.), ejecuta los siguientes pasos **en orden**:
 
 ### 1. Cerrar el EXE si está corriendo
 
@@ -60,36 +60,44 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 
 | Archivo | Responsabilidad |
 |---|---|
-| `escriba.py` | Punto de entrada (`main()` con guardia de instancia única). Clase `EscribaApp` que orquesta los módulos (`app_modules.py`), aviso Wayland, tray y ventanas. |
-| `app_modules.py` | Controladores de ciclo de vida explícito por módulo (`TextAssistantModule`, `LauncherModule`, `CaptureModule`) y `UpdateController`, con activación/desactivación en caliente de hotkeys y tareas en segundo plano. |
-| `constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`; re-exporta `i18n.py`). |
-| `i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
-| `actions.py` | Carga/valida `actions.json` (soporta `mode`, `apps`, `temperature`, `model`, `strip_markdown`, `auto_replace`), variables `{app}`/`{clipboard}`/`{lang}`/`{date}`/`{time}`/`{datetime}`/`{input:...}`, `add_custom_action`, `action_matches_app`, `strip_code_fences`, `export_actions`/`import_actions`. |
-| `history.py` | `History` (últimas respuestas de IA en memoria con persistencia opcional en `history.json` `0600`) y `ClipboardHistory` (historial de portapapeles en memoria para el lanzador). |
-| `config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows) o Llavero (macOS); helper bilingüe `tr()`. |
-| `ai_clients.py` | `GeminiClient`, `OpenAICompatibleClient` (streaming, system instruction, temperatura, modelo por acción, historial multi-turno, reintentos) y `generate_text()`. |
-| `plataforma.py` | Fachada única de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`; re-exporta `platform_clipboard`, `platform_apps` y `platform_screen`. |
-| `platform_clipboard.py` | Submódulo de plataforma: conversión `markdown_to_html`, portapapeles enriquecido (`copy_rich_text`, `CF_HTML` Windows) e imágenes (`copy_image_to_clipboard`, `get_clipboard_image`). |
-| `platform_apps.py` | Submódulo de plataforma: descubrimiento de apps instaladas (Windows/macOS/Linux), `launch_app`, `open_folder` y `run_system_command`. |
-| `platform_screen.py` | Submódulo de plataforma: `virtual_screen_geometry` y `capture_screen` (multi-monitor / Windows / macOS / Linux). |
-| `hotkey.py` | (Windows) `HotkeyManager` configurable via `RegisterHotKey` con `hotkey_id`. Helpers `send_ctrl_c`, `send_ctrl_v`. |
-| `macos.py` | (macOS) atajo con `pynput`, `⌘C/⌘V` con Quartz, app activa y `get_foreground_app_name` con `NSWorkspace`, `StartupManager` (LaunchAgent) y Llavero (`security -i`). |
-| `linux_platform.py` | (Linux X11/Wayland) atajo con `pynput`, `xdotool`, `xclip`, detección Wayland (`is_wayland`/`has_wayland_tools`), portapapeles `wl-copy`/`wl-paste`, foco/app en Hyprland/Sway y respaldo `wtype`, más arranque `.desktop`. |
-| `updater.py` | Auto-actualización contra GitHub Releases (`ReleaseInfo` con `release_notes`, verificación SHA-256 obligatoria para auto-instalación, descarga segura y extracción verificada). |
-| `ui_windows.py` | Fachada que reexporta las ventanas de la UI (`ui_common`, `ui_menu`, `ui_launcher`, `ui_result`, `ui_config`, `ui_capture`, `ui_editor`). |
-| `ui_common.py` | Paleta `_FM_*`, estilos ttk `Escriba.*`, DPI awareness, `TooltipNotification`, `ThinkingWindow`, `SplashBanner`, `AboutWindow`, `UpdateDialog`. |
-| `launcher_core.py` | Lógica pura del lanzador universal (sin Tk): comandos del sistema, búsqueda difusa y ranking, calculadora, conversores (unidades, color, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), parsers de IA/web/portapapeles, caché y carpetas favoritas. |
-| `capture_engine.py` | Motor gráfico puro sobre Pillow (sin Tk): paleta/herramientas, iconos vectoriales antialiaseados, geometría (`annotation_bbox`, `hit_test_annotation`, `move_annotation`) y render de anotaciones (`render_annotated_image`). |
-| `ui_menu.py` | `FloatingMenu`: paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}` (re-exporta `ui_launcher.py` y `launcher_core.py` por compatibilidad). |
-| `ui_launcher.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. |
-| `ui_capture.py` | `save_image_dialog`, `ScreenCaptureOverlay` (selección de región) y `CaptureQuickBar` (acciones rápidas post-captura; re-exporta `capture_engine.py` por compatibilidad). |
-| `ui_editor.py` | `ImageEditorWindow`: editor de anotaciones estilo Greenshot (flechas, figuras, pasos, texto, desenfoque, recorte, deshacer/rehacer, zoom, copiar/guardar). |
-| `ui_result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
-| `ui_config.py` | `ConfigWindow` (ventana contenedora, pestañas Gemini / Alternativo / General, validación de conflictos `resolve_hotkey_conflicts` y guardado atómico). |
-| `ui_config_actions.py` | `ActionsTabMixin`: pestaña y editor visual de acciones de IA (lista, formulario con `apps`, importar/exportar, abrir/restablecer `actions.json`). |
-| `ui_config_dialogs.py` | `LauncherDialogsMixin`: diálogos secundarios de gestión de apps portables/personalizadas y carpetas favoritas del lanzador. |
-| `tray.py` | `TrayIconManager` — ícono, menú (lanzador, captura, editor de imágenes, historial, configuración) y tooltip dinámico en la bandeja del sistema via `pystray`. |
-| `startup.py` | (Windows) `StartupManager` — registro/desregistro en `HKCU\...\Run` para auto-inicio. |
+| `src/escriba/__main__.py` | Punto de entrada (script de PyInstaller y `python src/escriba`): ajusta `sys.path` si se ejecuta como script y llama a `escriba.app.main()`. |
+| `src/escriba/app.py` | `main()` con guardia de instancia única y clase `EscribaApp` que orquesta los módulos (`app_modules.py`), aviso Wayland, tray y ventanas. |
+| `src/escriba/app_modules.py` | Controladores de ciclo de vida explícito por módulo (`TextAssistantModule`, `LauncherModule`, `CaptureModule`) y `UpdateController`, con activación/desactivación en caliente de hotkeys y tareas en segundo plano. |
+| **`core/`** | **Núcleo sin UI** |
+| `src/escriba/core/constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas `BASE_DIR`/`RESOURCE_DIR`/`MAIN_SCRIPT`, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`; re-exporta `i18n`). |
+| `src/escriba/core/i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
+| `src/escriba/core/config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows) o Llavero (macOS); helper bilingüe `tr()`. |
+| `src/escriba/core/history.py` | `History` (últimas respuestas de IA en memoria con persistencia opcional en `history.json` `0600`) y `ClipboardHistory` (historial de portapapeles en memoria para el lanzador). |
+| `src/escriba/core/updater.py` | Auto-actualización contra GitHub Releases (`ReleaseInfo` con `release_notes`, verificación SHA-256 obligatoria para auto-instalación, descarga segura y extracción verificada). |
+| **`plataforma/`** | **Todo lo dependiente del sistema operativo** |
+| `src/escriba/plataforma/__init__.py` | Fachada única de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`; re-exporta `clipboard`, `apps` y `screen`. |
+| `src/escriba/plataforma/clipboard.py` | Submódulo de plataforma: conversión `markdown_to_html`, portapapeles enriquecido (`copy_rich_text`, `CF_HTML` Windows) e imágenes (`copy_image_to_clipboard`, `get_clipboard_image`). |
+| `src/escriba/plataforma/apps.py` | Submódulo de plataforma: descubrimiento de apps instaladas (Windows/macOS/Linux), `launch_app`, `open_folder` y `run_system_command`. |
+| `src/escriba/plataforma/screen.py` | Submódulo de plataforma: `virtual_screen_geometry` y `capture_screen` (multi-monitor / Windows / macOS / Linux). |
+| `src/escriba/plataforma/hotkey.py` | (Windows) `HotkeyManager` configurable via `RegisterHotKey` con `hotkey_id`. Helpers `send_ctrl_c`, `send_ctrl_v`. |
+| `src/escriba/plataforma/startup.py` | (Windows) `StartupManager` — registro/desregistro en `HKCU\...\Run` para auto-inicio. |
+| `src/escriba/plataforma/macos.py` | (macOS) atajo con `pynput`, `⌘C/⌘V` con Quartz, app activa y `get_foreground_app_name` con `NSWorkspace`, `StartupManager` (LaunchAgent) y Llavero (`security -i`). |
+| `src/escriba/plataforma/linux.py` | (Linux X11/Wayland) atajo con `pynput`, `xdotool`, `xclip`, detección Wayland (`is_wayland`/`has_wayland_tools`), portapapeles `wl-copy`/`wl-paste`, foco/app en Hyprland/Sway y respaldo `wtype`, más arranque `.desktop`. |
+| **`assistant/`** | **Pilar 1: asistente de texto con IA** |
+| `src/escriba/assistant/actions.py` | Carga/valida `actions.json` (soporta `mode`, `apps`, `temperature`, `model`, `strip_markdown`, `auto_replace`), variables `{app}`/`{clipboard}`/`{lang}`/`{date}`/`{time}`/`{datetime}`/`{input:...}`, `add_custom_action`, `action_matches_app`, `strip_code_fences`, `export_actions`/`import_actions`. |
+| `src/escriba/assistant/ai_clients.py` | `GeminiClient`, `OpenAICompatibleClient` (streaming, system instruction, temperatura, modelo por acción, historial multi-turno, reintentos) y `generate_text()`. |
+| `src/escriba/assistant/menu.py` | `FloatingMenu`: paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}` (re-exporta `launcher.window` y `launcher.core` por compatibilidad). |
+| `src/escriba/assistant/result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
+| **`launcher/`** | **Pilar 2: lanzador universal** |
+| `src/escriba/launcher/core.py` | Lógica pura del lanzador universal (sin Tk): comandos del sistema, búsqueda difusa y ranking, calculadora, conversores (unidades, color, zonas horarias), utilidades (contraseñas, UUID, hash, Base64), parsers de IA/web/portapapeles, caché y carpetas favoritas. |
+| `src/escriba/launcher/window.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. |
+| **`capture/`** | **Pilar 3: captura y editor de pantalla** |
+| `src/escriba/capture/engine.py` | Motor gráfico puro sobre Pillow (sin Tk): paleta/herramientas, iconos vectoriales antialiaseados, geometría (`annotation_bbox`, `hit_test_annotation`, `move_annotation`) y render de anotaciones (`render_annotated_image`). |
+| `src/escriba/capture/overlay.py` | `save_image_dialog`, `ScreenCaptureOverlay` (selección de región) y `CaptureQuickBar` (acciones rápidas post-captura; re-exporta `capture.engine` por compatibilidad). |
+| `src/escriba/capture/editor.py` | `ImageEditorWindow`: editor de anotaciones estilo Greenshot (flechas, figuras, pasos, texto, desenfoque, recorte, deshacer/rehacer, zoom, copiar/guardar). |
+| **`ui/`** | **UI compartida** |
+| `src/escriba/ui/windows.py` | Fachada que reexporta las ventanas de la UI (`ui.common`, `ui.settings`, `assistant.menu`, `assistant.result`, `launcher.window`, `capture.overlay`, `capture.editor`). |
+| `src/escriba/ui/common.py` | Paleta `_FM_*`, estilos ttk `Escriba.*`, DPI awareness, `TooltipNotification`, `ThinkingWindow`, `SplashBanner`, `AboutWindow`, `UpdateDialog`. |
+| `src/escriba/ui/settings.py` | `ConfigWindow` (ventana contenedora, pestañas Gemini / Alternativo / General, validación de conflictos `resolve_hotkey_conflicts` y guardado atómico). |
+| `src/escriba/ui/settings_actions.py` | `ActionsTabMixin`: pestaña y editor visual de acciones de IA (lista, formulario con `apps`, importar/exportar, abrir/restablecer `actions.json`). |
+| `src/escriba/ui/settings_dialogs.py` | `LauncherDialogsMixin`: diálogos secundarios de gestión de apps portables/personalizadas y carpetas favoritas del lanzador. |
+| `src/escriba/ui/tray.py` | `TrayIconManager` — ícono, menú (lanzador, captura, editor de imágenes, historial, configuración) y tooltip dinámico en la bandeja del sistema via `pystray`. |
+| `assets/` | Recursos gráficos (`escriba.ico`, `escriba_logo.png`); PyInstaller los copia a la raíz del bundle (`RESOURCE_DIR`). |
 | `Escriba.spec` | Configuración PyInstaller. Windows: `dist\Escriba.exe`, macOS: `dist/Escriba.app`, Linux: `dist/Escriba`. |
 
 ### Flujo principal
@@ -111,8 +119,11 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 
 ## Reglas generales del proyecto
 
-- El punto de entrada principal es `escriba.py` (orquestando los módulos existentes en el repositorio). No crear archivos Python adicionales salvo que el usuario lo pida. Si se agrega uno, incluirlo en `hiddenimports` de `Escriba.spec`.
-- La compilación siempre usa `Escriba.spec` (no `pyinstaller escriba.py` directo).
+- Todo el código de la app vive en el paquete `escriba` dentro de `src/`, organizado por subpaquetes (`core`, `plataforma`, `assistant`, `launcher`, `capture`, `ui`). El punto de entrada es `src/escriba/__main__.py` (que llama a `escriba.app.main()`); en desarrollo se ejecuta con `python src/escriba`.
+- Los imports internos son siempre absolutos (`from escriba.core.config import tr`), nunca relativos ni por nombre suelto. Los tests y `tools/` añaden `src` a `sys.path` (también `pythonpath = ["src"]` en `pyproject.toml`), y los objetivos de `patch`/`monkeypatch` usan la ruta completa (`"escriba.assistant.ai_clients.requests.post"`).
+- No crear archivos Python adicionales salvo que el usuario lo pida. Si se agrega uno, ubicarlo en el subpaquete que corresponda e incluirlo en `hiddenimports` de `Escriba.spec` (con su nombre completo, p. ej. `escriba.core.nuevo`).
+- Los recursos gráficos (`escriba.ico`, `escriba_logo.png`) viven en `assets/`.
+- La compilación siempre usa `Escriba.spec` (no `pyinstaller src/escriba/__main__.py` directo: el spec fija `pathex`, `hiddenimports` y `assets/`).
 - El EXE compilado queda en `dist\Escriba.exe`.
 - No modificar `config.json` — es generado en tiempo de ejecución (en `%APPDATA%\\Escriba`).
 - Verificar antes de cerrar con `ruff check .` y `python -m pytest -q`.
@@ -120,16 +131,16 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 - La CI (`.github/workflows/tests.yml`) ejecuta `ruff check .`, `pytest`, compila `Escriba.exe`, `Escriba.app` y el binario Linux, comprueba que arrancan y los publica como artefactos.
 - Los tests deben poder correr fuera de Windows (`tests/conftest.py` simula `winreg`, `ctypes.windll`, etc.): `python -m pytest -q` y `ruff check .`.
 - Stack: `ttkbootstrap`, `pystray`, `Pillow`, `pyperclip`, `ctypes`, `requests`, `keyboard` (solo Windows), `pynput` y `pyobjc-framework-Cocoa/Quartz` (solo macOS, con marcadores en `requirements.txt`). No agregar dependencias sin confirmar con el usuario.
-- No usar `ctypes.windll`, `winreg` ni APIs de PyObjC fuera de `hotkey.py`, `startup.py`, `config.py` (DPAPI), `plataforma.py`, `platform_*.py` y `macos.py`: el resto del código debe pasar por `plataforma.py`.
+- No usar `ctypes.windll`, `winreg` ni APIs de PyObjC fuera del paquete `escriba/plataforma/` y de `escriba/core/config.py` (DPAPI): el resto del código debe pasar por `escriba.plataforma`.
 - En macOS, `NSApplication` debe crearse **después** del root de Tk (`init_app()` va tras `tb.Window`) y `pystray` usa `run_detached()` en el hilo principal.
-- Fuentes: usar `UI_FONT`, `MONO_FONT`, `EMOJI_FONT` de `ui_common.py` (Segoe UI no existe en macOS).
-- La UI usa `ttkbootstrap` con tema "vapor" como base, pero los colores salen de la paleta `_FM_*` de `ui_common.py`. Para botones secundarios, campos, combos, pestañas y scrollbars usar los estilos `Escriba.*` (no `bootstyle="secondary"`/`info`/`danger`, que el tema pinta de rosa/morado/cian). El único `bootstyle` permitido es `warning` (ámbar) para la acción principal y los indicadores de casillas.
+- Fuentes: usar `UI_FONT`, `MONO_FONT`, `EMOJI_FONT` de `escriba/ui/common.py` (Segoe UI no existe en macOS).
+- La UI usa `ttkbootstrap` con tema "vapor" como base, pero los colores salen de la paleta `_FM_*` de `escriba/ui/common.py`. Para botones secundarios, campos, combos, pestañas y scrollbars usar los estilos `Escriba.*` (no `bootstyle="secondary"`/`info`/`danger`, que el tema pinta de rosa/morado/cian). El único `bootstyle` permitido es `warning` (ámbar) para la acción principal y los indicadores de casillas.
 - Tamaños en píxeles: pasar por `scaled()`/`center_window()` para respetar el escalado de pantalla.
 - Cambios visuales: revisar las capturas de `tools/capturas.py` en ambos idiomas (`--lang es` y `--lang en`, o artefacto "capturas" de la CI) antes de dar el trabajo por terminado para confirmar que ningún texto se recorte, y actualizar `docs/capturas/` + `README.es.md` (español) y `docs/capturas/en/` + `README.md` (inglés) si cambió lo que muestran.
 - Los hilos secundarios usan `app.schedule()` para actualizar la UI en el hilo principal de Tk.
 - **Soporte bilingüe obligatorio (español e inglés):** los nombres de variables, comentarios y docstrings del código se mantienen en español, pero **toda nueva funcionalidad o modificación visible debe funcionar en ambos idiomas**:
-  - Todo texto de la UI, bandeja, menús o notificaciones debe usar `tr(...)` (`config.py`) y agregarse tanto en `TRANSLATIONS["es"]` como en `TRANSLATIONS["en"]` (`i18n.py`) con las mismas claves y placeholders.
-  - Si se añaden o modifican acciones predeterminadas, actualizar tanto `AI_ACTIONS` (español) como `AI_ACTIONS_EN` (inglés) en `constants.py` (usando `"preserve_target_language": True` solo en acciones de traducción explícita).
+  - Todo texto de la UI, bandeja, menús o notificaciones debe usar `tr(...)` (`escriba/core/config.py`) y agregarse tanto en `TRANSLATIONS["es"]` como en `TRANSLATIONS["en"]` (`escriba/core/i18n.py`) con las mismas claves y placeholders.
+  - Si se añaden o modifican acciones predeterminadas, actualizar tanto `AI_ACTIONS` (español) como `AI_ACTIONS_EN` (inglés) en `escriba/core/constants.py` (usando `"preserve_target_language": True` solo en acciones de traducción explícita).
   - Toda invocación a `generate_text()` debe respetar `apply_language` para que la IA responda siempre en el idioma seleccionado por el usuario.
   - Si se documentan nuevas funcionalidades o cambios de uso, actualizar tanto `README.md` (inglés, por defecto) como `README.es.md` (español).
 
@@ -237,40 +248,51 @@ Al subir un tag con prefijo `v*` (por ejemplo `git tag v0.0.6 && git push origin
 
 ```text
 escriba/
-├── escriba.py          # Orquestador principal: módulos, tray y ciclo de vida
-├── app_modules.py      # Controladores de ciclo de vida de módulos y actualizaciones
-├── Escriba.spec        # Especificación PyInstaller (Windows .exe, macOS .app, Linux)
-├── constants.py        # Versión, rutas base, modelos y acciones predeterminadas
-├── i18n.py             # Internacionalización, diccionario bilingüe TRANSLATIONS y translate()
-├── config.py           # ConfigManager (thread-safe, escritura atómica, DPAPI/Llavero)
-├── actions.py          # Validación, guardado, filtrado y variables de actions.json
-├── history.py          # Historial de respuestas IA y de portapapeles en memoria
-├── ai_clients.py       # GeminiClient, OpenAICompatibleClient, SSE streaming y reintentos
-├── plataforma.py       # Fachada única de plataforma Windows / macOS / Linux
-├── platform_clipboard.py # Portapapeles enriquecido (HTML) e imágenes
-├── platform_apps.py    # Descubrimiento/lanzamiento de apps, carpetas y comandos
-├── platform_screen.py  # Geometría virtual y captura de pantalla multi-monitor
-├── hotkey.py           # Windows: RegisterHotKey configurable y helpers de teclado
-├── startup.py          # Windows: arranque automático en Registro HKCU
-├── macos.py            # macOS: pynput, Quartz, NSWorkspace, LaunchAgent y Llavero
-├── linux_platform.py   # Linux (X11/Wayland): pynput, xdotool, wl-clipboard y autostart .desktop
-├── updater.py          # Auto-actualización verificada (SHA-256) desde GitHub Releases
-├── tray.py             # Ícono y menú dinámico en bandeja / barra de menús
-├── ui_windows.py       # Fachada de módulos de interfaz
-├── ui_common.py        # Paleta oscura, estilos ttk, DPI awareness y notificaciones
-├── launcher_core.py    # Lógica pura del lanzador (scoring, calculadora, conversores, caché)
-├── capture_engine.py   # Motor gráfico Pillow: iconos vectoriales, geometría y anotaciones
-├── ui_menu.py          # Paleta de comandos IA (FloatingMenu)
-├── ui_launcher.py      # Interfaz del lanzador universal (LauncherWindow)
-├── ui_capture.py       # Captura de pantalla (ScreenCaptureOverlay) y barra rápida
-├── ui_editor.py        # Editor de anotaciones de imágenes (ImageEditorWindow)
-├── ui_result.py        # Ventana de resultados: streaming, diff, Markdown y ajuste
-├── ui_config.py        # Configuración por pestañas, validación y guardado atómico
-├── ui_config_actions.py # Editor visual de acciones IA (ActionsTabMixin)
-├── ui_config_dialogs.py # Diálogos de apps portables y carpetas favoritas (LauncherDialogsMixin)
-├── tests/              # Suite automatizada con pytest (lógica + Tk)
+├── src/escriba/                 # Paquete principal de la app
+│   ├── __main__.py              # Punto de entrada (PyInstaller y `python src/escriba`)
+│   ├── app.py                   # EscribaApp + main(): módulos, tray y ciclo de vida
+│   ├── app_modules.py           # Controladores de ciclo de vida de módulos y actualizaciones
+│   ├── core/                    # Núcleo sin UI
+│   │   ├── constants.py         # Versión, rutas base, modelos y acciones predeterminadas
+│   │   ├── i18n.py              # Diccionario bilingüe TRANSLATIONS y translate()
+│   │   ├── config.py            # ConfigManager (thread-safe, escritura atómica, DPAPI/Llavero)
+│   │   ├── history.py           # Historial de respuestas IA y de portapapeles
+│   │   └── updater.py           # Auto-actualización verificada (SHA-256) desde GitHub Releases
+│   ├── plataforma/              # Capa de sistema operativo
+│   │   ├── __init__.py          # Fachada única Windows / macOS / Linux
+│   │   ├── clipboard.py         # Portapapeles enriquecido (HTML) e imágenes
+│   │   ├── apps.py              # Descubrimiento/lanzamiento de apps, carpetas y comandos
+│   │   ├── screen.py            # Geometría virtual y captura multi-monitor
+│   │   ├── hotkey.py            # Windows: RegisterHotKey y helpers de teclado
+│   │   ├── startup.py           # Windows: arranque automático en Registro HKCU
+│   │   ├── macos.py             # macOS: pynput, Quartz, NSWorkspace, LaunchAgent y Llavero
+│   │   └── linux.py             # Linux (X11/Wayland): pynput, xdotool, wl-clipboard, .desktop
+│   ├── assistant/               # Pilar 1: asistente de texto con IA
+│   │   ├── actions.py           # Validación, guardado, filtrado y variables de actions.json
+│   │   ├── ai_clients.py        # GeminiClient, OpenAICompatibleClient, streaming y reintentos
+│   │   ├── menu.py              # Paleta de comandos IA (FloatingMenu)
+│   │   └── result.py            # Ventana de resultados: streaming, diff, Markdown y ajuste
+│   ├── launcher/                # Pilar 2: lanzador universal
+│   │   ├── core.py              # Lógica pura (scoring, calculadora, conversores, caché)
+│   │   └── window.py            # Interfaz Tk (LauncherWindow)
+│   ├── capture/                 # Pilar 3: captura y editor de pantalla
+│   │   ├── engine.py            # Motor Pillow: iconos vectoriales, geometría y anotaciones
+│   │   ├── overlay.py           # Selección de región (ScreenCaptureOverlay) y barra rápida
+│   │   └── editor.py            # Editor de anotaciones (ImageEditorWindow)
+│   └── ui/                      # UI compartida
+│       ├── windows.py           # Fachada de ventanas
+│       ├── common.py            # Paleta oscura, estilos ttk, DPI awareness y notificaciones
+│       ├── settings.py          # Configuración por pestañas, validación y guardado atómico
+│       ├── settings_actions.py  # Editor visual de acciones IA (ActionsTabMixin)
+│       ├── settings_dialogs.py  # Diálogos de apps portables y carpetas (LauncherDialogsMixin)
+│       └── tray.py              # Ícono y menú dinámico en bandeja / barra de menús
+├── assets/                      # escriba.ico y escriba_logo.png
+├── Escriba.spec                 # Especificación PyInstaller (Windows .exe, macOS .app, Linux)
+├── build_exe.bat / build_exe.ps1 # Compilación local en Windows (cierra, compila y lanza el EXE)
+├── pyproject.toml               # Configuración de ruff y pytest (pythonpath = src)
+├── tests/                       # Suite automatizada con pytest (lógica + Tk)
 ├── tools/
-│   ├── capturas.py     # Generación automática de capturas para documentación
-│   └── stats/          # Recolector y dashboard de estadísticas de descargas
-└── .github/workflows/  # CI/CD: tests, builds, publicación de Releases y stats
+│   ├── capturas.py              # Generación automática de capturas para documentación
+│   └── stats/                   # Recolector y dashboard de estadísticas de descargas
+└── .github/workflows/           # CI/CD: tests, builds, publicación de Releases y stats
 ```

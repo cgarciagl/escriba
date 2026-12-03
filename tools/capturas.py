@@ -9,39 +9,39 @@ import sys
 import tempfile
 from unittest.mock import MagicMock, patch
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--lang", choices=("es", "en"), default="es")
 parser.add_argument("--out", default="shots")
 args, _ = parser.parse_known_args()
 
-import config as cfg  # noqa: E402
+from escriba.core import config as cfg  # noqa: E402
 _tmp_cfg_dir = tempfile.mkdtemp(prefix="escriba_shots_")
 cfg.CONFIG_FILE = os.path.join(_tmp_cfg_dir, "config.json")
 cfg.LEGACY_CONFIG_FILE = os.path.join(_tmp_cfg_dir, "legacy.json")
 cfg.ConfigManager._cache = {"api_key": "", "model": "gemini-3.5-flash-lite", "autostart": False, "language": args.lang}
 
-import actions as act  # noqa: E402
+from escriba.assistant import actions as act  # noqa: E402
 act.ACTIONS_FILE = os.path.join(_tmp_cfg_dir, "actions.json")
 
 from PIL import ImageGrab  # noqa: E402
 import ttkbootstrap as tb  # noqa: E402
 
-from plataforma import enable_dpi_awareness  # noqa: E402
+from escriba.plataforma import enable_dpi_awareness  # noqa: E402
 
 enable_dpi_awareness()
 root = tb.Window(themename="vapor")
 root.geometry("1x1+0+0")
-from ui_common import configure_styles  # noqa: E402
+from escriba.ui.common import configure_styles  # noqa: E402
 configure_styles(root)
 
-from history import History  # noqa: E402
-from ui_common import ThinkingWindow, TooltipNotification  # noqa: E402
-from ui_config import ConfigWindow  # noqa: E402
-from ui_launcher import LauncherWindow  # noqa: E402
-from ui_menu import FloatingMenu  # noqa: E402
-from ui_result import ResultWindow  # noqa: E402
+from escriba.core.history import History  # noqa: E402
+from escriba.ui.common import ThinkingWindow, TooltipNotification  # noqa: E402
+from escriba.ui.settings import ConfigWindow  # noqa: E402
+from escriba.launcher.window import LauncherWindow  # noqa: E402
+from escriba.assistant.menu import FloatingMenu  # noqa: E402
+from escriba.assistant.result import ResultWindow  # noqa: E402
 
 OUT_DIR = args.out
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -94,8 +94,8 @@ else:
                  "Saludos cordiales.")
     ERR_ACTION = "Abrir configuración"
 
-with patch("ui_menu.get_foreground_window", return_value=1), \
-     patch("ui_menu.bring_app_to_front"), patch("ui_menu.is_ready", return_value=True), \
+with patch("escriba.assistant.menu.get_foreground_window", return_value=1), \
+     patch("escriba.assistant.menu.bring_app_to_front"), patch("escriba.assistant.menu.is_ready", return_value=True), \
      patch.object(root, "winfo_pointerx", return_value=300), \
      patch.object(root, "winfo_pointery", return_value=200):
     menu = FloatingMenu(app)
@@ -140,7 +140,7 @@ app.tooltip.show("Gemini HTTP 400: API key not valid. Please pass a valid API ke
 shot(app.tooltip.window, "8_error")
 app.tooltip.hide()
 
-with patch("ui_config.StartupManager.is_enabled", return_value=False):
+with patch("escriba.ui.settings.StartupManager.is_enabled", return_value=False):
     cw = ConfigWindow(app)
     cw.show(welcome=True)
     shot(cw.window, "9_config_bienvenida")
@@ -174,12 +174,12 @@ _cmd_query = "cmd find files larger than 100MB" if args.lang == "en" else "cmd b
 _cmd_ans = "Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB } | Select-Object FullName, Length"
 
 with (
-    patch("ui_launcher.get_foreground_window", return_value=1),
-    patch("ui_launcher.get_foreground_app_name", return_value=""),
-    patch("ui_launcher.bring_app_to_front"),
-    patch("ui_launcher.is_ready", return_value=True),
-    patch("ui_launcher.generate_text", return_value=(_cmd_ans, "Gemini", "gemini-3.5-flash-lite")),
-    patch("ui_launcher.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
+    patch("escriba.launcher.window.get_foreground_window", return_value=1),
+    patch("escriba.launcher.window.get_foreground_app_name", return_value=""),
+    patch("escriba.launcher.window.bring_app_to_front"),
+    patch("escriba.launcher.window.is_ready", return_value=True),
+    patch("escriba.launcher.window.generate_text", return_value=(_cmd_ans, "Gemini", "gemini-3.5-flash-lite")),
+    patch("escriba.launcher.window.threading.Thread", side_effect=lambda target, daemon=True: MagicMock(start=target)),
 ):
     launcher = LauncherWindow(app, cache_path=os.path.join(_tmp_cfg_dir, "launcher_cache.json"))
     launcher._apps_cache = _sample_apps
@@ -193,7 +193,7 @@ with (
     shot(launcher.window, "14_lanzador_ia")
 
     # Utilidades del lanzador: calculadora, conversores, portapapeles y carpetas
-    from history import ClipboardHistory
+    from escriba.core.history import ClipboardHistory
     app.clipboard_history = ClipboardHistory()
     for _t in ("SELECT name, email FROM users WHERE active = 1;", "https://github.com/cgarciagl/escriba",
                "Reunión del jueves movida al viernes a las 10:00" if args.lang == "es" else "Thursday's meeting moved to Friday 10 AM"):
@@ -215,8 +215,8 @@ with (
 
 # Editor de imágenes y barra rápida de captura
 from PIL import Image, ImageDraw  # noqa: E402
-from ui_capture import CaptureQuickBar  # noqa: E402
-from ui_editor import ImageEditorWindow  # noqa: E402
+from escriba.capture.overlay import CaptureQuickBar  # noqa: E402
+from escriba.capture.editor import ImageEditorWindow  # noqa: E402
 
 _img = Image.new("RGB", (900, 520), "#f4f6fb")
 _dr = ImageDraw.Draw(_img)
