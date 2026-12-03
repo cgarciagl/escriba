@@ -211,7 +211,8 @@ with (
 
 # Editor de imágenes y barra rápida de captura
 from PIL import Image, ImageDraw  # noqa: E402
-from ui_capture import CaptureQuickBar, ImageEditorWindow  # noqa: E402
+from ui_capture import CaptureQuickBar  # noqa: E402
+from ui_editor import ImageEditorWindow  # noqa: E402
 
 _img = Image.new("RGB", (900, 520), "#f4f6fb")
 _dr = ImageDraw.Draw(_img)

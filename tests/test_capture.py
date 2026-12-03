@@ -110,8 +110,9 @@ def test_all_ui_capture_translation_keys_exist():
     import re
     import constants
 
-    text = (pathlib.Path(__file__).resolve().parent.parent / "ui_capture.py").read_text(
-        encoding="utf-8"
+    root = pathlib.Path(__file__).resolve().parent.parent
+    text = "\n".join(
+        (root / name).read_text(encoding="utf-8") for name in ("ui_capture.py", "ui_editor.py")
     )
     keys = set(re.findall(r'\btr\(\s*["\']([^"\']+)["\']', text))
     assert keys
@@ -121,37 +122,37 @@ def test_all_ui_capture_translation_keys_exist():
 
 
 def test_editor_vector_icons_and_swatches():
-    import ui_capture
+    import capture_engine
 
-    names = [tid for tid, _, _ in ui_capture._TOOLS] + [
+    names = [tid for tid, _, _ in capture_engine._TOOLS] + [
         "open", "paste", "capture", "undo", "redo", "clear", "save", "copy", "palette",
     ]
     for name in names:
-        img = ui_capture._render_editor_icon(name, "#e2e5ea", size=16)
+        img = capture_engine._render_editor_icon(name, "#e2e5ea", size=16)
         assert img.size == (16, 16)
         assert img.mode == "RGBA"
         # Ningún icono debe quedar completamente transparente
         assert img.getbbox() is not None, f"Icono vacío: {name}"
 
     for selected in (False, True):
-        sw = ui_capture._render_color_swatch("#ff5c16", selected=selected, bg_hex="#1b1e24", size=22)
+        sw = capture_engine._render_color_swatch("#ff5c16", selected=selected, bg_hex="#1b1e24", size=22)
         assert sw.size == (22, 22)
 
-    dot = ui_capture._render_stroke_dot(6, "#ffffff", size=16)
+    dot = capture_engine._render_stroke_dot(6, "#ffffff", size=16)
     assert dot.size == (16, 16)
     assert dot.getbbox() is not None
 
 
 def test_editor_show_without_image_starts_empty():
     from unittest.mock import MagicMock, patch
-    import ui_capture
+    import ui_editor
 
-    ed = ui_capture.ImageEditorWindow(MagicMock())
+    ed = ui_editor.ImageEditorWindow(MagicMock())
     ed._base_image = Image.new("RGBA", (20, 20), (255, 0, 0, 255))
     ed._build_window = MagicMock()
     ed._refresh_canvas = MagicMock()
 
-    with patch.object(ui_capture, "get_clipboard_image", return_value=Image.new("RGBA", (10, 10))) as m_clip:
+    with patch.object(ui_editor, "get_clipboard_image", return_value=Image.new("RGBA", (10, 10))) as m_clip:
         ed.show()
 
     assert ed._base_image is None

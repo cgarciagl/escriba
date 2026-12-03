@@ -40,7 +40,7 @@ Antes de empezar cualquier fase:
 | 1 ✅ | Separar traducciones de `constants.py` → `i18n.py` | Muy baja | Muy bajo | Medio |
 | 2 ✅ | Extraer lógica pura del lanzador de `ui_menu.py` → `launcher_core.py` | Baja | Bajo | Muy alto |
 | 3 ✅ | Separar `FloatingMenu` y `LauncherWindow` → `ui_launcher.py` | Baja | Bajo | Alto |
-| 4 | Separar motor de anotaciones y editor en `ui_capture.py` | Media | Bajo-Medio | Alto |
+| 4 ✅ | Separar motor de anotaciones y editor en `ui_capture.py` → `capture_engine.py` + `ui_editor.py` | Media | Bajo-Medio | Alto |
 | 5 | Dividir pestañas y editor de acciones en `ui_config.py` | Media | Medio | Medio-Alto |
 | 6 | Modularizar `plataforma.py` por dominio (fachada) | Media-Alta | Medio | Alto |
 | 7 | Hacer activables/desactivables los módulos de la suite | Alta | Medio-Alto | Alto (producto + rendimiento) |
@@ -99,26 +99,26 @@ Antes de empezar cualquier fase:
 
 ---
 
-## Fase 4 — Separar motor de render/anotaciones y editor en `ui_capture.py`
+## Fase 4 ✅ — Separar motor de render/anotaciones y editor en `ui_capture.py` *(Completada)*
 
-**Complejidad:** Media · **Riesgo:** Bajo-Medio
+**Complejidad:** Media · **Riesgo:** Bajo-Medio · **Estado:** Terminada
 
 ### Qué hacer
-Dividir `ui_capture.py` (2.046 líneas) en dos o tres piezas limpias:
+Dividir `ui_capture.py` (2.046 líneas) en tres piezas limpias:
 
-1. **`capture_engine.py`** (lógica pura de Pillow, sin Tk):
+1. - [x] **`capture_engine.py`** (lógica pura de Pillow, sin Tk ni ttkbootstrap — 518 líneas):
+   - Paleta, grosores y definición de herramientas del editor.
    - Renderizado de iconos vectoriales y swatches (`_render_editor_icon`, `_render_color_swatch`, `_render_stroke_dot`).
    - Geometría y render de anotaciones (`_draw_arrow`, `annotation_bbox`, `hit_test_annotation`, `move_annotation`, `render_annotated_image`, `_load_font`, `_contrast_fg`).
-2. **`ui_capture.py`** (flujo de captura):
-   - `ScreenCaptureOverlay`, `CaptureQuickBar` y `save_image_dialog` (~320 líneas).
-3. **`ui_editor.py`** (editor completo):
-   - `ImageEditorWindow` (~1.140 líneas), importando el motor desde `capture_engine.py`.
+2. - [x] **`ui_capture.py`** (flujo de captura — 401 líneas):
+   - `save_image_dialog`, `ScreenCaptureOverlay` y `CaptureQuickBar`, re-exportando `capture_engine` por compatibilidad.
+3. - [x] **`ui_editor.py`** (editor completo — 1.212 líneas):
+   - `ImageEditorWindow`, importando el motor desde `capture_engine.py` y el overlay/diálogo desde `ui_capture.py`.
+- [x] Actualizar `ui_windows.py`, `tools/capturas.py`, `tests/test_capture.py` y `Escriba.spec`.
 
-Actualizar `ui_windows.py`, `tests/test_capture.py` y `Escriba.spec`.
-
-### Resultado esperado
-- El motor gráfico es 100 % independiente de Tk y fácil de extender con nuevas herramientas de anotación.
-- `ui_capture.py` vuelve a ser un archivo pequeño y fácil de depurar en problemas multi-monitor / DPI.
+### Resultado obtenido
+- El motor gráfico (`capture_engine.py`) es 100 % independiente de Tk y verificable solo con Pillow.
+- `ui_capture.py` pasó de 2.046 líneas a 401 líneas, y `ImageEditorWindow` vive aislado en `ui_editor.py` sin imports circulares.
 
 ---
 
