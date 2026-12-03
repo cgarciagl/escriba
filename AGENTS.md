@@ -61,7 +61,8 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | Archivo | Responsabilidad |
 |---|---|
 | `escriba.py` | Punto de entrada (`main()` con guardia de instancia única). Clase `EscribaApp` que orquesta los 4 hotkeys (`hotkey`, `repeat_hotkey`, `launcher_hotkey`, `capture_hotkey`), sondeo de historial de portapapeles (`_poll_clipboard`), aviso Wayland, tray y ventanas. |
-| `constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`, diccionario bilingüe `TRANSLATIONS`). |
+| `constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`; re-exporta `i18n.py`). |
+| `i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
 | `actions.py` | Carga/valida `actions.json` (soporta `mode`, `apps`, `temperature`, `model`, `strip_markdown`, `auto_replace`), variables `{app}`/`{clipboard}`/`{lang}`/`{date}`/`{time}`/`{datetime}`/`{input:...}`, `add_custom_action`, `action_matches_app`, `strip_code_fences`, `export_actions`/`import_actions`. |
 | `history.py` | `History` (últimas respuestas de IA en memoria con persistencia opcional en `history.json` `0600`) y `ClipboardHistory` (historial de portapapeles en memoria para el lanzador). |
 | `config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows) o Llavero (macOS); helper bilingüe `tr()`. |
@@ -117,7 +118,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 - Cambios visuales: revisar las capturas de `tools/capturas.py` en ambos idiomas (`--lang es` y `--lang en`, o artefacto "capturas" de la CI) antes de dar el trabajo por terminado para confirmar que ningún texto se recorte, y actualizar `docs/capturas/` + `README.es.md` (español) y `docs/capturas/en/` + `README.md` (inglés) si cambió lo que muestran.
 - Los hilos secundarios usan `app.schedule()` para actualizar la UI en el hilo principal de Tk.
 - **Soporte bilingüe obligatorio (español e inglés):** los nombres de variables, comentarios y docstrings del código se mantienen en español, pero **toda nueva funcionalidad o modificación visible debe funcionar en ambos idiomas**:
-  - Todo texto de la UI, bandeja, menús o notificaciones debe usar `tr(...)` (`config.py`) y agregarse tanto en `TRANSLATIONS["es"]` como en `TRANSLATIONS["en"]` (`constants.py`) con las mismas claves y placeholders.
+  - Todo texto de la UI, bandeja, menús o notificaciones debe usar `tr(...)` (`config.py`) y agregarse tanto en `TRANSLATIONS["es"]` como en `TRANSLATIONS["en"]` (`i18n.py`) con las mismas claves y placeholders.
   - Si se añaden o modifican acciones predeterminadas, actualizar tanto `AI_ACTIONS` (español) como `AI_ACTIONS_EN` (inglés) en `constants.py` (usando `"preserve_target_language": True` solo en acciones de traducción explícita).
   - Toda invocación a `generate_text()` debe respetar `apply_language` para que la IA responda siempre en el idioma seleccionado por el usuario.
   - Si se documentan nuevas funcionalidades o cambios de uso, actualizar tanto `README.md` (inglés, por defecto) como `README.es.md` (español).
@@ -225,7 +226,8 @@ Al subir un tag con prefijo `v*` (por ejemplo `git tag v0.0.6 && git push origin
 escriba/
 ├── escriba.py          # Orquestador principal: hotkeys, tray, captura y ciclo de vida
 ├── Escriba.spec        # Especificación PyInstaller (Windows .exe, macOS .app, Linux)
-├── constants.py        # Versión, rutas base, modelos, acciones y traducciones
+├── constants.py        # Versión, rutas base, modelos y acciones predeterminadas
+├── i18n.py             # Internacionalización, diccionario bilingüe TRANSLATIONS y translate()
 ├── config.py           # ConfigManager (thread-safe, escritura atómica, DPAPI/Llavero)
 ├── actions.py          # Validación, guardado, filtrado y variables de actions.json
 ├── history.py          # Historial de respuestas IA y de portapapeles en memoria

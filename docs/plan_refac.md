@@ -1,0 +1,221 @@
+# Plan de refactorización de Escriba
+
+Plan progresivo para ordenar la arquitectura de **Escriba** como suite de productividad con IA, ordenado **de lo más sencillo y seguro a lo más complejo y estructural**.
+
+---
+
+## Diagnóstico actual
+
+El proyecto cuenta con ~18.200 líneas de Python (~5.100 de ellas en `tests/`), pero concentra demasiado código en pocos archivos planos en la raíz:
+
+| Archivo | Líneas aprox. | Problema principal |
+| --- | ---: | --- |
+| `ui_menu.py` | 2.708 | Mezcla dos ventanas (`FloatingMenu` y `LauncherWindow`) con toda la lógica pura del lanzador (calculadora, conversores, búsqueda difusa, utilidades, caché). |
+| `ui_capture.py` | 2.046 | Mezcla renderizado vectorial/anotaciones en Pillow con el overlay de captura, la barra rápida y el editor completo. |
+| `ui_config.py` | 1.250 | Una sola clase (`ConfigWindow`) concentra 4 pestañas y un editor visual completo de acciones. |
+| `plataforma.py` | 1.249 | Mezcla portapapeles/HTML/imágenes, descubrimiento de apps, comandos del sistema, captura de pantalla y utilidades de ventana. |
+| `constants.py` | 1.107 | Mezcla constantes de aplicación con todo el diccionario bilingüe `TRANSLATIONS` (~760 líneas). |
+
+---
+
+## Reglas transversales para todas las fases
+
+Antes de empezar cualquier fase:
+
+1. **Un paso = un PR pequeño**: no mezclar refactorización con nuevas funcionalidades.
+2. **Compatibilidad hacia atrás con tests**: al mover funciones o clases, re-exportarlas temporalmente desde el módulo original para no romper imports ni `monkeypatch` en `tests/`.
+3. **Actualizar `Escriba.spec`**: todo módulo o paquete nuevo debe añadirse a `COMMON_IMPORTS` (o `PLATFORM_IMPORTS`) en `Escriba.spec`.
+4. **Verificación obligatoria por fase**:
+   - `ruff check .`
+   - `python -m pytest -q -rf --ignore=tests/test_ui.py`
+   - `python -m pytest -q -rf tests/test_ui.py` (en entorno con Tk / `xvfb-run` / CI)
+   - Comprobar build en CI (`Escriba.exe`, `Escriba.app`, binario Linux).
+
+---
+
+## Resumen de fases
+
+| Fase | Objetivo | Complejidad | Riesgo | Impacto en mantenibilidad |
+| :---: | --- | :---: | :---: | :---: |
+| 1 ✅ | Separar traducciones de `constants.py` → `i18n.py` | Muy baja | Muy bajo | Medio |
+| 2 | Extraer lógica pura del lanzador de `ui_menu.py` | Baja | Bajo | Muy alto |
+| 3 | Separar `FloatingMenu` y `LauncherWindow` | Baja | Bajo | Alto |
+| 4 | Separar motor de anotaciones y editor en `ui_capture.py` | Media | Bajo-Medio | Alto |
+| 5 | Dividir pestañas y editor de acciones en `ui_config.py` | Media | Medio | Medio-Alto |
+| 6 | Modularizar `plataforma.py` por dominio (fachada) | Media-Alta | Medio | Alto |
+| 7 | Hacer activables/desactivables los módulos de la suite | Alta | Medio-Alto | Alto (producto + rendimiento) |
+| 8 | Portapapeles por eventos/seguro y secretos en Linux | Alta | Alto | Alto (seguridad + SO) |
+| 9 | Reorganizar en paquetes (`core/`, `ui/`, `platform/`) | Alta | Alto | Alto (largo plazo) |
+
+---
+
+## Fase 1 ✅ — Separar traducciones de `constants.py` *(Completada)*
+
+**Complejidad:** Muy baja · **Riesgo:** Muy bajo · **Estado:** Terminada
+
+### Qué hacer
+- [x] Crear `i18n.py` y mover `DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `LANGUAGE_LABELS`, `AI_LANGUAGE_INSTRUCTIONS`, `TRANSLATIONS` y `translate()` desde `constants.py` (~760 líneas).
+- [x] En `constants.py`, re-exportar los símbolos desde `i18n.py` para mantener 100 % de compatibilidad con `config.py` y `tests/`.
+- [x] Añadir `i18n` a `COMMON_IMPORTS` en `Escriba.spec`.
+
+### Resultado obtenido
+- `constants.py` pasó de ~1.108 líneas a 338 líneas (`i18n.py`: 781 líneas).
+- Editar o añadir idiomas ya no ensucia el archivo de constantes del sistema.
+
+---
+
+## Fase 2 — Extraer la lógica pura del lanzador fuera de `ui_menu.py`
+
+**Complejidad:** Baja · **Riesgo:** Bajo
+
+### Qué hacer
+Mover todas las funciones **sin dependencia de Tkinter** de `ui_menu.py` (actualmente entre las líneas ~655 y ~1.780) a un nuevo módulo `launcher_core.py`:
+
+- Comandos del sistema: `get_system_commands`.
+- Búsqueda difusa y ranking: `_is_subsequence`, `score_launcher_item`, `filter_launcher_items`.
+- Calculadora: `_rewrite_percentages`, `evaluate_math_expression`.
+- Parsers de consulta: `parse_launcher_ai_query`, `parse_launcher_web_query`, `parse_launcher_utility_query`, `parse_launcher_clipboard_query`.
+- Utilidades y conversores: `_generate_secure_password`, `_convert_units`, `_convert_color`, `_lookup_timezone`.
+- Caché y datos: `load_favorite_folders`, `load_launcher_cache`, `save_launcher_cache`, `load_custom_launcher_apps`.
+
+Mantener re-exportaciones en `ui_menu.py` mientras se migran los imports en los tests, y añadir `launcher_core` a `Escriba.spec`.
+
+### Resultado esperado
+- `ui_menu.py` se reduce en más de 1.100 líneas.
+- Toda la lógica del lanzador queda desacoplada de la UI y es trivial de testear sin Tk.
+
+---
+
+## Fase 3 — Separar `FloatingMenu` y `LauncherWindow`
+
+**Complejidad:** Baja · **Riesgo:** Bajo
+
+### Qué hacer
+- Dejar en `ui_menu.py` únicamente la paleta de acciones de IA (`FloatingMenu` y sus helpers: `group_by_section`, `button_text`, `build_items`, `_with_frequent_first`).
+- Mover `LauncherWindow` (~925 líneas) a `ui_launcher.py`.
+- Actualizar `ui_windows.py` para importar `LauncherWindow` desde `ui_launcher.py` (manteniendo la fachada intacta para `escriba.py`).
+- Añadir `ui_launcher` a `COMMON_IMPORTS` en `Escriba.spec`.
+
+### Resultado esperado
+- `ui_menu.py` (~650 líneas) y `ui_launcher.py` (~930 líneas) tienen responsabilidades claras e independientes.
+
+---
+
+## Fase 4 — Separar motor de render/anotaciones y editor en `ui_capture.py`
+
+**Complejidad:** Media · **Riesgo:** Bajo-Medio
+
+### Qué hacer
+Dividir `ui_capture.py` (2.046 líneas) en dos o tres piezas limpias:
+
+1. **`capture_engine.py`** (lógica pura de Pillow, sin Tk):
+   - Renderizado de iconos vectoriales y swatches (`_render_editor_icon`, `_render_color_swatch`, `_render_stroke_dot`).
+   - Geometría y render de anotaciones (`_draw_arrow`, `annotation_bbox`, `hit_test_annotation`, `move_annotation`, `render_annotated_image`, `_load_font`, `_contrast_fg`).
+2. **`ui_capture.py`** (flujo de captura):
+   - `ScreenCaptureOverlay`, `CaptureQuickBar` y `save_image_dialog` (~320 líneas).
+3. **`ui_editor.py`** (editor completo):
+   - `ImageEditorWindow` (~1.140 líneas), importando el motor desde `capture_engine.py`.
+
+Actualizar `ui_windows.py`, `tests/test_capture.py` y `Escriba.spec`.
+
+### Resultado esperado
+- El motor gráfico es 100 % independiente de Tk y fácil de extender con nuevas herramientas de anotación.
+- `ui_capture.py` vuelve a ser un archivo pequeño y fácil de depurar en problemas multi-monitor / DPI.
+
+---
+
+## Fase 5 — Descomponer `ui_config.py`
+
+**Complejidad:** Media · **Riesgo:** Medio
+
+### Qué hacer
+`ConfigWindow` (1.250 líneas) gestiona actualmente 4 pestañas y la persistencia global:
+
+- Extraer el **editor de acciones** (lista, formulario de edición, `apps`, importar/exportar) a un componente dedicado (p. ej. `ui_config_actions.py` o un `Frame` encapsulado `ActionsTab`).
+- Separar la lógica de validación y guardado de configuración de la construcción de widgets (métodos puros para validar hotkeys, URLs y cambios antes de persistir).
+- Evaluar si la pestaña **General** conviene dividirla en subsecciones más claras (Atajos · Lanzador · Capturas · Comportamiento) o en pestañas independientes conforme crezca la suite.
+
+### Resultado esperado
+- `ui_config.py` queda centrado en la ventana contenedora y el guardado atómico; el editor de acciones se mantiene de forma aislada.
+
+---
+
+## Fase 6 — Modularizar `plataforma.py` por dominio
+
+**Complejidad:** Media-Alta · **Riesgo:** Medio
+
+### Qué hacer
+`plataforma.py` (1.249 líneas) mezcla cuatro dominios distintos. Mantener `plataforma.py` como **fachada pública única** (respetando la regla de que nada fuera de la capa de plataforma toca APIs del SO), pero delegar internamente en submódulos cohesivos:
+
+- `platform_clipboard.py`: portapapeles de texto, detección no-texto, `markdown_to_html`, `_build_win_cf_html`, `copy_rich_text`, `copy_image_to_clipboard`, `get_clipboard_image`.
+- `platform_apps.py`: descubrimiento de apps (Windows Start Menu / UWP / App Paths, macOS `.app`, Linux `.desktop`), `launch_app`, `open_folder`, `run_system_command`.
+- `platform_screen.py`: `virtual_screen_geometry`, `capture_screen`.
+- `plataforma.py`: hotkeys, foco de ventana, instancia única, utilidades de atajos y re-exportación de los tres módulos anteriores.
+
+### Atención especial
+- Revisar los tests en `tests/test_plataforma.py` que hagan `monkeypatch.setattr(plataforma, ...)` para asegurar que las funciones internas resuelven correctamente las dependencias parcheadas.
+
+---
+
+## Fase 7 — Módulos activables/desactivables en la suite
+
+**Complejidad:** Alta · **Riesgo:** Medio-Alto
+
+### Qué hacer
+Tratar los tres pilares como módulos con ciclo de vida explícito en `EscribaApp` (`escriba.py`):
+
+- Configuración explícita (además de dejar el atajo vacío `""`):
+  - `module_launcher_enabled` (por defecto `True`)
+  - `module_capture_enabled` (por defecto `True`)
+  - `clipboard_history_enabled` (por defecto `True`, o *opt-in* si se prioriza privacidad)
+- Si un módulo está desactivado:
+  - No registra su hotkey global.
+  - No ejecuta trabajo en segundo plano (`preload_apps`, `_poll_clipboard`).
+  - Oculta o simplifica sus entradas en `TrayIconManager` (`tray.py`).
+- Extraer el ciclo de vida de cada módulo en helpers/controladores para que `EscribaApp` siga siendo un orquestador ligero (<400 líneas).
+
+### Resultado esperado
+- Quien solo quiera el asistente de texto no paga memoria, hilos ni atajos globales de los demás módulos.
+- Reduce la superficie de fallos en plataformas conflictivas (p. ej. Wayland).
+
+---
+
+## Fase 8 — Portapapeles seguro/por eventos y secretos en Linux
+
+**Complejidad:** Alta · **Riesgo:** Alto (específico por SO)
+
+### Qué hacer
+1. **Historial de portapapeles más seguro y eficiente**:
+   - En **Windows**: evaluar `AddClipboardFormatListener` (mensajes `WM_CLIPBOARDUPDATE`) para eliminar el polling cada 1,5 s y respetar formatos estándar de gestores de contraseñas (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`).
+   - En **macOS**: si se vuelve a implementar detección de contenido sensible (`org.nspasteboard.ConcealedType` / `TransientType`), hacerlo con pruebas explícitas en CI de macOS y sin inicializar `NSPasteboard` en hilos secundarios ni antes de Tk/AppKit.
+   - En **Linux**: ofrecer opción clara de desactivar el historial de portapapeles desde Configuración.
+2. **Secretos en Linux**:
+   - Evaluar soporte opcional de Secret Service / `libsecret` (sin romper el fallback actual a `config.json` con `chmod 0600` en entornos headless/CI).
+
+---
+
+## Fase 9 (Opcional) — Migrar a estructura de paquetes
+
+**Complejidad:** Alta · **Riesgo:** Alto
+
+Solo recomendable una vez completadas las fases 1–6, cuando los límites entre módulos ya estén validados en producción:
+
+```text
+escriba/
+├── escriba.py              # Punto de entrada mínimo
+├── core/                   # constants, i18n, config, actions, history, ai_clients, updater, launcher_core, capture_engine
+├── platform/               # facade, clipboard, apps, screen, win_hotkey, win_startup, macos, linux
+├── ui/                     # common, menu, launcher, result, config, capture, editor, tray
+├── tests/
+└── docs/
+```
+
+### Consideraciones
+- Exige actualizar todos los imports, `Escriba.spec` (`hiddenimports` / `collect_submodules`), `tools/capturas.py` y `AGENTS.md`.
+- Conviene hacerlo en una rama dedicada con pruebas completas en los 3 sistemas operativos de la CI.
+
+---
+
+## Orden recomendado de ejecución
+
+Si quieres el mayor beneficio con el menor esfuerzo inmediato, ejecuta **Fases 1 → 2 → 3 → 4** primero. Con solo esas cuatro fases (todas de riesgo bajo y sin cambiar comportamiento observable), eliminas los dos mayores monolitos del repositorio (`ui_menu.py` y `ui_capture.py`) y dejas `constants.py` limpio.
