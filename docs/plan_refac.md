@@ -42,7 +42,7 @@ Antes de empezar cualquier fase:
 | 3 ✅ | Separar `FloatingMenu` y `LauncherWindow` → `ui_launcher.py` | Baja | Bajo | Alto |
 | 4 ✅ | Separar motor de anotaciones y editor en `ui_capture.py` → `capture_engine.py` + `ui_editor.py` | Media | Bajo-Medio | Alto |
 | 5 ✅ | Dividir pestañas y editor de acciones en `ui_config.py` → `ui_config_actions.py` + `ui_config_dialogs.py` | Media | Medio | Medio-Alto |
-| 6 | Modularizar `plataforma.py` por dominio (fachada) | Media-Alta | Medio | Alto |
+| 6 ✅ | Modularizar `plataforma.py` por dominio → `platform_clipboard.py` + `platform_apps.py` + `platform_screen.py` | Media-Alta | Medio | Alto |
 | 7 | Hacer activables/desactivables los módulos de la suite | Alta | Medio-Alto | Alto (producto + rendimiento) |
 | 8 | Portapapeles por eventos/seguro y secretos en Linux | Alta | Alto | Alto (seguridad + SO) |
 | 9 | Reorganizar en paquetes (`core/`, `ui/`, `platform/`) | Alta | Alto | Alto (largo plazo) |
@@ -138,20 +138,19 @@ Dividir `ui_capture.py` (2.046 líneas) en tres piezas limpias:
 
 ---
 
-## Fase 6 — Modularizar `plataforma.py` por dominio
+## Fase 6 ✅ — Modularizar `plataforma.py` por dominio *(Completada)*
 
-**Complejidad:** Media-Alta · **Riesgo:** Medio
+**Complejidad:** Media-Alta · **Riesgo:** Medio · **Estado:** Terminada
 
 ### Qué hacer
-`plataforma.py` (1.249 líneas) mezcla cuatro dominios distintos. Mantener `plataforma.py` como **fachada pública única** (respetando la regla de que nada fuera de la capa de plataforma toca APIs del SO), pero delegar internamente en submódulos cohesivos:
+`plataforma.py` (1.250 líneas) se dividió manteniendo `plataforma.py` como **fachada pública única**, delegando internamente en tres submódulos cohesivos:
 
-- `platform_clipboard.py`: portapapeles de texto, detección no-texto, `markdown_to_html`, `_build_win_cf_html`, `copy_rich_text`, `copy_image_to_clipboard`, `get_clipboard_image`.
-- `platform_apps.py`: descubrimiento de apps (Windows Start Menu / UWP / App Paths, macOS `.app`, Linux `.desktop`), `launch_app`, `open_folder`, `run_system_command`.
-- `platform_screen.py`: `virtual_screen_geometry`, `capture_screen`.
-- `plataforma.py`: hotkeys, foco de ventana, instancia única, utilidades de atajos y re-exportación de los tres módulos anteriores.
-
-### Atención especial
-- Revisar los tests en `tests/test_plataforma.py` que hagan `monkeypatch.setattr(plataforma, ...)` para asegurar que las funciones internas resuelven correctamente las dependencias parcheadas.
+- [x] `platform_clipboard.py` (331 líneas): `markdown_to_html`, `_build_win_cf_html`, `_win_clipboard_api`, `_win_set_clipboard`, `copy_rich_text`, `copy_image_to_clipboard`, `get_clipboard_image`.
+- [x] `platform_apps.py` (531 líneas): descubrimiento de apps (Windows Start Menu / UWP / App Paths, macOS `.app`, Linux `.desktop`), `launch_app`, `open_folder`, `run_system_command`.
+- [x] `platform_screen.py` (97 líneas): `virtual_screen_geometry`, `capture_screen`.
+- [x] `plataforma.py` (383 líneas): hotkeys, foco de ventana, instancia única, utilidades de atajos y re-exportación de los tres módulos anteriores.
+- [x] Compatibilidad garantizada con `monkeypatch.setattr(plataforma, ...)` y `patch("plataforma....")` en `tests/test_plataforma.py` mediante resolución dinámica vía `sys.modules["plataforma"]`.
+- [x] Añadidos `platform_apps`, `platform_clipboard` y `platform_screen` a `COMMON_IMPORTS` en `Escriba.spec`.
 
 ---
 

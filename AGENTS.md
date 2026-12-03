@@ -67,7 +67,10 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `history.py` | `History` (últimas respuestas de IA en memoria con persistencia opcional en `history.json` `0600`) y `ClipboardHistory` (historial de portapapeles en memoria para el lanzador). |
 | `config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows) o Llavero (macOS); helper bilingüe `tr()`. |
 | `ai_clients.py` | `GeminiClient`, `OpenAICompatibleClient` (streaming, system instruction, temperatura, modelo por acción, historial multi-turno, reintentos) y `generate_text()`. |
-| `plataforma.py` | Capa de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `copy_image_to_clipboard`/`get_clipboard_image`, `capture_screen`/`virtual_screen_geometry`, `discover_installed_apps`/`launch_app`/`open_folder`/`run_system_command`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `markdown_to_html`/`copy_rich_text`, `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`. |
+| `plataforma.py` | Fachada única de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`; re-exporta `platform_clipboard`, `platform_apps` y `platform_screen`. |
+| `platform_clipboard.py` | Submódulo de plataforma: conversión `markdown_to_html`, portapapeles enriquecido (`copy_rich_text`, `CF_HTML` Windows) e imágenes (`copy_image_to_clipboard`, `get_clipboard_image`). |
+| `platform_apps.py` | Submódulo de plataforma: descubrimiento de apps instaladas (Windows/macOS/Linux), `launch_app`, `open_folder` y `run_system_command`. |
+| `platform_screen.py` | Submódulo de plataforma: `virtual_screen_geometry` y `capture_screen` (multi-monitor / Windows / macOS / Linux). |
 | `hotkey.py` | (Windows) `HotkeyManager` configurable via `RegisterHotKey` con `hotkey_id`. Helpers `send_ctrl_c`, `send_ctrl_v`. |
 | `macos.py` | (macOS) atajo con `pynput`, `⌘C/⌘V` con Quartz, app activa y `get_foreground_app_name` con `NSWorkspace`, `StartupManager` (LaunchAgent) y Llavero (`security -i`). |
 | `linux_platform.py` | (Linux X11/Wayland) atajo con `pynput`, `xdotool`, `xclip`, detección Wayland (`is_wayland`/`has_wayland_tools`), portapapeles `wl-copy`/`wl-paste`, foco/app en Hyprland/Sway y respaldo `wtype`, más arranque `.desktop`. |
@@ -116,7 +119,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 - La CI (`.github/workflows/tests.yml`) ejecuta `ruff check .`, `pytest`, compila `Escriba.exe`, `Escriba.app` y el binario Linux, comprueba que arrancan y los publica como artefactos.
 - Los tests deben poder correr fuera de Windows (`tests/conftest.py` simula `winreg`, `ctypes.windll`, etc.): `python -m pytest -q` y `ruff check .`.
 - Stack: `ttkbootstrap`, `pystray`, `Pillow`, `pyperclip`, `ctypes`, `requests`, `keyboard` (solo Windows), `pynput` y `pyobjc-framework-Cocoa/Quartz` (solo macOS, con marcadores en `requirements.txt`). No agregar dependencias sin confirmar con el usuario.
-- No usar `ctypes.windll`, `winreg` ni APIs de PyObjC fuera de `hotkey.py`, `startup.py`, `config.py` (DPAPI), `plataforma.py` y `macos.py`: el resto del código debe pasar por `plataforma.py`.
+- No usar `ctypes.windll`, `winreg` ni APIs de PyObjC fuera de `hotkey.py`, `startup.py`, `config.py` (DPAPI), `plataforma.py`, `platform_*.py` y `macos.py`: el resto del código debe pasar por `plataforma.py`.
 - En macOS, `NSApplication` debe crearse **después** del root de Tk (`init_app()` va tras `tb.Window`) y `pystray` usa `run_detached()` en el hilo principal.
 - Fuentes: usar `UI_FONT`, `MONO_FONT`, `EMOJI_FONT` de `ui_common.py` (Segoe UI no existe en macOS).
 - La UI usa `ttkbootstrap` con tema "vapor" como base, pero los colores salen de la paleta `_FM_*` de `ui_common.py`. Para botones secundarios, campos, combos, pestañas y scrollbars usar los estilos `Escriba.*` (no `bootstyle="secondary"`/`info`/`danger`, que el tema pinta de rosa/morado/cian). El único `bootstyle` permitido es `warning` (ámbar) para la acción principal y los indicadores de casillas.
@@ -238,7 +241,10 @@ escriba/
 ├── actions.py          # Validación, guardado, filtrado y variables de actions.json
 ├── history.py          # Historial de respuestas IA y de portapapeles en memoria
 ├── ai_clients.py       # GeminiClient, OpenAICompatibleClient, SSE streaming y reintentos
-├── plataforma.py       # Capa de abstracción Windows / macOS / Linux (apps, captura, portapapeles)
+├── plataforma.py       # Fachada única de plataforma Windows / macOS / Linux
+├── platform_clipboard.py # Portapapeles enriquecido (HTML) e imágenes
+├── platform_apps.py    # Descubrimiento/lanzamiento de apps, carpetas y comandos
+├── platform_screen.py  # Geometría virtual y captura de pantalla multi-monitor
 ├── hotkey.py           # Windows: RegisterHotKey configurable y helpers de teclado
 ├── startup.py          # Windows: arranque automático en Registro HKCU
 ├── macos.py            # macOS: pynput, Quartz, NSWorkspace, LaunchAgent y Llavero

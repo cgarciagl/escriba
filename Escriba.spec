@@ -11,7 +11,8 @@ sys.path.insert(0, os.path.abspath(SPECPATH))  # para importar constants
 IS_MAC = sys.platform == 'darwin'
 IS_LINUX = sys.platform.startswith('linux')
 
-COMMON_IMPORTS = ['constants', 'i18n', 'config', 'actions', 'history', 'plataforma', 'ai_clients',
+COMMON_IMPORTS = ['constants', 'i18n', 'config', 'actions', 'history', 'plataforma',
+                  'platform_apps', 'platform_clipboard', 'platform_screen', 'ai_clients',
                   'updater', 'launcher_core', 'capture_engine', 'ui_windows', 'ui_common',
                   'ui_capture', 'ui_config', 'ui_config_actions', 'ui_config_dialogs', 'ui_editor',
                   'ui_launcher', 'ui_menu', 'ui_result', 'tray']
