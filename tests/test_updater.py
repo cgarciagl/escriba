@@ -3,6 +3,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import threading
 import time
@@ -407,7 +408,9 @@ class TestSha256Required:
         mock_get.assert_not_called()
 
 
-@pytest.mark.skipif(shutil.which("sh") is None, reason="requiere un shell POSIX")
+# Los scripts son para Linux/macOS. En Windows (Git Bash) los procesos lanzados con `&`
+# pueden morir al terminar `sh`, así que el relanzamiento no se puede comprobar allí.
+@pytest.mark.skipif(sys.platform == "win32" or shutil.which("sh") is None, reason="requiere un shell POSIX real")
 class TestReplacerScripts:
     """Ejecuta de verdad los scripts de sustitución (con sleep/nohup/open/xattr simulados)."""
 
