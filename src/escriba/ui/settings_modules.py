@@ -133,6 +133,8 @@ class ModuleTabsMixin:
             style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
         ).pack(side=LEFT)
 
+        # Sin font= propio: otra fuente más en esta ventana tumba Tk/X11 de Ubuntu 22.04
+        # (segfault en Tk_AllocFontFromObj al abrir la bienvenida). Ver AGENTS.md.
         current_dic = self._saved_hotkey("dictate_hotkey", DEFAULT_DICTATE_HOTKEY)
         self.dictate_hotkey_var = tk.StringVar(value=current_dic)
         dic_presets = list(DICTATE_HOTKEY_PRESETS)
@@ -141,7 +143,7 @@ class ModuleTabsMixin:
         dic_row = self._field_row(hk_card, tr("config.dictate_hotkey"), width=18, pady=(0, 0))
         tb.Combobox(
             dic_row, textvariable=self.dictate_hotkey_var, values=dic_presets,
-            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
+            style="Escriba.TCombobox", width=22,
         ).pack(side=LEFT)
 
         beh_card = self._card(tab, tr("config.assistant_behavior_card"))
@@ -280,7 +282,7 @@ class ModuleTabsMixin:
         pick_row = self._field_row(cfg_card, tr("config.picker_hotkey"), width=18, pady=(0, 10))
         self._picker_hotkey_cb = tb.Combobox(
             pick_row, textvariable=self.picker_hotkey_var, values=pick_presets,
-            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
+            style="Escriba.TCombobox", width=22,
         )
         self._picker_hotkey_cb.pack(side=LEFT)
 
