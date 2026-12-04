@@ -89,6 +89,8 @@ class EscribaApp:
         self.repeat_hotkey = HotkeyManager(self.root, self._on_repeat_hotkey, hotkey_id=2)
         self.launcher_hotkey = HotkeyManager(self.root, self._on_launcher_hotkey, hotkey_id=3)
         self.capture_hotkey = HotkeyManager(self.root, self._on_capture_hotkey, hotkey_id=4)
+        self.picker_hotkey = HotkeyManager(self.root, self._on_picker_hotkey, hotkey_id=5)
+        self.dictate_hotkey = HotkeyManager(self.root, self._on_dictate_hotkey, hotkey_id=6)
         self.pending_update: ReleaseInfo | None = None
         self._lock = threading.Lock()
 
@@ -169,6 +171,8 @@ class EscribaApp:
         repeat_hotkey: str | None = None,
         launcher_hotkey: str | None = None,
         capture_hotkey: str | None = None,
+        picker_hotkey: str | None = None,
+        dictate_hotkey: str | None = None,
     ):
         """Reinicia los listeners de atajos globales respetando los módulos activos."""
         restart_id = getattr(self, "_hotkey_restart_id", None)
@@ -185,10 +189,13 @@ class EscribaApp:
         def _restart():
             self._hotkey_restart_id = None
             self.text_module.start_hotkeys(
-                None, hotkey_override=hotkey, repeat_override=repeat_hotkey
+                None, hotkey_override=hotkey, repeat_override=repeat_hotkey,
+                dictate_override=dictate_hotkey,
             )
             self.launcher_module.start_hotkeys(None, hotkey_override=launcher_hotkey)
-            self.capture_module.start_hotkeys(None, hotkey_override=capture_hotkey)
+            self.capture_module.start_hotkeys(
+                None, hotkey_override=capture_hotkey, picker_override=picker_hotkey,
+            )
 
         self._hotkey_restart_id = self.root.after(120, _restart)
 
@@ -198,11 +205,16 @@ class EscribaApp:
         repeat_hotkey: str | None = None,
         launcher_hotkey: str | None = None,
         capture_hotkey: str | None = None,
+        picker_hotkey: str | None = None,
+        dictate_hotkey: str | None = None,
     ):
         """Aplica en caliente la activación/desactivación de módulos, tareas y bandeja."""
         for module in self.modules:
             module.reload()
-        self.reload_hotkey(hotkey, repeat_hotkey, launcher_hotkey, capture_hotkey)
+        self.reload_hotkey(
+            hotkey, repeat_hotkey, launcher_hotkey, capture_hotkey,
+            picker_hotkey=picker_hotkey, dictate_hotkey=dictate_hotkey,
+        )
 
     def on_language_changed(self):
         """Actualiza el menú de la bandeja y su tooltip tras cambiar el idioma."""
@@ -317,6 +329,12 @@ class EscribaApp:
     # ── Callbacks de atajos globales ────────────────────────
     def _on_capture_hotkey(self, error=False):
         self.capture_module.on_hotkey(error=error)
+
+    def _on_picker_hotkey(self, error=False):
+        self.capture_module.on_picker_hotkey(error=error)
+
+    def _on_dictate_hotkey(self, error=False):
+        self.text_module.on_dictate_hotkey(error=error)
 
     def _on_launcher_hotkey(self, error=False):
         self.launcher_module.on_hotkey(error=error)

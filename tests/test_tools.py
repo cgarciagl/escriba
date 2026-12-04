@@ -413,3 +413,71 @@ def test_dictation_too_short_does_not_call_ai():
         win.finish()
     start.assert_not_called()
     app.tooltip.show.assert_called_once()
+
+
+# ─────────────────────────────────────────────────────────────
+# Atajos opcionales del cuentagotas y del dictado
+# ─────────────────────────────────────────────────────────────
+class TestToolHotkeys:
+    def test_resolve_tool_hotkeys_skips_conflicts(self):
+        pytest.importorskip("tkinter")
+        from escriba.ui.settings_modules import resolve_tool_hotkeys
+
+        assert resolve_tool_hotkeys(["Ctrl+Alt+E"], " Ctrl+Alt+C ", "Ctrl+Alt+D")[:2] == ("Ctrl+Alt+C", "Ctrl+Alt+D")
+        picker, dictate, note = resolve_tool_hotkeys(["ctrl+alt+c"], "Ctrl+Alt+C", "Ctrl+Alt+D")
+        assert picker == "" and dictate == "Ctrl+Alt+D" and note
+        picker, dictate, note = resolve_tool_hotkeys([], "Ctrl+Alt+X", "ctrl+alt+x")
+        assert picker == "Ctrl+Alt+X" and dictate == "" and note
+
+    def test_picker_ignored_for_conflicts_when_capture_disabled(self):
+        pytest.importorskip("tkinter")
+        from escriba.ui.settings_modules import resolve_tool_hotkeys
+
+        picker, dictate, _ = resolve_tool_hotkeys([], "Ctrl+Alt+X", "Ctrl+Alt+X", picker_enabled=False)
+        assert dictate == "Ctrl+Alt+X"
+
+    def test_modules_start_tool_hotkeys_from_config(self):
+        from escriba.app_modules import CaptureModule, TextAssistantModule
+
+        app = MagicMock()
+        TextAssistantModule(app).start_hotkeys({"hotkey": "Ctrl+Alt+E", "dictate_hotkey": " Ctrl+Alt+D "})
+        app.dictate_hotkey.start.assert_called_once_with("Ctrl+Alt+D")
+        CaptureModule(app).start_hotkeys({"picker_hotkey": "Ctrl+Alt+C", "module_capture_enabled": True})
+        app.picker_hotkey.start.assert_called_once_with("Ctrl+Alt+C")
+
+    def test_tool_hotkeys_disabled_by_default_and_by_override(self):
+        from escriba.app_modules import CaptureModule, TextAssistantModule
+
+        app = MagicMock()
+        TextAssistantModule(app).start_hotkeys({"hotkey": "Ctrl+Alt+E"})
+        app.dictate_hotkey.start.assert_not_called()
+        CaptureModule(app).start_hotkeys({"picker_hotkey": "Ctrl+Alt+C"}, picker_override="")
+        app.picker_hotkey.start.assert_not_called()
+        CaptureModule(app).start_hotkeys({"picker_hotkey": "Ctrl+Alt+C", "module_capture_enabled": False})
+        app.picker_hotkey.start.assert_not_called()
+
+    def test_dictate_hotkey_toggles_recording(self, monkeypatch):
+        from escriba import app_modules
+        from escriba.app_modules import TextAssistantModule
+
+        fake_app_mod = MagicMock()
+        fake_app_mod.get_foreground_window.return_value = 77
+        monkeypatch.setattr(app_modules, "_escriba", lambda: fake_app_mod)
+        app = MagicMock()
+        app.dictation = None
+        TextAssistantModule(app).on_dictate_hotkey()
+        app.schedule.assert_called_once_with(app.start_dictation, 77)
+
+        app.schedule.reset_mock()
+        app.dictation = MagicMock()
+        app.dictation.recorder.recording = True
+        TextAssistantModule(app).on_dictate_hotkey()
+        app.schedule.assert_called_once_with(app.dictation.finish)
+
+    def test_picker_hotkey_schedules_picker(self):
+        from escriba.app_modules import CaptureModule
+
+        app = MagicMock()
+        ConfigManager.set("module_capture_enabled", True)
+        CaptureModule(app).on_picker_hotkey()
+        app.schedule.assert_called_once_with(app.start_color_picker)

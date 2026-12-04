@@ -132,6 +132,26 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
       <sub><b>Favorite folders</b>: open in Explorer, terminal or your editor</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-snippets.png" alt="Launcher snippets" width="380"><br>
+      <sub><b>Snippets</b>: <code>;name</code> pastes your template where you were</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-history.png" alt="AI response history" width="380"><br>
+      <sub><b>AI history</b>: <code>hist</code> searches and reopens previous responses</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/launcher-dictionary.png" alt="AI dictionary" width="380"><br>
+      <sub><b>Dictionary</b>: inline <code>def</code> and <code>syn</code></sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/en/snippets.png" alt="Snippet manager" width="380"><br>
+      <sub><b>Snippet manager</b> with <code>{date}</code>, <code>{clipboard}</code>, <code>{input:…}</code> variables</sub>
+    </td>
+  </tr>
 </table>
 
 ### 📸 Screen capture &amp; image editor (`Alt+PrintScreen`)
@@ -141,7 +161,11 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
   <sub><b>Annotation editor</b>: arrows, shapes, highlight, text, numbered steps, blur, pen and crop — then copy or save</sub>
   <br><br>
   <img src="docs/capturas/en/capture-bar.png" alt="Post-capture quick bar" width="420"><br>
-  <sub><b>Quick bar</b>: every capture is already in your clipboard — edit or save in one click</sub>
+  <sub><b>Quick bar</b>: every capture is already in your clipboard — edit, save, extract its text, ask the AI or pin it in one click</sub>
+  <br><br>
+  <img src="docs/capturas/en/capture-pinned.png" alt="Capture pinned on screen" width="360">&nbsp;&nbsp;
+  <img src="docs/capturas/en/dictation.png" alt="Voice dictation indicator" width="300"><br>
+  <sub><b>Pinned capture</b> always on top and <b>voice dictation</b> (optional hotkeys in Settings)</sub>
 </div>
 
 ### ⚙️ Settings
@@ -182,7 +206,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * 🔎 **Instant search & free-form prompts**: accent- and case-insensitive filtering, or type any instruction (`Shift+Enter` for multiline).
 * ⚡ **Auto-replace**: actions with `auto_replace` enabled paste the result directly without opening the result window.
 * 🔠 **Instant transforms, no AI**: with text selected, type `upper`, `snake`, `camel`, `slug`, `sort`, `duplicate`, `join lines`, `word count`… in the menu (or `no ai` to list them all). They apply instantly, offline and without using your API.
-* 🎤 **Voice dictation**: type `dictate` in the launcher (or use *🎤 Dictate* in the tray), speak and press `Enter`: the AI transcribes it, cleans up filler words and punctuation, and pastes the text where you were. On Windows it uses the system microphone; Linux needs `arecord`, `pw-record` or `parecord`, and macOS needs `ffmpeg`.
+* 🎤 **Voice dictation**: type `dictate` in the launcher (or use *🎤 Dictate* in the tray), speak and press `Enter`: the AI transcribes it, cleans up filler words and punctuation, and pastes the text where you were. You can give it a global hotkey in *Settings → Assistant* (pressing it again stops and transcribes). On Windows it uses the system microphone; Linux needs `arecord`, `pw-record` or `parecord`, and macOS needs `ffmpeg`.
 
 ### Quick Launcher (`Alt+Space`)
 * 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking. Press **`Ctrl+Shift+Enter`** on Windows to **Run as Administrator** (UAC).
@@ -205,7 +229,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * ✂ **Snippets (text templates)**: type `;` to list your snippets and `;signature` + `Enter` to paste it into the app you were in (`Shift+Enter` only copies it). They support `{date}`, `{time}`, `{clipboard}`, `{app}` and `{input:Field}`. Copy some text and type `;+name` to save it as a snippet, or manage them in *Settings → Launcher → Snippets…*.
 * 🕘 **AI response history**: `hist` (or `hist <filter>`) searches your previous responses (`Enter` reopens, `Shift+Enter` copies).
 * 🗒 **Quick notes**: `note <text>` appends a timestamped note to `notes.md`; the **Open quick notes** command (`notes`) opens the file.
-* 🎨 **Color picker**: the `color picker` command (or *🎨 Color picker* in the tray) freezes the screen with a magnifier and copies the HEX color of the pixel you click.
+* 🎨 **Color picker**: the `color picker` command (or *🎨 Color picker* in the tray) freezes the screen with a magnifier and copies the HEX color of the pixel you click; you can give it a global hotkey in *Settings → Capture*.
 
 <details>
 <summary><b>Complete Quick Launcher command & shortcut reference</b></summary>

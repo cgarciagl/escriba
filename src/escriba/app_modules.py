@@ -18,7 +18,9 @@ from escriba.core.constants import (
     APP_VERSION,
     DEFAULT_CAPTURE_ACTION,
     DEFAULT_CAPTURE_HOTKEY,
+    DEFAULT_DICTATE_HOTKEY,
     DEFAULT_LAUNCHER_HOTKEY,
+    DEFAULT_PICKER_HOTKEY,
     DEFAULT_REPEAT_HOTKEY,
 )
 
@@ -74,6 +76,14 @@ def is_module_enabled(config: dict | None, key: str, default: bool = True) -> bo
     return default if val is None else bool(val)
 
 
+def _optional_hotkey(config: dict | None, key: str, default: str, override=None) -> str:
+    """Atajo opcional (cuentagotas, dictado): override > config > predeterminado."""
+    if override is not None:
+        return resolve_hotkey(override, default)
+    raw = config.get(key) if config is not None else _escriba().ConfigManager.get(key)
+    return resolve_hotkey(raw, default)
+
+
 def _secondary_default(key: str, fallback: str) -> str:
     """Lee el atajo predeterminado desde `escriba._SECONDARY_HOTKEYS` (respetando parches)."""
     for sec_key, sec_default in _escriba()._SECONDARY_HOTKEYS:
@@ -127,7 +137,9 @@ class TextAssistantModule(SuiteModule):
         super().__init__(app)
         self.last_action: dict | None = None
 
-    def start_hotkeys(self, config: dict | None, hotkey_override=None, repeat_override=None):
+    def start_hotkeys(
+        self, config: dict | None, hotkey_override=None, repeat_override=None, dictate_override=None,
+    ):
         if hotkey_override is None:
             primary = config.get("hotkey") if config is not None else _escriba().ConfigManager.get("hotkey")
         else:
@@ -141,10 +153,29 @@ class TextAssistantModule(SuiteModule):
             combo = resolve_hotkey(repeat_override, default_rep)
         if combo:
             self.app.repeat_hotkey.start(combo)
+        dictate = _optional_hotkey(config, "dictate_hotkey", DEFAULT_DICTATE_HOTKEY, dictate_override)
+        if dictate and hasattr(self.app, "dictate_hotkey"):
+            self.app.dictate_hotkey.start(dictate)
 
     def stop_hotkeys(self):
         self.app.hotkey.stop()
         self.app.repeat_hotkey.stop()
+        if hasattr(self.app, "dictate_hotkey"):
+            self.app.dictate_hotkey.stop()
+
+    def on_dictate_hotkey(self, error: bool = False):
+        """Atajo de dictado: empieza a grabar o, si ya graba, detiene y transcribe."""
+        if error:
+            chk = configured_hotkey("dictate_hotkey", DEFAULT_DICTATE_HOTKEY)
+            lbl = _escriba().format_hotkey_label(chk) if chk else chk
+            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            return
+        dictation = getattr(self.app, "dictation", None)
+        if dictation is not None and dictation.recorder is not None and dictation.recorder.recording:
+            self.app.schedule(dictation.finish)
+            return
+        hwnd = _escriba().get_foreground_window()
+        self.app.schedule(self.app.start_dictation, hwnd)
 
     def remember_last_action(
         self,
@@ -355,9 +386,12 @@ class CaptureModule(SuiteModule):
     name = "capture"
     config_key = "module_capture_enabled"
 
-    def start_hotkeys(self, config: dict, hotkey_override=None):
+    def start_hotkeys(self, config: dict, hotkey_override=None, picker_override=None):
         if not self.is_enabled(config):
             return
+        picker = _optional_hotkey(config, "picker_hotkey", DEFAULT_PICKER_HOTKEY, picker_override)
+        if picker and hasattr(self.app, "picker_hotkey"):
+            self.app.picker_hotkey.start(picker)
         default_chk = _secondary_default("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
         if hotkey_override is None:
             raw = config.get("capture_hotkey") if config is not None else _escriba().ConfigManager.get("capture_hotkey")
@@ -369,6 +403,18 @@ class CaptureModule(SuiteModule):
 
     def stop_hotkeys(self):
         self.app.capture_hotkey.stop()
+        if hasattr(self.app, "picker_hotkey"):
+            self.app.picker_hotkey.stop()
+
+    def on_picker_hotkey(self, error: bool = False):
+        """Atajo del cuentagotas de color."""
+        if error:
+            chk = configured_hotkey("picker_hotkey", DEFAULT_PICKER_HOTKEY)
+            lbl = _escriba().format_hotkey_label(chk) if chk else chk
+            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            return
+        if self.is_enabled():
+            self.app.schedule(self.app.start_color_picker)
 
     def start_screen_capture(self):
         """Inicia la captura de región de pantalla estilo Greenshot."""

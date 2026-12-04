@@ -132,6 +132,26 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
       <sub><b>Carpetas favoritas</b>: abre en Explorador, terminal o tu editor</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-snippets.png" alt="Snippets en el lanzador" width="380"><br>
+      <sub><b>Snippets</b>: <code>;nombre</code> pega tu plantilla donde estabas</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-historial.png" alt="Historial de respuestas de IA" width="380"><br>
+      <sub><b>Historial de IA</b>: <code>hist</code> busca y reabre respuestas anteriores</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/lanzador-diccionario.png" alt="Diccionario con IA" width="380"><br>
+      <sub><b>Diccionario</b>: <code>def</code> y <code>syn</code> en línea</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/capturas/snippets.png" alt="Gestor de snippets" width="380"><br>
+      <sub><b>Gestor de snippets</b> con variables <code>{date}</code>, <code>{clipboard}</code>, <code>{input:…}</code></sub>
+    </td>
+  </tr>
 </table>
 
 ### 📸 Captura de pantalla y editor de imágenes (`Alt+ImprPant`)
@@ -141,7 +161,11 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
   <sub><b>Editor de anotaciones</b>: flechas, formas, resaltado, texto, pasos numerados, desenfoque, lápiz y recorte; luego copia o guarda</sub>
   <br><br>
   <img src="docs/capturas/captura-barra.png" alt="Barra rápida tras capturar" width="420"><br>
-  <sub><b>Barra rápida</b>: cada captura ya está en tu portapapeles; edita o guarda con un clic</sub>
+  <sub><b>Barra rápida</b>: cada captura ya está en tu portapapeles; edita, guarda, extrae el texto, pregunta a la IA o fíjala con un clic</sub>
+  <br><br>
+  <img src="docs/capturas/captura-fijada.png" alt="Captura fijada en pantalla" width="360">&nbsp;&nbsp;
+  <img src="docs/capturas/dictado.png" alt="Indicador de dictado por voz" width="300"><br>
+  <sub><b>Captura fijada</b> siempre visible y <b>dictado por voz</b> (atajos opcionales en Configuración)</sub>
 </div>
 
 ### ⚙️ Configuración
@@ -181,7 +205,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * 🔎 **Búsqueda instantánea e instrucción libre**: filtra sin importar acentos ni mayúsculas, o escribe cualquier instrucción (`Shift+Enter` para varias líneas).
 * ⚡ **Sustitución automática**: las acciones que lo tengan activado pegan el resultado directamente, sin ventana intermedia.
 * 🔠 **Transformaciones instantáneas sin IA**: con texto seleccionado, escribe en el menú `mayus`, `snake`, `camel`, `slug`, `ordenar`, `duplicadas`, `unir líneas`, `contar`… (o `sin ia` para verlas todas). Se aplican al momento, sin conexión y sin gastar API.
-* 🎤 **Dictado por voz**: escribe `dictar` en el lanzador (o usa *🎤 Dictar* en la bandeja), habla y pulsa `Enter`: la IA transcribe, limpia muletillas y puntuación y pega el texto donde estabas. En Windows usa el micrófono del sistema; en Linux necesita `arecord`, `pw-record` o `parecord`, y en macOS `ffmpeg`.
+* 🎤 **Dictado por voz**: escribe `dictar` en el lanzador (o usa *🎤 Dictar* en la bandeja), habla y pulsa `Enter`: la IA transcribe, limpia muletillas y puntuación y pega el texto donde estabas. Puedes asignarle un atajo global en *Configuración → Asistente* (al pulsarlo otra vez se detiene y transcribe). En Windows usa el micrófono del sistema; en Linux necesita `arecord`, `pw-record` o `parecord`, y en macOS `ffmpeg`.
 
 ### Lanzador rápido (`Alt+Space`)
 * 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso. Pulsa **`Ctrl+Shift+Enter`** en Windows para **Ejecutar como Administrador** (UAC).
@@ -204,7 +228,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * ✂ **Snippets (plantillas de texto)**: escribe `;` para ver tus snippets y `;firma` + `Enter` para pegarlo en la app donde estabas (`Shift+Enter` solo lo copia). Admiten `{date}`, `{time}`, `{clipboard}`, `{app}` e `{input:Campo}`. Copia un texto y escribe `;+nombre` para guardarlo como snippet, o gestiónalos en *Configuración → Lanzador → Snippets…*.
 * 🕘 **Historial de respuestas de IA**: `hist` (o `hist <filtro>`) busca en tus respuestas anteriores (`Enter` reabre, `Shift+Enter` copia).
 * 🗒 **Notas rápidas**: `note <texto>` añade una nota con fecha a `notes.md`; el comando **Abrir notas rápidas** (`notas`) abre el archivo.
-* 🎨 **Cuentagotas de color**: el comando `cuentagotas` (o *🎨 Cuentagotas de color* en la bandeja) congela la pantalla con lupa y copia el color HEX del píxel que elijas.
+* 🎨 **Cuentagotas de color**: el comando `cuentagotas` (o *🎨 Cuentagotas de color* en la bandeja) congela la pantalla con lupa y copia el color HEX del píxel que elijas; puedes asignarle un atajo global en *Configuración → Captura*.
 
 <details>
 <summary><b>Referencia completa de comandos y atajos del Lanzador</b></summary>

@@ -49,6 +49,8 @@ if sys.platform == "darwin":
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Shift+Space", "Cmd+Shift+Space", "Ctrl+Space", ""]
     DEFAULT_CAPTURE_HOTKEY = "Ctrl+Shift+4"
     CAPTURE_HOTKEY_PRESETS = ["Ctrl+Shift+4", "Ctrl+Cmd+4", "Ctrl+Alt+S", ""]
+    PICKER_HOTKEY_PRESETS = ["", "Ctrl+Cmd+C", "Ctrl+Alt+C", "Ctrl+Shift+C"]
+    DICTATE_HOTKEY_PRESETS = ["", "Ctrl+Cmd+D", "Ctrl+Alt+D", "Ctrl+Shift+D"]
 elif sys.platform == "win32":
     DEFAULT_HOTKEY = "Win+Alt+E"
     HOTKEY_PRESETS = ["Win+Alt+E", "Ctrl+Alt+E", "Ctrl+Shift+E", "Win+Shift+E"]
@@ -58,6 +60,8 @@ elif sys.platform == "win32":
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Win+Space", ""]
     DEFAULT_CAPTURE_HOTKEY = "Alt+PrintScreen"
     CAPTURE_HOTKEY_PRESETS = ["Alt+PrintScreen", "PrintScreen", "Ctrl+PrintScreen", "Ctrl+Shift+S", ""]
+    PICKER_HOTKEY_PRESETS = ["", "Win+Shift+C", "Ctrl+Alt+C", "Ctrl+Shift+C"]
+    DICTATE_HOTKEY_PRESETS = ["", "Win+Alt+D", "Ctrl+Alt+D", "Ctrl+Shift+D"]
 else:
     DEFAULT_HOTKEY = "Ctrl+Alt+E"
     HOTKEY_PRESETS = ["Ctrl+Alt+E", "Ctrl+Shift+E", "Super+Alt+E", "Ctrl+Alt+Space"]
@@ -67,6 +71,12 @@ else:
     LAUNCHER_HOTKEY_PRESETS = ["Alt+Space", "Ctrl+Space", "Super+Space", ""]
     DEFAULT_CAPTURE_HOTKEY = "Alt+PrintScreen"
     CAPTURE_HOTKEY_PRESETS = ["Alt+PrintScreen", "PrintScreen", "Ctrl+PrintScreen", "Ctrl+Alt+S", ""]
+    PICKER_HOTKEY_PRESETS = ["", "Super+Shift+C", "Ctrl+Alt+C", "Ctrl+Shift+C"]
+    DICTATE_HOTKEY_PRESETS = ["", "Super+Alt+D", "Ctrl+Alt+D", "Ctrl+Shift+D"]
+
+# Atajos opcionales de herramientas (desactivados por defecto: "" = sin atajo).
+DEFAULT_PICKER_HOTKEY = ""
+DEFAULT_DICTATE_HOTKEY = ""
 
 DEFAULT_CAPTURE_ACTION = "menu"  # "menu" | "copy" | "editor"
 

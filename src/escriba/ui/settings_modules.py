@@ -15,12 +15,16 @@ from escriba.core.constants import (
     CAPTURE_HOTKEY_PRESETS,
     DEFAULT_CAPTURE_ACTION,
     DEFAULT_CAPTURE_HOTKEY,
+    DEFAULT_DICTATE_HOTKEY,
     DEFAULT_HOTKEY,
     DEFAULT_LAUNCHER_HOTKEY,
+    DEFAULT_PICKER_HOTKEY,
     DEFAULT_REPEAT_HOTKEY,
+    DICTATE_HOTKEY_PRESETS,
     HISTORY_FILE,
     HOTKEY_PRESETS,
     LAUNCHER_HOTKEY_PRESETS,
+    PICKER_HOTKEY_PRESETS,
     REPEAT_HOTKEY_PRESETS,
 )
 from escriba.ui.settings_dialogs import open_snippets_dialog
@@ -74,6 +78,29 @@ def resolve_hotkey_conflicts(
     return hotkey, repeat, launcher, capture, note
 
 
+def resolve_tool_hotkeys(
+    used: list[str], picker: str, dictate: str, *, picker_enabled: bool = True,
+) -> tuple[str, str, str]:
+    """Normaliza los atajos opcionales (cuentagotas y dictado) y omite los que choquen.
+
+    `used` son los atajos ya asignados. Devuelve `(picker, dictate, note)`.
+    """
+    taken = {u.strip().lower() for u in used if u and u.strip()}
+    picker = (picker or "").strip()
+    dictate = (dictate or "").strip()
+    note = ""
+    if picker and picker_enabled:
+        if picker.lower() in taken:
+            picker = ""
+            note += tr("config.picker_conflict")
+        else:
+            taken.add(picker.lower())
+    if dictate and dictate.lower() in taken:
+        dictate = ""
+        note += tr("config.dictate_conflict")
+    return picker, dictate, note
+
+
 class ModuleTabsMixin:
     """Pestañas Asistente / Lanzador / Captura de `ConfigWindow` y sincronización de módulos activos."""
 
@@ -100,9 +127,20 @@ class ModuleTabsMixin:
         rep_presets = list(REPEAT_HOTKEY_PRESETS)
         if current_rep not in rep_presets:
             rep_presets.insert(0, current_rep)
-        rep_row = self._field_row(hk_card, tr("config.repeat_hotkey"), width=18, pady=(0, 0))
+        rep_row = self._field_row(hk_card, tr("config.repeat_hotkey"), width=18, pady=(0, 8))
         tb.Combobox(
             rep_row, textvariable=self.repeat_hotkey_var, values=rep_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
+        ).pack(side=LEFT)
+
+        current_dic = self._saved_hotkey("dictate_hotkey", DEFAULT_DICTATE_HOTKEY)
+        self.dictate_hotkey_var = tk.StringVar(value=current_dic)
+        dic_presets = list(DICTATE_HOTKEY_PRESETS)
+        if current_dic not in dic_presets:
+            dic_presets.insert(0, current_dic)
+        dic_row = self._field_row(hk_card, tr("config.dictate_hotkey"), width=18, pady=(0, 0))
+        tb.Combobox(
+            dic_row, textvariable=self.dictate_hotkey_var, values=dic_presets,
             style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
         ).pack(side=LEFT)
 
@@ -234,6 +272,18 @@ class ModuleTabsMixin:
         )
         self._capture_hotkey_cb.pack(side=LEFT)
 
+        current_pick = self._saved_hotkey("picker_hotkey", DEFAULT_PICKER_HOTKEY)
+        self.picker_hotkey_var = tk.StringVar(value=current_pick)
+        pick_presets = list(PICKER_HOTKEY_PRESETS)
+        if current_pick not in pick_presets:
+            pick_presets.insert(0, current_pick)
+        pick_row = self._field_row(cfg_card, tr("config.picker_hotkey"), width=18, pady=(0, 10))
+        self._picker_hotkey_cb = tb.Combobox(
+            pick_row, textvariable=self.picker_hotkey_var, values=pick_presets,
+            style="Escriba.TCombobox", font=(MONO_FONT, 9), width=22,
+        )
+        self._picker_hotkey_cb.pack(side=LEFT)
+
         self._capture_after_map = [
             ("menu", tr("config.capture_after_menu")),
             ("copy", tr("config.capture_after_copy")),
@@ -287,6 +337,7 @@ class ModuleTabsMixin:
 
         cap_on = bool(self.module_capture_var.get())
         self._capture_hotkey_cb.configure(state="normal" if cap_on else "disabled")
+        self._picker_hotkey_cb.configure(state="normal" if cap_on else "disabled")
         self._capture_after_cb.configure(state="readonly" if cap_on else "disabled")
         self._set_badge(getattr(self, "_capture_badge", None), cap_on)
 
@@ -325,6 +376,8 @@ class ModuleTabsMixin:
             ConfigManager.get("repeat_hotkey", DEFAULT_REPEAT_HOTKEY) or "",
             self._saved_hotkey("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY),
             self._saved_hotkey("capture_hotkey", DEFAULT_CAPTURE_HOTKEY),
+            self._saved_hotkey("picker_hotkey", DEFAULT_PICKER_HOTKEY),
+            self._saved_hotkey("dictate_hotkey", DEFAULT_DICTATE_HOTKEY),
         )
         new_hotkey, new_repeat, new_launcher, new_capture, conflict_note = resolve_hotkey_conflicts(
             self.hotkey_var.get(),
@@ -334,6 +387,14 @@ class ModuleTabsMixin:
             launcher_enabled=new_launcher_en,
             capture_enabled=new_capture_en,
         )
+        new_picker, new_dictate, tool_note = resolve_tool_hotkeys(
+            [new_hotkey, new_repeat, new_launcher if new_launcher_en else "",
+             new_capture if new_capture_en else ""],
+            self.picker_hotkey_var.get(),
+            self.dictate_hotkey_var.get(),
+            picker_enabled=new_capture_en,
+        )
+        conflict_note += tool_note
         after_lbl_to_id = {lbl: cid for cid, lbl in self._capture_after_map}
         new_capture_after = after_lbl_to_id.get(self.capture_after_var.get(), DEFAULT_CAPTURE_ACTION)
 
@@ -345,12 +406,15 @@ class ModuleTabsMixin:
         ConfigManager.set("launcher_hotkey", new_launcher)
         ConfigManager.set("capture_hotkey", new_capture)
         ConfigManager.set("capture_after_action", new_capture_after)
+        ConfigManager.set("picker_hotkey", new_picker)
+        ConfigManager.set("dictate_hotkey", new_dictate)
 
         hotkeys = (new_hotkey, new_repeat, new_launcher, new_capture)
+        tool_hotkeys = {"picker_hotkey": new_picker, "dictate_hotkey": new_dictate}
         modules_changed = (new_launcher_en, new_capture_en, new_clipboard_en) != prev_modules
-        hotkeys_changed = hotkeys != prev_hotkeys
+        hotkeys_changed = (*hotkeys, new_picker, new_dictate) != prev_hotkeys
         if modules_changed and hasattr(self.app, "reload_modules"):
-            self.app.reload_modules(*hotkeys)
+            self.app.reload_modules(*hotkeys, **tool_hotkeys)
         elif (hotkeys_changed or modules_changed) and hasattr(self.app, "reload_hotkey"):
-            self.app.reload_hotkey(*hotkeys)
+            self.app.reload_hotkey(*hotkeys, **tool_hotkeys)
         return conflict_note

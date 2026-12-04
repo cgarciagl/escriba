@@ -92,6 +92,13 @@ class TrayIconManager:
             return tr("tray.capture_region", hotkey=format_hotkey_label(chk))
         return tr("tray.capture_region_plain")
 
+    @staticmethod
+    def _tool_label(key: str, hotkey_key: str) -> str:
+        """Etiqueta de una herramienta con su atajo opcional entre paréntesis."""
+        hk = str(ConfigManager.get(hotkey_key, "") or "").strip()
+        label = tr(key)
+        return f"{label} ({format_hotkey_label(hk)})" if hk else label
+
     def _is_launcher_enabled(self) -> bool:
         fn = getattr(self.app, "is_launcher_enabled", None)
         if callable(fn):
@@ -134,12 +141,12 @@ class TrayIconManager:
                 visible=lambda item: self._is_capture_enabled(),
             ),
             pystray.MenuItem(
-                tr("tray.color_picker"),
+                lambda item: self._tool_label("tray.color_picker", "picker_hotkey"),
                 lambda icon, item: self.app.schedule(self.app.start_color_picker),
                 visible=lambda item: self._is_capture_enabled(),
             ),
             pystray.MenuItem(
-                tr("tray.dictate"),
+                lambda item: self._tool_label("tray.dictate", "dictate_hotkey"),
                 # Desde la bandeja no hay ventana de origen: el texto se muestra en una ventana.
                 lambda icon, item: self.app.schedule(self.app.start_dictation, 0),
             ),

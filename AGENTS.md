@@ -10,7 +10,7 @@
 
 - **Versión:** `APP_VERSION` en `src/escriba/core/constants.py` (fuente única de verdad; actualmente `1.6.0`)
 - **Plataformas:** Windows (`ctypes.windll`, `winreg`, `RegisterHotKey`), macOS (`pynput`, PyObjC) y Linux X11/Wayland (`pynput`, `xdotool`, `xclip`, respaldo `wtype`/`wl-copy`/`wl-paste`). Todo lo dependiente del sistema pasa por el paquete `escriba.plataforma`.
-- **Atajos globales:** Configurables desde Configuración (`hotkey`, `repeat_hotkey`, `launcher_hotkey`, `capture_hotkey`).
+- **Atajos globales:** Configurables desde Configuración (`hotkey`, `repeat_hotkey`, `launcher_hotkey`, `capture_hotkey` y los opcionales `picker_hotkey` / `dictate_hotkey`).
 
 ---
 
@@ -123,7 +123,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 3. **Asistente de texto (`hotkey` / `repeat_hotkey`)**: `_on_hotkey` → `_capture_selected_text` (preserva datos no textuales del portapapeles si no hay texto) → `FloatingMenu` → si la acción tiene `{input:...}`, solicita valores → `start_ai_action` → `ThinkingWindow` → `generate_text` en hilo secundario → `ResultWindow` (streaming, diff, refinar, encadenar, sustituir/insertar en texto plano o HTML).
 4. **Lanzador universal (`launcher_hotkey`)**: `_on_launcher_hotkey` → `LauncherWindow` → busca apps, carpetas favoritas, historial de portapapeles, calculadora, conversores, utilidades, comandos del sistema o consultas directas a IA.
 5. **Captura y editor (`capture_hotkey` o bandeja)**: `_on_capture_hotkey` → `ScreenCaptureOverlay` → acción post-captura configurada (`CaptureQuickBar`, copiar, guardar o abrir `ImageEditorWindow` para anotar y exportar). La barra rápida también ofrece **Texto** (OCR: `CaptureModule.extract_text`), **Preguntar** (`ask_about_image`) y **Fijar** (`pin_image`); la imagen viaja como adjunto (`attachments`) por `start_ai_action` → `generate_text`.
-6. **Herramientas extra**: cuentagotas (`start_color_picker`, comando `cuentagotas` del lanzador o bandeja) y dictado (`start_dictation`, comando `dictar` o bandeja) se abren desde `EscribaApp`; los comandos del lanzador que abren herramientas propias van en `LauncherWindow._APP_COMMANDS` y llevan `"extra": True` para no salir en la lista inicial.
+6. **Herramientas extra**: cuentagotas (`start_color_picker`, `picker_hotkey` con `hotkey_id=5`, comando `cuentagotas` del lanzador o bandeja) y dictado (`start_dictation`, `dictate_hotkey` con `hotkey_id=6`, comando `dictar` o bandeja) se abren desde `EscribaApp`; los comandos del lanzador que abren herramientas propias van en `LauncherWindow._APP_COMMANDS` y llevan `"extra": True` para no salir en la lista inicial.
 
 ### Clientes de IA
 
@@ -203,6 +203,7 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 | `repeat_hotkey` | string | Atajo secundario para repetir la última acción sin abrir menú |
 | `launcher_hotkey` | string | Atajo global del lanzador universal (por defecto: `"Alt+Space"`; `""` desactiva) |
 | `capture_hotkey` | string | Atajo global de captura de pantalla (por defecto: `"Alt+PrintScreen"`; `""` desactiva) |
+| `picker_hotkey` / `dictate_hotkey` | string | Atajos opcionales del cuentagotas (pestaña Captura, solo con el módulo activo) y del dictado (pestaña Asistente; pulsarlo mientras graba detiene y transcribe). Por defecto `""` (desactivados); los conflictos se omiten con `resolve_tool_hotkeys` |
 | `capture_after_action` | string | Acción tras capturar región: `"menu"` (barra rápida, por defecto), `"editor"` o `"copy"` |
 | `module_launcher_enabled` | boolean | Activa o desactiva el módulo del lanzador universal (por defecto: `true`) |
 | `module_capture_enabled` | boolean | Activa o desactiva el módulo de captura y editor de pantalla (por defecto: `true`) |
