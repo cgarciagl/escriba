@@ -128,7 +128,7 @@ jobs:
       - run: test -x dist/Escriba
       - name: Prueba de humo (la app arranca y sigue viva)
         run: |
-          xvfb-run -a dist/Escriba > smoke.log 2>&1 &
+          ESCRIBA_FAULTHANDLER=1 xvfb-run -a dist/Escriba > smoke.log 2>&1 &
           PID=$!
           sleep 10
           if kill -0 $PID 2>/dev/null; then

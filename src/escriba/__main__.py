@@ -6,6 +6,12 @@
 import os
 import sys
 
+if os.environ.get("ESCRIBA_FAULTHANDLER"):
+    # Diagnóstico de caídas nativas (segfault) en la prueba de humo de la CI.
+    import faulthandler
+
+    faulthandler.enable(all_threads=True)
+
 if not __package__ and not getattr(sys, "frozen", False):
     # Ejecutado como script (``python src/escriba``): sys.path[0] apunta a src/escriba;
     # se sustituye por src/ para que ``import escriba`` resuelva el paquete.
