@@ -4,7 +4,7 @@ Escriba — Captura de pantalla (Alt+ImprPant) y barra flotante rápida.
 Incluye:
 - save_image_dialog(): diálogo para guardar imágenes (PNG/JPEG/WebP/BMP).
 - ScreenCaptureOverlay: selector de región multi-monitor con pantalla congelada.
-- CaptureQuickBar: barra flotante rápida tras capturar (Copiar / Editar / Guardar).
+- CaptureQuickBar: barra flotante rápida tras capturar (Editar / Guardar / Texto / Preguntar / Fijar).
 
 El motor gráfico puro vive en `escriba.capture.engine` (re-exportado aquí por compatibilidad)
 y el editor de anotaciones completo vive en `escriba.capture.editor`.
@@ -338,6 +338,15 @@ class CaptureQuickBar:
             command=self._save,
         ).pack(side=LEFT, padx=(0, 6), ipady=2)
 
+        for key, cmd in (
+            ("capture.quick_ocr", self._ocr),
+            ("capture.quick_ask", self._ask),
+            ("capture.quick_pin", self._pin),
+        ):
+            tb.Button(body, text=tr(key), style="Escriba.TButton", command=cmd).pack(
+                side=LEFT, padx=(0, 6), ipady=2,
+            )
+
         tb.Button(
             body, text=tr("capture.quick_close"), style="Escriba.TButton",
             command=self.hide,
@@ -360,6 +369,9 @@ class CaptureQuickBar:
         win.bind("E", lambda e: self._edit())
         win.bind("s", lambda e: self._save())
         win.bind("S", lambda e: self._save())
+        for keys, handler in (("tT", self._ocr), ("aA", self._ask), ("pP", self._pin)):
+            for k in keys:
+                win.bind(k, lambda e, h=handler: h())
         win.focus_force()
 
         self._auto_close_id = win.after(9000, self.hide)
@@ -369,6 +381,26 @@ class CaptureQuickBar:
         self.hide()
         if img is not None:
             self.app.open_image_editor(img)
+
+    def _take_image(self):
+        img = self._image
+        self.hide()
+        return img
+
+    def _ocr(self):
+        img = self._take_image()
+        if img is not None:
+            self.app.extract_text_from_image(img)
+
+    def _ask(self):
+        img = self._take_image()
+        if img is not None:
+            self.app.ask_about_image(img)
+
+    def _pin(self):
+        img = self._take_image()
+        if img is not None:
+            self.app.pin_image(img)
 
     def _save(self):
         img = self._image

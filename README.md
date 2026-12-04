@@ -181,6 +181,8 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * ★ **Favorites first**: frequently used actions rise to the top, recent custom prompts are remembered, and you can save any prompt with **★ Save** (`Ctrl+S`/`⌘S`).
 * 🔎 **Instant search & free-form prompts**: accent- and case-insensitive filtering, or type any instruction (`Shift+Enter` for multiline).
 * ⚡ **Auto-replace**: actions with `auto_replace` enabled paste the result directly without opening the result window.
+* 🔠 **Instant transforms, no AI**: with text selected, type `upper`, `snake`, `camel`, `slug`, `sort`, `duplicate`, `join lines`, `word count`… in the menu (or `no ai` to list them all). They apply instantly, offline and without using your API.
+* 🎤 **Voice dictation**: type `dictate` in the launcher (or use *🎤 Dictate* in the tray), speak and press `Enter`: the AI transcribes it, cleans up filler words and punctuation, and pastes the text where you were. On Windows it uses the system microphone; Linux needs `arecord`, `pw-record` or `parecord`, and macOS needs `ffmpeg`.
 
 ### Quick Launcher (`Alt+Space`)
 * 🚀 **Launch any installed program**: scans Windows Start Menu, Registry `App Paths`, and UWP/Microsoft Store apps (plus `.app` bundles on macOS and `.desktop` entries on Linux) with fuzzy/acronym matching (`vsc` → *Visual Studio Code*) and frequency ranking. Press **`Ctrl+Shift+Enter`** on Windows to **Run as Administrator** (UAC).
@@ -198,6 +200,12 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
   * `tr [lang] <text>`: instant translation (`tr hola mundo`, `tr fr good morning`).
   * `clip <instruction>`: processes whatever is currently in your clipboard with AI.
   * `/<filter>`: launches your compose actions from `actions.json` directly.
+  * `def <word>` / `syn <word>`: inline AI dictionary and synonyms.
+  * `sum <url>`: downloads a web page and summarizes it in the result window.
+* ✂ **Snippets (text templates)**: type `;` to list your snippets and `;signature` + `Enter` to paste it into the app you were in (`Shift+Enter` only copies it). They support `{date}`, `{time}`, `{clipboard}`, `{app}` and `{input:Field}`. Copy some text and type `;+name` to save it as a snippet, or manage them in *Settings → Launcher → Snippets…*.
+* 🕘 **AI response history**: `hist` (or `hist <filter>`) searches your previous responses (`Enter` reopens, `Shift+Enter` copies).
+* 🗒 **Quick notes**: `note <text>` appends a timestamped note to `notes.md`; the **Open quick notes** command (`notes`) opens the file.
+* 🎨 **Color picker**: the `color picker` command (or *🎨 Color picker* in the tray) freezes the screen with a magnifier and copies the HEX color of the pixel you click.
 
 <details>
 <summary><b>Complete Quick Launcher command & shortcut reference</b></summary>
@@ -212,6 +220,12 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 | **AI Translation** | `tr <text>` · `tr en\|es\|fr\|de\|pt\|it <text>` | Instant translation (ES ↔ EN by default or explicit target language) |
 | **AI Clipboard** | `clip <instruction>` | Run an AI instruction over the current clipboard text |
 | **AI Actions** | `/<action>` | Launch compose actions from `actions.json` |
+| **AI Dictionary** | `def <word>` · `syn <word>` | Inline definition or synonyms and antonyms |
+| **Summarize web** | `sum <url>` | Downloads the page and summarizes it with AI |
+| **Snippets** | `;` · `;<name>` · `;+<name>` | Pastes a snippet into the source app (`Shift+Enter` copies) or saves the clipboard as a snippet |
+| **AI History** | `hist` · `hist <filter>` | Searches previous AI responses (`Enter` reopen, `Shift+Enter` copy) |
+| **Notes** | `note <text>` · `notes` | Appends a timestamped note to `notes.md` or opens the file |
+| **Tools** | `color picker` · `dictate` · `snippets` | Color picker, voice dictation and snippet manager |
 | **Calculator & %** | `200 + 15%` · `500 - 20%` · `15% of 200` · `sqrt(144)` · `2^10` | Arithmetic, percentages, functions (`abs`, `round`, `sqrt`, `sin`, `cos`, `tan`, `log`, `log10`, `pow`, `floor`, `ceil`, `pi`, `e`) and modulo (`10 % 3`) |
 | **Unit Converter** | `10 km to mi` · `75 kg to lb` · `30 c to f` · `2048 mb to gb` | Length, mass, temperature, digital data, speed, and time (`to` / `in` / `a` / `en`) |
 | **Color Converter** | `#ff5c16` · `#f50` · `rgb(255, 92, 22)` | HEX ↔ RGB ↔ HSL with live color swatch |
@@ -225,7 +239,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 
 ### Screen Capture & Image Editor (`Alt+PrintScreen`)
 * 📷 **Multi-monitor region capture**: press **`Alt+PrintScreen`** (`Ctrl+Shift+4` on macOS, customizable in *Settings → General*) to freeze the screen, drag to select any region with live `W × H px` dimensions (`Shift` for 1:1 square, `Enter` for full screen, `Esc` to cancel), and copy it straight to the clipboard (`CF_DIB` + `PNG`).
-* ⚡ **Post-capture quick bar**: immediately offers **Edit** (`E`/`Enter`) and **Save…** (`S`) right next to your selection — or configure *Settings → General → After capturing* to copy only (with an *Edit* toast) or always open the editor.
+* ⚡ **Post-capture quick bar**: immediately offers **Edit** (`E`/`Enter`), **Save…** (`S`), **Text** (`T`, extracts the text in the image with AI), **Ask** (`A`, ask the AI anything about the capture) and **Pin** (`P`, keeps the capture floating on top as a reference: drag it, scroll to zoom, right-click to copy, edit or change opacity, double-click to close) right next to your selection — or configure *Settings → General → After capturing* to copy only (with an *Edit* toast) or always open the editor.
 * 🎨 **Vector image annotation editor**: open from the quick bar or tray menu (*Image editor*), paste from the clipboard (`Ctrl+V`), open a file (`Ctrl+O`), or capture a new region from inside the editor.
 * ✏️ **Annotation tools**: **Move/Select** (`V`), **Arrow** (`A`), **Rectangle** (`R`), **Ellipse** (`E`), **Line** (`L`), **Highlighter** (`H`), **Text callout** (`T`, with auto-contrast solid pill option), **Numbered steps** (`N`: `①`, `②`, `③`…), **Blur / Pixelate** (`B` to obfuscate sensitive info), **Freehand pen** (`P`), and **Crop** (`C`).
 * 🛠️ **Full editing controls**: color palette + custom color picker, stroke width, font size, zoom (`Ctrl+wheel`, Fit, `100%`), **Undo/Redo** (`Ctrl+Z`/`Ctrl+Y`), **Copy** (`Ctrl+C`), and **Save** (`Ctrl+S` as PNG, JPEG, WebP, or BMP).

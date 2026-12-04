@@ -78,6 +78,9 @@ class EscribaApp:
         self.capture_quick_bar = CaptureQuickBar(self)
         self.image_editor = ImageEditorWindow(self)
         self._capture_overlay: ScreenCaptureOverlay | None = None
+        self._color_picker = None
+        self.pinned_images: list = []
+        self.dictation = None
         self.tooltip = TooltipNotification(self.root)
         self.tray = TrayIconManager(self)
         # El refresco del menú se hace en el hilo principal (obligatorio en macOS).
@@ -250,6 +253,33 @@ class EscribaApp:
 
     def open_image_editor(self, image=None):
         self.capture_module.open_image_editor(image)
+
+    def extract_text_from_image(self, image):
+        self.capture_module.extract_text(image)
+
+    def ask_about_image(self, image, question: str | None = None):
+        self.capture_module.ask_about_image(image, question)
+
+    def pin_image(self, image, x: int | None = None, y: int | None = None):
+        self.capture_module.pin_image(image, x, y)
+
+    def start_color_picker(self):
+        self.capture_module.start_color_picker()
+
+    def open_snippets_manager(self):
+        from escriba.ui.settings_dialogs import open_snippets_dialog
+
+        open_snippets_dialog(self.root)
+
+    def start_dictation(self, prev_hwnd=None):
+        """Dictado por voz: graba, transcribe con IA y pega en la ventana de origen."""
+
+        if self.dictation is None:
+            from escriba.assistant.dictation import DictationWindow
+
+            self.dictation = DictationWindow(self)
+        hwnd = prev_hwnd if prev_hwnd is not None else get_foreground_window()
+        self.dictation.start(hwnd)
 
     def open_about(self):
         self.about_window.show()

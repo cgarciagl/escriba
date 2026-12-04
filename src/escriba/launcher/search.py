@@ -11,6 +11,7 @@ from escriba.launcher.queries import (
     _make_ai_ask_item,
     parse_launcher_ai_query,
     parse_launcher_clipboard_query,
+    parse_launcher_tools_query,
     parse_launcher_web_query,
 )
 
@@ -67,6 +68,50 @@ def get_system_commands() -> list[dict]:
             "subtitle": tr("launcher.sys_sign_out_sub"),
             "keywords": "cerrar sesion sign out signout logout log off salir usuario",
             "confirm": True,
+        },
+        {
+            "id": "sys:color_picker",
+            "command_id": "color_picker",
+            "kind": "system",
+            "icon": "🎨",
+            "name": tr("launcher.sys_picker"),
+            "subtitle": tr("launcher.sys_picker_sub"),
+            "keywords": "cuentagotas color picker eyedropper pipeta hex rgb pixel",
+            "confirm": False,
+            "extra": True,
+        },
+        {
+            "id": "sys:dictate",
+            "command_id": "dictate",
+            "kind": "system",
+            "icon": "🎤",
+            "name": tr("launcher.sys_dictate"),
+            "subtitle": tr("launcher.sys_dictate_sub"),
+            "keywords": "dictar dictado voz microfono dictate dictation voice microphone speech",
+            "confirm": False,
+            "extra": True,
+        },
+        {
+            "id": "sys:notes",
+            "command_id": "open_notes",
+            "kind": "system",
+            "icon": "🗒",
+            "name": tr("launcher.sys_notes"),
+            "subtitle": tr("launcher.sys_notes_sub"),
+            "keywords": "notas notes apuntes nota note",
+            "confirm": False,
+            "extra": True,
+        },
+        {
+            "id": "sys:snippets",
+            "command_id": "manage_snippets",
+            "kind": "system",
+            "icon": "✂",
+            "name": tr("launcher.sys_snippets"),
+            "subtitle": tr("launcher.sys_snippets_sub"),
+            "keywords": "snippets plantillas fragmentos textos templates",
+            "confirm": False,
+            "extra": True,
         },
         {
             "id": "sys:refresh_apps",
@@ -141,6 +186,8 @@ def filter_launcher_items(
     actions: list[dict] | None = None,
     allow_ai_fallback: bool = False,
     clipboard_history=None,
+    history=None,
+    snippets: list[dict] | None = None,
 ) -> list[dict]:
     """Filtra y ordena apps, carpetas, comandos del sistema, calculadora, web, utilerías, portapapeles e IA."""
     usage = usage if isinstance(usage, dict) else {}
@@ -160,7 +207,7 @@ def filter_launcher_items(
         sys_items = [
             {**cmd, "section": tr("launcher.section_system")}
             for cmd in system_commands
-            if cmd["id"] not in used_ids and cmd.get("command_id") != "refresh_apps"
+            if cmd["id"] not in used_ids and cmd.get("command_id") != "refresh_apps" and not cmd.get("extra")
         ]
         result = frequent + sys_items
         if len(result) < 8:
@@ -175,6 +222,10 @@ def filter_launcher_items(
     cb_items = parse_launcher_clipboard_query(clean, clipboard_history=clipboard_history)
     if cb_items:
         return cb_items[:limit]
+
+    tool_items = parse_launcher_tools_query(clean, history=history, snippets=snippets)
+    if tool_items:
+        return tool_items[:limit]
 
     ai_items = parse_launcher_ai_query(clean, actions=actions)
     if ai_items:

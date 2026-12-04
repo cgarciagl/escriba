@@ -9,11 +9,13 @@ y respuestas rápidas de IA.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import tkinter as tk
 import webbrowser
 from typing import TYPE_CHECKING
+from urllib.parse import urlparse
 
 import pyperclip
 import ttkbootstrap as tb
@@ -29,23 +31,28 @@ from escriba.launcher.inline_ai import LauncherInlineAIMixin, build_ai_request
 from escriba.launcher.core import (
     LAUNCHER_DISK_CACHE_TTL,
     _truncate,
+    append_note,
+    notes_path,
+    save_snippet,
     filter_launcher_items,
     get_system_commands,
     load_custom_launcher_apps,
     load_favorite_folders,
     load_launcher_cache,
+    load_snippets,
     save_launcher_cache,
 )
 from escriba.plataforma import (
     bring_app_to_front, clipboard_copy, clipboard_paste, discover_installed_apps,
     get_foreground_app_name, get_foreground_window, launch_app, monitor_workarea, open_folder,
-    run_system_command,
+    open_path, run_system_command,
 )
 from escriba.ui.common import (
     _FM_ACCENT, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_BORDER, _FM_CARD, _FM_DANGER, _FM_HOVER,
     _FM_MUTED, _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT, fade_window, scaled,
 )
-from escriba.assistant.result import start_ai_action
+from escriba.assistant.result import _paste_to_origin, start_ai_action
+from escriba.launcher.web import SUMMARIZE_URL_PROMPT, fetch_page_text
 
 if TYPE_CHECKING:
     from escriba.app import EscribaApp
@@ -377,6 +384,8 @@ class LauncherWindow(LauncherInlineAIMixin):
             self._all_apps(), get_system_commands(), self._query, usage=usage,
             actions=self._actions, allow_ai_fallback=is_ready(),
             clipboard_history=cb_hist,
+            history=getattr(self.app, "history", None),
+            snippets=load_snippets(),
         )
         self._sel = 0
         self._render()
@@ -425,8 +434,8 @@ class LauncherWindow(LauncherInlineAIMixin):
         is_util = kind in ("util", "util_json")
         is_web = kind == "web"
         is_folder = kind == "folder"
-        is_cb = kind in ("cb", "cb_empty")
-        is_ai = kind in ("ai_ask", "ai_cmd", "ai_clip", "ai_tr", "ai_action")
+        is_cb = kind in ("cb", "cb_empty", "snippet", "snippet_new", "note", "history", "noop")
+        is_ai = kind in ("ai_ask", "ai_cmd", "ai_clip", "ai_tr", "ai_action", "ai_def", "ai_syn", "ai_sum")
         is_mono = is_calc or kind == "util"
         icon = item.get("icon") or "▸"
         icon_fg = item.get("icon_fg") or (
@@ -470,6 +479,14 @@ class LauncherWindow(LauncherInlineAIMixin):
             "ai_cmd": tr("launcher.badge_cmd"),
             "ai_tr": tr("launcher.badge_tr"),
             "ai_action": tr("launcher.badge_action"),
+            "ai_def": tr("launcher.badge_ai"),
+            "ai_syn": tr("launcher.badge_ai"),
+            "ai_sum": tr("launcher.badge_ai"),
+            "snippet": tr("launcher.badge_snippet"),
+            "snippet_new": tr("launcher.badge_snippet"),
+            "note": tr("launcher.badge_note"),
+            "history": tr("launcher.badge_history"),
+            "noop": "·",
         }
         badge_text = badge_map.get(kind, tr("launcher.badge_app"))
         badge = tk.Label(
@@ -629,6 +646,14 @@ class LauncherWindow(LauncherInlineAIMixin):
         "ai_ask": "_exec_ai_query",
         "ai_cmd": "_exec_ai_query",
         "ai_tr": "_exec_ai_query",
+        "ai_def": "_exec_ai_query",
+        "ai_syn": "_exec_ai_query",
+        "ai_sum": "_exec_ai_summarize_url",
+        "noop": "_exec_noop",
+        "snippet": "_exec_snippet",
+        "snippet_new": "_exec_snippet_new",
+        "note": "_exec_note",
+        "history": "_exec_history",
         "ai_clip": "_exec_ai_clip",
         "ai_action": "_exec_ai_action",
         "cb_empty": "_exec_noop",
@@ -796,6 +821,10 @@ class LauncherWindow(LauncherInlineAIMixin):
         if cmd_id == "refresh_apps":
             self.preload_apps(force=True, notify=True)
             return
+        if cmd_id in self._APP_COMMANDS:
+            self._record_usage(item["id"])
+            getattr(self, self._APP_COMMANDS[cmd_id])()
+            return
         self._record_usage(item["id"])
         try:
             run_system_command(cmd_id)
@@ -804,6 +833,120 @@ class LauncherWindow(LauncherInlineAIMixin):
                 tr("launcher.cmd_error", name=item.get("name", ""), error=exc),
                 "danger",
             )
+
+    # Comandos del lanzador que abren herramientas propias de Escriba (no del sistema).
+    _APP_COMMANDS = {
+        "color_picker": "_cmd_color_picker",
+        "dictate": "_cmd_dictate",
+        "open_notes": "_cmd_open_notes",
+        "manage_snippets": "_cmd_manage_snippets",
+    }
+
+    def _cmd_color_picker(self):
+        if hasattr(self.app, "start_color_picker"):
+            self.app.start_color_picker()
+
+    def _cmd_dictate(self):
+        if hasattr(self.app, "start_dictation"):
+            self.app.start_dictation(self._prev_hwnd)
+
+    def _cmd_open_notes(self):
+        path = notes_path()
+        try:
+            if not os.path.exists(path):
+                append_note(tr("launcher.notes_first"), path=path)
+            open_path(path)
+        except Exception as exc:
+            self.app.tooltip.show(tr("launcher.launch_error", name=path, error=exc), "danger")
+
+    def _cmd_manage_snippets(self):
+        if hasattr(self.app, "open_snippets_manager"):
+            self.app.open_snippets_manager()
+
+    def _exec_snippet(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """Snippet `;nombre`: lo pega en la app de origen (Shift+Enter: solo lo copia)."""
+        hwnd = self._prev_hwnd
+        app_name = self._app_name
+        self.hide()
+        self._record_usage(item["id"])
+        raw = str(item.get("value") or "")
+        inputs = extract_prompt_inputs(raw)
+        extra = None
+        if inputs and hasattr(self.app, "floating_menu"):
+            extra = self.app.floating_menu._ask_prompt_inputs(item.get("name", ""), inputs)
+            if extra is None:
+                return
+        text = expand_prompt_vars(raw, extra_vars={"app": app_name, **(extra or {})})
+        if force_window or not hwnd:
+            self._copy_text(text)
+            self.app.tooltip.show(tr("launcher.sn_copied"), "success", 2200)
+            return
+        threading.Thread(target=_paste_to_origin, args=(self.app, hwnd, text), daemon=True).start()
+
+    def _exec_snippet_new(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`;+nombre`: guarda el texto del portapapeles como snippet."""
+        self.hide()
+        text = self._read_clipboard()
+        name = str(item.get("snippet_name") or "").strip()
+        if not text.strip():
+            self.app.tooltip.show(tr("launcher.sn_clip_empty"), "warning", 3000)
+            return
+        if save_snippet(name, text):
+            self.app.tooltip.show(tr("launcher.sn_saved", name=name), "success", 2600)
+
+    def _exec_note(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`note texto`: añade la nota con fecha al archivo de notas."""
+        self.hide()
+        try:
+            append_note(str(item.get("value") or ""))
+            self.app.tooltip.show(
+                tr("launcher.note_saved"), "success", 2600,
+                action=(tr("launcher.sys_notes"), self._cmd_open_notes),
+            )
+        except Exception as exc:
+            self.app.tooltip.show(tr("launcher.note_error", error=exc), "danger")
+
+    def _exec_history(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`hist`: reabre la respuesta (Shift+Enter: solo la copia)."""
+        entry = item.get("entry")
+        self.hide()
+        if entry is None:
+            return
+        if force_window:
+            self._copy_text(entry.result)
+            self.app.tooltip.show(tr("result.copied"), "success", 2200)
+            return
+        self.app.open_history_entry(entry)
+
+    def _exec_ai_summarize_url(self, item: dict, force_window: bool = False, as_admin: bool = False):
+        """`sum <url>`: descarga la página en segundo plano y la resume en `ResultWindow`."""
+        hwnd = self._prev_hwnd
+        self.hide()
+        if not is_ready():
+            self._warn_not_configured()
+            return
+        url = str(item.get("url") or "")
+        host = urlparse(url).netloc or url
+        self.app.tooltip.show(tr("launcher.ai_sum_status"), "info", 2500)
+
+        def task():
+            try:
+                title, text = fetch_page_text(url)
+            except Exception as exc:
+                self.app.schedule(self.app.tooltip.show, tr("launcher.ai_sum_error", error=exc), "danger")
+                return
+            if not text.strip():
+                self.app.schedule(self.app.tooltip.show, tr("launcher.ai_sum_empty"), "warning", 3500)
+                return
+            user_text = f"URL: {url}\n" + (f"Título: {title}\n" if title else "") + f"\n{text}"
+            self.app.schedule(
+                lambda: start_ai_action(
+                    self.app, SUMMARIZE_URL_PROMPT, user_text, hwnd,
+                    tr("launcher.ai_sum_label", host=host),
+                ),
+            )
+
+        threading.Thread(target=task, daemon=True).start()
 
     def _exec_app(self, item: dict, force_window: bool = False, as_admin: bool = False):
         """App instalada o personalizada (Ctrl+Shift+Enter: como administrador)."""

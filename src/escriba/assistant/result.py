@@ -142,9 +142,11 @@ class _ResultSession:
         history_turns: list[tuple[str, str]] | None = None,
         user_input: str | None = None,
         apply_language: bool = True,
+        attachments: list[dict] | None = None,
     ):
         self.app = app
         self.prompt = prompt
+        self.attachments = list(attachments) if attachments else []
         self.text = text
         self.user_input = text if user_input is None else user_input
         self.prev_hwnd = prev_hwnd
@@ -185,7 +187,7 @@ class _ResultSession:
             label=self.label, streaming=True, on_stop=self.cancel,
             temperature=self.temperature, strip_markdown=self.strip_markdown,
             history_turns=self.history_turns, custom_model=self.custom_model,
-            apply_language=self.apply_language,
+            apply_language=self.apply_language, attachments=self.attachments,
         )
 
     def _append(self, piece: str):
@@ -218,6 +220,7 @@ class _ResultSession:
                 temperature=self.temperature, strip_markdown=self.strip_markdown,
                 history_turns=next_turns, custom_model=self.custom_model,
                 elapsed_s=self.elapsed_s, apply_language=self.apply_language,
+                attachments=self.attachments,
             )
 
     def fail(self, exc: Exception):
@@ -243,6 +246,7 @@ class _ResultSession:
                 history_turns=self.history_turns,
                 user_input=self.user_input,
                 apply_language=self.apply_language,
+                attachments=self.attachments,
             ))
         self.app.tooltip.show(str(exc), "danger", action=action)
 
@@ -271,6 +275,8 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
             extra_kwargs["history"] = session.history_turns
         if not session.apply_language:
             extra_kwargs["apply_language"] = False
+        if session.attachments:
+            extra_kwargs["attachments"] = session.attachments
 
         t0 = time.monotonic()
         result, provider = generate_text(
@@ -305,6 +311,7 @@ def start_ai_action(
     history_turns: list[tuple[str, str]] | None = None,
     user_input: str | None = None,
     apply_language: bool = True,
+    attachments: list[dict] | None = None,
 ) -> _ResultSession:
     """Muestra el indicador de progreso y lanza la acción en un hilo."""
     session = _ResultSession(
@@ -316,6 +323,7 @@ def start_ai_action(
         history_turns=history_turns,
         user_input=user_input,
         apply_language=apply_language,
+        attachments=attachments,
     )
     session.thinking = ThinkingWindow(app.root, status or f"{label.strip()}…", on_cancel=session.cancel)
     threading.Thread(target=run_ai_action, args=(app, session), daemon=True).start()
@@ -346,8 +354,10 @@ class ResultWindow:
         custom_model: str = "",
         elapsed_s: float | None = None,
         apply_language: bool = True,
+        attachments: list[dict] | None = None,
     ):
         label = label or tr("result.custom_prompt")
+        self.attachments = list(attachments) if attachments else []
         self.app = app
         self.result = result
         self.prev_hwnd = prev_hwnd
@@ -856,6 +866,7 @@ class ResultWindow:
             history_turns=turns,
             user_input=instruction,
             apply_language=self.apply_language,
+            attachments=self.attachments,
         )
 
     def _regenerate(self):
@@ -871,4 +882,5 @@ class ResultWindow:
             temperature=self.temperature,
             strip_markdown=self.strip_markdown,
             apply_language=self.apply_language,
+            attachments=self.attachments,
         )

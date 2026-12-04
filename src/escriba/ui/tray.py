@@ -133,6 +133,16 @@ class TrayIconManager:
                 lambda icon, item: self.app.schedule(self.app.open_image_editor),
                 visible=lambda item: self._is_capture_enabled(),
             ),
+            pystray.MenuItem(
+                tr("tray.color_picker"),
+                lambda icon, item: self.app.schedule(self.app.start_color_picker),
+                visible=lambda item: self._is_capture_enabled(),
+            ),
+            pystray.MenuItem(
+                tr("tray.dictate"),
+                # Desde la bandeja no hay ventana de origen: el texto se muestra en una ventana.
+                lambda icon, item: self.app.schedule(self.app.start_dictation, 0),
+            ),
             pystray.MenuItem(tr("tray.history"), pystray.Menu(self._history_items)),
             pystray.MenuItem(
                 tr("tray.config"),

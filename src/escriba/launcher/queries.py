@@ -107,6 +107,47 @@ def parse_launcher_ai_query(query: str, actions: list[dict] | None = None) -> li
             }]
         return []
 
+    # 3b. Diccionario y sinónimos: `def palabra`, `syn palabra`
+    for pref, kind, icon in (
+        ("def ", "ai_def", "📖"), ("define ", "ai_def", "📖"),
+        ("syn ", "ai_syn", "≈"), ("sin ", "ai_syn", "≈"),
+    ):
+        if low.startswith(pref):
+            body = clean[len(pref):].strip()
+            if not body or (kind == "ai_syn" and pref == "sin " and not body[:1].isalpha()):
+                break  # `sin (30)` sigue siendo la función seno de la calculadora
+            return [{
+                "id": f"ai:{kind[3:]}",
+                "kind": kind,
+                "icon": icon,
+                "name": tr(f"launcher.{kind}", query=_truncate(body, 40)),
+                "subtitle": tr(f"launcher.{kind}_sub"),
+                "query": body,
+                "inline": True,
+                "keywords": "",
+            }]
+
+    # 3c. Resumir una página web: `sum <url>`
+    for pref in ("sum ", "resume ", "resumir "):
+        if low.startswith(pref):
+            url = clean[len(pref):].strip()
+            if not url:
+                return []
+            if not url.lower().startswith(("http://", "https://")):
+                if not _DOMAIN_RE.match(url):
+                    return []
+                url = f"https://{url}"
+            return [{
+                "id": "ai:sum",
+                "kind": "ai_sum",
+                "icon": "🌐",
+                "name": tr("launcher.ai_sum", url=_truncate(url, 44)),
+                "subtitle": tr("launcher.ai_sum_sub"),
+                "url": url,
+                "inline": False,
+                "keywords": "",
+            }]
+
     # 4. Traducción rápida al vuelo: `tr ...` o `trad ...`
     for pref in ("tr ", "trad "):
         if low.startswith(pref):
@@ -279,3 +320,92 @@ def parse_launcher_clipboard_query(query: str, clipboard_history=None) -> list[d
             "keywords": "",
         })
     return out
+
+
+def parse_launcher_tools_query(query: str, history=None, snippets: list[dict] | None = None) -> list[dict]:
+    """Herramientas con prefijo: historial de IA (`hist`), snippets (`;`, `;+nombre`) y notas (`note`)."""
+    clean = (query or "").strip()
+    if not clean:
+        return []
+    low = clean.lower()
+
+    # Snippets: `;` lista, `;texto` filtra y `;+nombre` guarda el portapapeles como snippet.
+    if clean.startswith(";"):
+        body = clean[1:].strip()
+        if body.startswith("+"):
+            name = body[1:].strip()
+            if not name:
+                return [{
+                    "id": "sn:new_hint", "kind": "noop", "icon": "✚",
+                    "name": tr("launcher.sn_new_hint"), "subtitle": tr("launcher.sn_new_hint_sub"),
+                    "keywords": "",
+                }]
+            return [{
+                "id": "sn:new", "kind": "snippet_new", "icon": "✚",
+                "name": tr("launcher.sn_new", name=_truncate(name, 36)),
+                "subtitle": tr("launcher.sn_new_sub"), "snippet_name": name, "keywords": "",
+            }]
+        items = list(snippets or [])
+        if body:
+            words = body.lower().split()
+            starts = [s for s in items if s["name"].lower().startswith(body.lower())]
+            rest = [
+                s for s in items
+                if s not in starts and all(w in f"{s['name']} {s['text']}".lower() for w in words)
+            ]
+            items = starts + rest
+        if not items:
+            return [{
+                "id": "sn:empty", "kind": "noop", "icon": "✂",
+                "name": tr("launcher.sn_empty"), "subtitle": tr("launcher.sn_new_hint_sub"),
+                "keywords": "",
+            }]
+        return [{
+            "id": f"sn:{s['name']}",
+            "kind": "snippet",
+            "icon": "✂",
+            "name": s["name"],
+            "subtitle": _truncate(" ".join(s["text"].split()), 60),
+            "value": s["text"],
+            "keywords": "",
+        } for s in items]
+
+    # Nota rápida: `note texto` / `nota texto`
+    for pref in ("note ", "nota "):
+        if low.startswith(pref):
+            body = clean[len(pref):].strip()
+            if not body:
+                return []
+            return [{
+                "id": "note:add", "kind": "note", "icon": "🗒",
+                "name": tr("launcher.note_add", text=_truncate(body, 40)),
+                "subtitle": tr("launcher.note_add_sub"), "value": body, "keywords": "",
+            }]
+
+    # Historial de respuestas de IA: `hist` o `hist <filtro>`
+    if low == "hist" or low.startswith("hist "):
+        sub_q = clean[4:].strip().lower()
+        entries = history.entries() if history is not None else []
+        out: list[dict] = []
+        for idx, entry in enumerate(entries):
+            label = entry.label.split("  ", 1)[-1].strip()
+            hay = f"{label} {entry.result} {entry.selected_text}".lower()
+            if sub_q and not all(w in hay for w in sub_q.split()):
+                continue
+            out.append({
+                "id": f"hist:{idx}",
+                "kind": "history",
+                "icon": "🕘",
+                "name": _truncate(" ".join(entry.result.split()), 52),
+                "subtitle": f"{entry.timestamp:%d/%m %H:%M} · {label}",
+                "entry": entry,
+                "keywords": "",
+            })
+        if not out:
+            return [{
+                "id": "hist:empty", "kind": "noop", "icon": "🕘",
+                "name": tr("launcher.hist_empty"), "subtitle": tr("launcher.hist_empty_sub"),
+                "keywords": "",
+            }]
+        return out
+    return []

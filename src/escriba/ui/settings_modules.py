@@ -23,6 +23,7 @@ from escriba.core.constants import (
     LAUNCHER_HOTKEY_PRESETS,
     REPEAT_HOTKEY_PRESETS,
 )
+from escriba.ui.settings_dialogs import open_snippets_dialog
 from escriba.ui.common import (
     _FM_CARD,
     _FM_MUTED,
@@ -180,6 +181,11 @@ class ModuleTabsMixin:
             command=self._open_folders_dialog,
         )
         self._launcher_folders_btn.pack(side=LEFT, expand=True, fill=X, ipady=3)
+        self._launcher_snippets_btn = tb.Button(
+            cfg_card, text=tr("config.launcher_snippets_btn"), style="Card.Escriba.TButton",
+            command=lambda: open_snippets_dialog(self.window or self.app.root),
+        )
+        self._launcher_snippets_btn.pack(fill=X, pady=(8, 0), ipady=3)
 
         cb_card, self._clipboard_badge = self._card(
             tab,
@@ -271,6 +277,7 @@ class ModuleTabsMixin:
         self._launcher_hotkey_cb.configure(state=l_state)
         self._launcher_custom_btn.configure(state=l_state)
         self._launcher_folders_btn.configure(state=l_state)
+        self._launcher_snippets_btn.configure(state=l_state)
         self._clipboard_hist_chk.configure(state=l_state)
         self._set_badge(getattr(self, "_launcher_badge", None), launcher_on)
         self._set_badge(

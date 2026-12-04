@@ -11,6 +11,7 @@ Escriba — Menú flotante tipo paleta de comandos.
 
 from __future__ import annotations
 
+import threading
 import tkinter as tk
 from typing import TYPE_CHECKING
 
@@ -56,7 +57,8 @@ from escriba.launcher.window import (  # noqa: F401
     LAUNCHER_WIDTH,
     LauncherWindow,
 )
-from escriba.assistant.result import start_ai_action
+from escriba.assistant.result import _paste_to_origin, start_ai_action
+from escriba.assistant.transforms import apply_transform, local_actions, text_stats
 
 if TYPE_CHECKING:
     from escriba.app import EscribaApp
@@ -96,8 +98,13 @@ def build_items(
     has_selection: bool = True,
     app_name: str = "",
     recent_prompts: list[str] | None = None,
+    local: list[dict] | None = None,
 ) -> list[dict]:
-    """Filas a mostrar: acciones filtradas, recientes opcionales e instrucción libre."""
+    """Filas a mostrar: acciones filtradas, recientes, transformaciones locales e instrucción libre.
+
+    Las transformaciones locales (sin IA) solo aparecen al escribir algo con texto seleccionado,
+    para no alargar la lista inicial; «sin ia» / «no ai» las lista todas por su sección.
+    """
     eligible = [
         a for a in actions
         if _mode_matches(a, has_selection) and action_matches_app(a, app_name)
@@ -110,6 +117,8 @@ def build_items(
             eligible = promoted + [a for a in eligible if a["label"] not in app_labels]
 
     items = [{"kind": "action", "action": a} for a in filter_actions(eligible, query)]
+    if has_selection and query.strip() and local:
+        items.extend({"kind": "action", "action": a} for a in filter_actions(local, query))
     if not query.strip() and recent_prompts:
         for p in recent_prompts[:3]:
             if p and p.strip():
@@ -151,6 +160,7 @@ class FloatingMenu:
         self._text = ""
         self._has_selection = True
         self._actions: list[dict] = []
+        self._local_actions: list[dict] = []
         self._items: list[dict] = []
         self._rows: list[list[tk.Widget]] = []
         self._sel = 0
@@ -180,7 +190,7 @@ class FloatingMenu:
             pass
 
     # ── Apertura ────────────────────────────────────────────
-    def show(self, selected_text: str):
+    def show(self, selected_text: str, prev_hwnd=None):
         self.hide()
         if not is_ready():
             self.app.tooltip.show(
@@ -193,11 +203,12 @@ class FloatingMenu:
         # Se leen en cada apertura: los cambios en actions.json se aplican al momento.
         actions, warnings = load_actions()
         self._actions = _with_frequent_first(actions)
+        self._local_actions = local_actions()
         self._text = selected_text
         self._has_selection = bool(selected_text.strip())
         self._query = ""
         self._sel = 0
-        self._prev_hwnd = get_foreground_window()
+        self._prev_hwnd = prev_hwnd or get_foreground_window()
         self._app_name = get_foreground_app_name(self._prev_hwnd)
 
         win = tk.Toplevel(self.app.root)
@@ -288,6 +299,7 @@ class FloatingMenu:
         self._items = build_items(
             self._actions, "", has_selection=self._has_selection,
             app_name=self._app_name, recent_prompts=self._recent_prompts(),
+            local=self._local_actions,
         )
         self._render()
 
@@ -380,6 +392,7 @@ class FloatingMenu:
             self._items = build_items(
                 self._actions, query, has_selection=self._has_selection,
                 app_name=self._app_name, recent_prompts=self._recent_prompts(),
+            local=self._local_actions,
             )
             self._sel = 0
             self._render()
@@ -463,6 +476,7 @@ class FloatingMenu:
             self._items = build_items(
                 self._actions, self._query, has_selection=self._has_selection,
                 app_name=self._app_name, recent_prompts=self._recent_prompts(),
+            local=self._local_actions,
             )
             if self.window and self.window.winfo_exists():
                 self._render()
@@ -588,8 +602,32 @@ class FloatingMenu:
         dlg.wait_window()
         return result
 
+    def _on_local_transform(self, action: dict):
+        """Transformación sin IA: sustituye al instante en la app de origen (o copia si no hay)."""
+        tid = action["local"]
+        text = self._text
+        if tid == "stats":
+            st = text_stats(text)
+            self.app.tooltip.show(tr("transform.stats_msg", **st), "info", 6000)
+            return
+        try:
+            result = apply_transform(tid, text)
+        except Exception as exc:
+            self.app.tooltip.show(str(exc), "danger", 4000)
+            return
+        if self._prev_hwnd:
+            threading.Thread(
+                target=_paste_to_origin, args=(self.app, self._prev_hwnd, result), daemon=True,
+            ).start()
+        else:
+            LauncherWindow._copy_text(result)
+            self.app.tooltip.show(tr("result.copied"), "success", 2200)
+
     def _on_action(self, action: dict):
         self.hide()
+        if action.get("local"):
+            self._on_local_transform(action)
+            return
         inputs = extract_prompt_inputs(action["prompt"])
         extra = None
         if inputs:

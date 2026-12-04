@@ -53,6 +53,20 @@ def build_ai_request(item: dict) -> tuple[str, str, str, dict]:
                 "Return ONLY the translated text, without explanations or comments."
             )
         return prompt, query, f"◐  {query}", {"temperature": 0.2, "apply_language": False}
+    if kind == "ai_def":
+        prompt = (
+            "Actúa como un diccionario. Da la definición de la palabra o expresión del usuario: "
+            "categoría gramatical, 1 a 3 acepciones breves y un ejemplo de uso. "
+            "Si es una palabra en otro idioma, indica también su traducción. Sé conciso."
+        )
+        return prompt, query, f"📖  {_truncate(query, 32)}", {"temperature": 0.2, "apply_language": True}
+    if kind == "ai_syn":
+        prompt = (
+            "Da sinónimos de la palabra o expresión del usuario, en su mismo idioma, agrupados por "
+            "matiz si tiene varios sentidos, y al final una línea con antónimos. "
+            "Formato compacto: listas separadas por comas, sin explicaciones largas."
+        )
+        return prompt, query, f"≈  {_truncate(query, 32)}", {"temperature": 0.3, "apply_language": True}
     # ai_ask (pregunta rápida)
     prompt = (
         "Responde de forma directa, clara y concisa. "

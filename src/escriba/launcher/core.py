@@ -26,6 +26,7 @@ from escriba.launcher.queries import (  # noqa: F401
     _shell_label,
     parse_launcher_ai_query,
     parse_launcher_clipboard_query,
+    parse_launcher_tools_query,
     parse_launcher_web_query,
 )
 from escriba.launcher.search import (  # noqa: F401
@@ -37,6 +38,11 @@ from escriba.launcher.search import (  # noqa: F401
 from escriba.launcher.storage import (  # noqa: F401
     LAUNCHER_DISK_CACHE_TTL,
     _folder_mode_label,
+    append_note,
+    delete_snippet,
+    load_snippets,
+    notes_path,
+    save_snippet,
     load_custom_launcher_apps,
     load_favorite_folders,
     load_launcher_cache,

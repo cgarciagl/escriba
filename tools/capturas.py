@@ -48,6 +48,12 @@ os.makedirs(OUT_DIR, exist_ok=True)
 app = MagicMock()
 app.root = root
 app.history = History()
+if args.lang == "en":
+    app.history.add("≡  Summarize", "p", "text", "Thursday's meeting moved to Friday at 10 AM.", "gemini")
+    app.history.add("✉  Improve Email", "p", "text", "Dear colleagues, I would like to inform you…", "gemini")
+else:
+    app.history.add("≡  Resumir", "p", "texto", "La reunión del jueves pasa al viernes a las 10.", "gemini")
+    app.history.add("✉  Mejorar Correo", "p", "texto", "Estimados compañeros, les informo que…", "gemini")
 app.schedule.side_effect = lambda cb, *a: cb(*a)
 app.tooltip = TooltipNotification(root)
 
@@ -205,9 +211,16 @@ with (
         os.makedirs(_d, exist_ok=True)
         _fl.append({"name": _n.capitalize(), "path": _d})
     cfg.ConfigManager._cache["launcher_folders"] = _fl
+    cfg.ConfigManager._cache["snippets"] = (
+        [{"name": "firma", "text": "Saludos cordiales,\nCarlos"},
+         {"name": "fecha", "text": "{date}"}] if args.lang == "es" else
+        [{"name": "signature", "text": "Best regards,\nCarlos"}, {"name": "today", "text": "{date}"}]
+    )
     for _q, _name in (("200 + 15%", "15_lanzador_calculadora"), ("10 km to mi", "16_lanzador_conversor"),
                       ("#ff5c16", "17_lanzador_color"), ("cb", "18_lanzador_portapapeles"),
-                      ("escr", "19_lanzador_carpetas"), ("uuid", "20_lanzador_utilidades")):
+                      ("escr", "19_lanzador_carpetas"), ("uuid", "20_lanzador_utilidades"),
+                      (";", "23_lanzador_snippets"), ("hist", "24_lanzador_historial"),
+                      ("def efímero" if args.lang == "es" else "def ephemeral", "25_lanzador_diccionario")):
         launcher.search_var.set(_q)
         launcher._on_query_change()
         shot(launcher.window, _name)
@@ -248,4 +261,22 @@ qb = CaptureQuickBar(app)
 qb.show(_img, 400, 300)
 shot(qb.window, "22_captura_barra")
 qb.hide()
+
+# Herramientas nuevas: snippets, captura fijada y dictado
+from escriba.ui.settings_dialogs import open_snippets_dialog  # noqa: E402
+from escriba.capture.tools import PinnedImageWindow  # noqa: E402
+from escriba.assistant.dictation import DictationWindow  # noqa: E402
+
+_sd = open_snippets_dialog(root)
+shot(_sd, "26_snippets")
+_sd.destroy()
+_pin = PinnedImageWindow(app, _img.resize((450, 260)), 100, 100)
+shot(_pin.window, "27_captura_fijada")
+_pin.close()
+_dw = DictationWindow(app)
+_dw.recorder = MagicMock(recording=True, elapsed=7.0)
+_dw._build()
+shot(_dw.window, "28_dictado")
+_dw.recorder = None
+_dw._close_window()
 print("ok")

@@ -364,3 +364,124 @@ class LauncherDialogsMixin:
         dlg.grab_set()
 
     # ── Actualizaciones ─────────────────────────────────────
+
+
+# ─────────────────────────────────────────────────────────────
+# Gestor de snippets (plantillas de texto del lanzador, `;nombre`)
+# ─────────────────────────────────────────────────────────────
+def open_snippets_dialog(parent) -> tk.Toplevel:
+    """Ventana para crear, editar y borrar snippets (`snippets` en config.json)."""
+    from escriba.launcher.storage import delete_snippet, load_snippets, save_snippet
+
+    dlg = tb.Toplevel(parent)
+    dlg.title(tr("snippets.title", app=APP_NAME))
+    dlg.resizable(True, True)
+    dlg.attributes("-topmost", True)
+    apply_dark_style(dlg)
+    center_window(dlg, 580, 520)
+
+    frame = tk.Frame(dlg, bg=_FM_BG, padx=18, pady=14)
+    frame.pack(fill=BOTH, expand=True)
+    tk.Label(
+        frame, text=tr("snippets.hint"), font=(UI_FONT, 8),
+        bg=_FM_BG, fg=_FM_MUTED, wraplength=scaled(dlg, 530), justify=LEFT,
+    ).pack(anchor=W, pady=(0, 10))
+
+    list_frame = tk.Frame(frame, bg=_FM_BG)
+    list_frame.pack(fill=X)
+    listbox = tk.Listbox(
+        list_frame, height=7, bg=_FM_CARD, fg=_FM_TEXT, selectbackground=_FM_ACCENT,
+        selectforeground=_FM_ACCENT_FG, font=(UI_FONT, 9), relief="flat",
+        highlightthickness=1, highlightbackground=_FM_BORDER, activestyle="none",
+        exportselection=False,
+    )
+    listbox.pack(side=LEFT, fill=BOTH, expand=True)
+    sb = tb.Scrollbar(list_frame, orient="vertical", command=listbox.yview,
+                      style="Escriba.Vertical.TScrollbar")
+    sb.pack(side=RIGHT, fill=Y)
+    listbox.configure(yscrollcommand=sb.set)
+
+    tk.Label(frame, text=tr("snippets.name"), font=(UI_FONT, 9, "bold"),
+             bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W, pady=(12, 3))
+    name_var = tk.StringVar()
+    tb.Entry(frame, textvariable=name_var, font=(UI_FONT, 10), style="Escriba.TEntry").pack(fill=X, ipady=2)
+    tk.Label(frame, text=tr("snippets.text"), font=(UI_FONT, 9, "bold"),
+             bg=_FM_BG, fg=_FM_TEXT).pack(anchor=W, pady=(10, 3))
+    text_box = tk.Text(
+        frame, height=7, wrap=tk.WORD, font=(MONO_FONT, 9), bg=_FM_CARD, fg=_FM_TEXT,
+        insertbackground=_FM_ACCENT, relief="flat", highlightthickness=1,
+        highlightbackground=_FM_BORDER, padx=6, pady=4, undo=True,
+    )
+    text_box.pack(fill=BOTH, expand=True)
+
+    status_var = tk.StringVar()
+    tk.Label(frame, textvariable=status_var, font=(UI_FONT, 8),
+             bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(anchor=W, pady=(6, 0))
+
+    items: list[dict] = []
+
+    def _refresh(select: str | None = None):
+        items[:] = load_snippets()
+        listbox.delete(0, tk.END)
+        for it in items:
+            preview = " ".join(it["text"].split())
+            listbox.insert(tk.END, f";{it['name']}  —  {preview[:60]}")
+        if select:
+            for i, it in enumerate(items):
+                if it["name"].lower() == select.lower():
+                    listbox.selection_clear(0, tk.END)
+                    listbox.selection_set(i)
+                    listbox.see(i)
+
+    def _on_select(_event=None):
+        sel = listbox.curselection()
+        if not sel:
+            return
+        it = items[sel[0]]
+        name_var.set(it["name"])
+        text_box.delete("1.0", tk.END)
+        text_box.insert("1.0", it["text"])
+
+    def _new():
+        listbox.selection_clear(0, tk.END)
+        name_var.set("")
+        text_box.delete("1.0", tk.END)
+        status_var.set("")
+
+    def _save():
+        name = name_var.get().strip().lstrip(";").strip()
+        text = text_box.get("1.0", "end-1c")
+        if not name or not text.strip():
+            status_var.set(tr("snippets.missing"))
+            return
+        sel = listbox.curselection()
+        if sel and items[sel[0]]["name"].lower() != name.lower():
+            delete_snippet(items[sel[0]]["name"])  # renombrado
+        save_snippet(name, text)
+        _refresh(select=name)
+        status_var.set(tr("snippets.saved", name=name))
+
+    def _delete():
+        sel = listbox.curselection()
+        if not sel:
+            return
+        name = items[sel[0]]["name"]
+        delete_snippet(name)
+        _refresh()
+        _new()
+        status_var.set(tr("snippets.deleted", name=name))
+
+    listbox.bind("<<ListboxSelect>>", _on_select)
+
+    btns = tk.Frame(frame, bg=_FM_BG)
+    btns.pack(side=BOTTOM, fill=X, pady=(10, 0))
+    tb.Button(btns, text=tr("snippets.new"), style="Escriba.TButton", command=_new).pack(side=LEFT)
+    tb.Button(btns, text=tr("snippets.delete"), style="Escriba.TButton", command=_delete).pack(
+        side=LEFT, padx=(8, 0))
+    tb.Button(btns, text=tr("common.close"), style="Escriba.TButton", command=dlg.destroy).pack(side=RIGHT)
+    tb.Button(btns, text=tr("snippets.save"), bootstyle="warning", command=_save).pack(
+        side=RIGHT, padx=(0, 8))
+    dlg.bind("<Escape>", lambda e: dlg.destroy())
+
+    _refresh()
+    return dlg

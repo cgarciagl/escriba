@@ -1,0 +1,415 @@
+"""Pruebas de las herramientas nuevas: adjuntos de IA, transformaciones locales, snippets,
+notas, historial y consultas del lanzador, lectura de páginas web, cuentagotas y dictado."""
+
+import os
+from datetime import datetime
+from unittest.mock import MagicMock, patch
+
+import pytest
+from PIL import Image
+
+from escriba.assistant.ai_clients import (
+    GeminiClient,
+    OpenAICompatibleClient,
+    generate_text,
+    image_attachment,
+    make_attachment,
+)
+from escriba.assistant.transforms import (
+    TRANSFORM_IDS,
+    apply_transform,
+    local_actions,
+    text_stats,
+)
+from escriba.core.config import ConfigManager
+from escriba.core.history import History
+from escriba.launcher.queries import parse_launcher_ai_query, parse_launcher_tools_query
+from escriba.launcher.search import filter_launcher_items, get_system_commands
+from escriba.launcher.storage import (
+    append_note,
+    delete_snippet,
+    load_snippets,
+    notes_path,
+    save_snippet,
+)
+from escriba.launcher.web import html_to_text
+
+
+# ─────────────────────────────────────────────────────────────
+# Adjuntos (imagen / audio) en los clientes de IA
+# ─────────────────────────────────────────────────────────────
+class TestAttachments:
+    def test_make_attachment_encodes_base64(self):
+        att = make_attachment(b"hola", "audio/wav")
+        assert att == {"mime": "audio/wav", "data": "aG9sYQ=="}
+
+    def test_image_attachment_is_png_and_downscaled(self):
+        img = Image.new("RGB", (5000, 100), (255, 0, 0))
+        att = image_attachment(img, max_side=1000)
+        assert att["mime"] == "image/png"
+        import base64
+        import io
+
+        decoded = Image.open(io.BytesIO(base64.b64decode(att["data"])))
+        assert max(decoded.size) == 1000
+
+    def test_gemini_payload_puts_media_in_first_user_message(self):
+        att = {"mime": "image/png", "data": "AAAA"}
+        payload = GeminiClient.build_payload("sys", "pregunta", attachments=[att])
+        parts = payload["contents"][0]["parts"]
+        assert parts[0] == {"inline_data": {"mime_type": "image/png", "data": "AAAA"}}
+        assert parts[-1] == {"text": "pregunta"}
+
+    def test_gemini_payload_media_stays_on_first_turn_with_history(self):
+        att = {"mime": "image/png", "data": "AAAA"}
+        payload = GeminiClient.build_payload(
+            "sys", "ajuste", history=[("primera", "respuesta")], attachments=[att],
+        )
+        first, _model, last = payload["contents"]
+        assert "inline_data" in first["parts"][0]
+        assert last["parts"] == [{"text": "ajuste"}]
+
+    def test_openai_payload_image_and_audio_parts(self):
+        atts = [{"mime": "image/png", "data": "IMG"}, {"mime": "audio/wav", "data": "AUD"}]
+        payload = OpenAICompatibleClient.build_payload("m", "sys", "texto", stream=False, attachments=atts)
+        content = payload["messages"][-1]["content"]
+        assert content[0] == {"type": "image_url", "image_url": {"url": "data:image/png;base64,IMG"}}
+        assert content[1] == {"type": "input_audio", "input_audio": {"data": "AUD", "format": "wav"}}
+        assert content[2] == {"type": "text", "text": "texto"}
+
+    def test_openai_payload_without_attachments_keeps_plain_string(self):
+        payload = OpenAICompatibleClient.build_payload("m", "sys", "texto", stream=False)
+        assert payload["messages"][-1]["content"] == "texto"
+
+    def test_generate_text_forwards_attachments(self, monkeypatch):
+        ConfigManager.set("provider", "gemini")
+        fake = MagicMock(return_value="ok")
+        monkeypatch.setattr(GeminiClient, "generate", fake)
+        att = {"mime": "image/png", "data": "X"}
+        generate_text("p", "t", attachments=[att])
+        assert fake.call_args.kwargs["attachments"] == [att]
+
+    def test_generate_text_omits_attachments_when_empty(self, monkeypatch):
+        ConfigManager.set("provider", "gemini")
+        fake = MagicMock(return_value="ok")
+        monkeypatch.setattr(GeminiClient, "generate", fake)
+        generate_text("p", "t")
+        assert "attachments" not in fake.call_args.kwargs
+
+
+# ─────────────────────────────────────────────────────────────
+# Transformaciones locales
+# ─────────────────────────────────────────────────────────────
+class TestTransforms:
+    @pytest.mark.parametrize("tid,text,expected", [
+        ("upper", "hola Mundo", "HOLA MUNDO"),
+        ("lower", "HOLA", "hola"),
+        ("title", "el niño's día", "El Niño's Día"),
+        ("sentence", "HOLA. ¿QUÉ TAL? bien", "Hola. ¿Qué tal? Bien"),
+        ("snake", "Nombre de Usuario", "nombre_de_usuario"),
+        ("snake", "userNameId", "user_name_id"),
+        ("camel", "nombre de usuario", "nombreDeUsuario"),
+        ("pascal", "nombre_de_usuario", "NombreDeUsuario"),
+        ("kebab", "Hola Mundo", "hola-mundo"),
+        ("slug", "¡Árbol de Navidad!", "arbol-de-navidad"),
+        ("accents", "canción", "cancion"),
+        ("join", "uno\ndos\n\ntres", "uno dos tres"),
+        ("spaces", "  a   b \n\n\n c ", "a b\n\nc"),
+        ("sort", "pera\nÁrbol\nmanzana", "Árbol\nmanzana\npera"),
+        ("unique", "a\nb\na\nc", "a\nb\nc"),
+        ("reverse", "1\n2\n3", "3\n2\n1"),
+    ])
+    def test_apply_transform(self, tid, text, expected):
+        assert apply_transform(tid, text) == expected
+
+    def test_multiline_case_conversion_is_per_line(self):
+        assert apply_transform("snake", "Hola Mundo\nOtra Línea") == "hola_mundo\notra_línea"
+
+    def test_stats(self):
+        st = text_stats("uno dos\ntres")
+        assert st["words"] == 3 and st["lines"] == 2 and st["chars_no_spaces"] == 10
+        assert text_stats("")["words"] == 0
+
+    def test_unknown_or_stats_raise(self):
+        with pytest.raises(KeyError):
+            apply_transform("stats", "x")
+        with pytest.raises(KeyError):
+            apply_transform("nope", "x")
+
+    def test_local_actions_cover_every_transform(self):
+        acts = local_actions()
+        assert [a["local"] for a in acts] == list(TRANSFORM_IDS)
+        assert all("  " in a["label"] and a["section"] for a in acts)
+
+    def test_menu_shows_local_transforms_only_when_filtering_a_selection(self):
+        from escriba.assistant.menu import build_items
+
+        local = local_actions()
+        assert all(not i["action"].get("local") for i in build_items([], "", True, local=local))
+        upper = build_items([], "mayus", True, local=local)
+        assert any(i["kind"] == "action" and i["action"].get("local") == "upper" for i in upper)
+        assert not any(
+            i["kind"] == "action" and i["action"].get("local")
+            for i in build_items([], "mayus", False, local=local)
+        )
+
+
+# ─────────────────────────────────────────────────────────────
+# Snippets y notas
+# ─────────────────────────────────────────────────────────────
+class TestSnippetsAndNotes:
+    def test_save_load_replace_delete(self):
+        assert save_snippet(";Firma", "Saludos,\nCarlos")
+        assert save_snippet("dir", "Calle 1")
+        assert save_snippet("FIRMA", "Atentamente")  # reemplaza sin distinguir mayúsculas
+        names = [s["name"] for s in load_snippets()]
+        assert names == ["dir", "FIRMA"]
+        assert delete_snippet("firma")
+        assert not delete_snippet("firma")
+        assert [s["name"] for s in load_snippets()] == ["dir"]
+
+    def test_save_rejects_empty(self):
+        assert not save_snippet("", "x")
+        assert not save_snippet("a", "")
+
+    def test_load_ignores_invalid_entries(self):
+        ConfigManager.set("snippets", [{"name": "ok", "text": "t"}, {"name": ""}, "x", {"name": "OK", "text": "dup"}])
+        assert load_snippets() == [{"name": "ok", "text": "t"}]
+
+    def test_append_note(self, tmp_path):
+        path = str(tmp_path / "sub" / "notas.md")
+        ts = datetime(2026, 12, 4, 10, 30).timestamp()
+        append_note("primera", path=path, now=ts)
+        append_note("línea 1\nlínea 2", path=path, now=ts)
+        content = open(path, encoding="utf-8").read()
+        assert content == (
+            "- **2026-12-04 10:30** — primera\n"
+            "- **2026-12-04 10:30** — línea 1\n  línea 2\n"
+        )
+        with pytest.raises(ValueError):
+            append_note("   ", path=path)
+
+    def test_notes_path_custom(self, tmp_path):
+        ConfigManager.set("notes_file", str(tmp_path / "mis.md"))
+        assert notes_path() == str(tmp_path / "mis.md")
+
+
+# ─────────────────────────────────────────────────────────────
+# Consultas nuevas del lanzador
+# ─────────────────────────────────────────────────────────────
+class TestLauncherTools:
+    def test_snippet_listing_and_filter(self):
+        snips = [{"name": "firma", "text": "Saludos"}, {"name": "dir", "text": "Calle firme"}]
+        all_items = parse_launcher_tools_query(";", snippets=snips)
+        assert [i["name"] for i in all_items] == ["firma", "dir"]
+        assert all(i["kind"] == "snippet" for i in all_items)
+        filtered = parse_launcher_tools_query(";fir", snippets=snips)
+        assert [i["name"] for i in filtered] == ["firma", "dir"]  # prefijo primero
+        assert parse_launcher_tools_query(";zzz", snippets=snips)[0]["kind"] == "noop"
+
+    def test_snippet_new(self):
+        item = parse_launcher_tools_query(";+saludo")[0]
+        assert item["kind"] == "snippet_new" and item["snippet_name"] == "saludo"
+        assert parse_launcher_tools_query(";+")[0]["kind"] == "noop"
+
+    def test_note(self):
+        item = parse_launcher_tools_query("note comprar pan")[0]
+        assert item["kind"] == "note" and item["value"] == "comprar pan"
+        assert parse_launcher_tools_query("note") == []
+
+    def test_history_search(self):
+        hist = History()
+        hist.add("✎  Reescribir", "p", "orig", "Texto sobre gatos", "gemini")
+        hist.add("≡  Resumir", "p", "orig", "Resumen de perros", "gemini")
+        items = parse_launcher_tools_query("hist", history=hist)
+        assert len(items) == 2 and items[0]["kind"] == "history"
+        only = parse_launcher_tools_query("hist gatos", history=hist)
+        assert len(only) == 1 and "gatos" in only[0]["name"]
+        assert parse_launcher_tools_query("hist zzz", history=hist)[0]["kind"] == "noop"
+
+    def test_history_prefix_does_not_hijack_app_names(self):
+        assert parse_launcher_tools_query("historia") == []
+
+    @pytest.mark.parametrize("query,kind,body", [
+        ("def efímero", "ai_def", "efímero"),
+        ("define serendipity", "ai_def", "serendipity"),
+        ("syn rápido", "ai_syn", "rápido"),
+        ("sin feliz", "ai_syn", "feliz"),
+    ])
+    def test_dictionary_queries(self, query, kind, body):
+        item = parse_launcher_ai_query(query)[0]
+        assert item["kind"] == kind and item["query"] == body and item["inline"]
+
+    def test_sin_with_number_is_left_to_calculator(self):
+        assert parse_launcher_ai_query("sin (30)") == []
+        assert parse_launcher_ai_query("sin 30") == []
+
+    def test_summarize_url(self):
+        item = parse_launcher_ai_query("sum example.com/articulo")[0]
+        assert item["kind"] == "ai_sum" and item["url"] == "https://example.com/articulo"
+        assert parse_launcher_ai_query("sum https://a.org")[0]["url"] == "https://a.org"
+        assert parse_launcher_ai_query("sum no es url") == []
+
+    def test_build_ai_request_for_dictionary(self):
+        from escriba.launcher.inline_ai import build_ai_request
+
+        prompt, text, label, kwargs = build_ai_request({"kind": "ai_syn", "query": "rápido"})
+        assert "sinónimos" in prompt.lower() and text == "rápido" and kwargs["apply_language"]
+
+    def test_filter_launcher_routes_tools_first(self):
+        items = filter_launcher_items([], get_system_commands(), ";", snippets=[{"name": "a", "text": "b"}])
+        assert items[0]["kind"] == "snippet"
+
+    def test_extra_system_commands_hidden_from_default_list_but_searchable(self):
+        cmds = get_system_commands()
+        default = filter_launcher_items([], cmds, "")
+        assert not any(i.get("extra") for i in default)
+        found = filter_launcher_items([], cmds, "cuentagotas")
+        assert found and found[0]["command_id"] == "color_picker"
+        assert filter_launcher_items([], cmds, "dictar")[0]["command_id"] == "dictate"
+
+
+# ─────────────────────────────────────────────────────────────
+# Lectura de páginas web
+# ─────────────────────────────────────────────────────────────
+class TestWebText:
+    def test_html_to_text_skips_noise(self):
+        html = (
+            "<html><head><title> Mi  página </title><style>.x{}</style></head><body>"
+            "<nav>Menú</nav><h1>Título</h1><p>Hola&nbsp;mundo.</p>"
+            "<script>alert(1)</script><ul><li>uno</li><li>dos</li></ul><footer>pie</footer>"
+            "</body></html>"
+        )
+        title, text = html_to_text(html)
+        assert title == "Mi página"
+        assert "Hola mundo." in text and "• uno" in text and "• dos" in text
+        for noise in ("Menú", "alert", "pie", ".x{}"):
+            assert noise not in text
+
+    def test_fetch_page_text_truncates(self, monkeypatch):
+        from escriba.launcher import web
+
+        resp = MagicMock()
+        resp.__enter__.return_value = resp
+        resp.headers = {"Content-Type": "text/html; charset=utf-8"}
+        resp.encoding = "utf-8"
+        resp.iter_content.return_value = [("<p>" + "palabra " * 20000 + "</p>").encode()]
+        monkeypatch.setattr(web.requests, "get", MagicMock(return_value=resp))
+        _title, text = web.fetch_page_text("https://example.com")
+        assert len(text) <= web.MAX_TEXT_CHARS + 2 and text.endswith("…")
+
+
+# ─────────────────────────────────────────────────────────────
+# Cuentagotas y dictado (lógica pura)
+# ─────────────────────────────────────────────────────────────
+class TestPickerAndDictation:
+    def test_pixel_color_and_hex(self):
+        pytest.importorskip("tkinter")
+        from escriba.capture.tools import magnify, pixel_color, rgb_to_hex
+
+        img = Image.new("RGB", (10, 10), (1, 2, 3))
+        img.putpixel((4, 5), (255, 128, 0))
+        assert rgb_to_hex(pixel_color(img, 4, 5)) == "#FF8000"
+        assert pixel_color(img, 99, -5) == (1, 2, 3)  # coordenadas recortadas
+        lens = magnify(img, 4, 5, radius=2, zoom=4)
+        assert lens.size == (20, 20)
+
+    def test_unix_recorder_command_preference(self, monkeypatch):
+        from escriba.plataforma import audio
+
+        monkeypatch.setattr(audio.shutil, "which", lambda name: f"/usr/bin/{name}" if name in ("pw-record", "parecord") else None)
+        cmd = audio._unix_command("/tmp/x.wav", is_mac=False)
+        assert cmd[0] == "pw-record" and cmd[-1] == "/tmp/x.wav"
+        monkeypatch.setattr(audio.shutil, "which", lambda name: None)
+        assert audio._unix_command("/tmp/x.wav", is_mac=True) is None
+
+    def test_recorder_without_tools_raises(self, monkeypatch):
+        from escriba.plataforma import audio
+
+        monkeypatch.setattr(audio, "_unix_command", lambda path, is_mac: None)
+        rec = audio.AudioRecorder()
+        rec._is_windows = False
+        with pytest.raises(audio.AudioUnavailableError):
+            rec.start()
+        assert not rec.recording and not rec._path
+
+    def test_recorder_stop_returns_bytes_and_cleans_up(self, monkeypatch, tmp_path):
+        from escriba.plataforma import audio
+
+        def fake_cmd(path, is_mac):
+            return ["fake", path]
+
+        class FakeProc:
+            def __init__(self, cmd, **kw):
+                self.path = cmd[-1]
+
+            def poll(self):
+                return None
+
+            def send_signal(self, sig):
+                with open(self.path, "wb") as f:
+                    f.write(b"RIFFdata")
+
+            def wait(self, timeout=None):
+                return 0
+
+        monkeypatch.setattr(audio, "_unix_command", fake_cmd)
+        monkeypatch.setattr(audio.subprocess, "Popen", FakeProc)
+        monkeypatch.setattr(audio.time, "sleep", lambda s: None)
+        rec = audio.AudioRecorder()
+        rec._is_windows = False
+        rec.start()
+        path = rec._path
+        assert rec.recording
+        assert rec.stop() == b"RIFFdata"
+        assert not os.path.exists(path)
+
+    def test_format_elapsed(self):
+        pytest.importorskip("tkinter")
+        from escriba.assistant.dictation import format_elapsed
+
+        assert format_elapsed(0) == "0:00" and format_elapsed(75.9) == "1:15"
+
+
+@patch("escriba.assistant.result.generate_text")
+def test_run_ai_action_passes_attachments(mock_gen):
+    pytest.importorskip("tkinter")
+    from escriba.assistant.result import _ResultSession, run_ai_action
+
+    mock_gen.return_value = ("hola", "gemini")
+    app = MagicMock()
+    att = {"mime": "image/png", "data": "X"}
+    session = _ResultSession(app, "p", "t", None, "lbl", attachments=[att])
+    run_ai_action(app, session)
+    assert mock_gen.call_args.kwargs["attachments"] == [att]
+
+
+def test_dictation_finish_sends_audio_and_pastes_to_origin():
+    pytest.importorskip("tkinter")
+    from escriba.assistant import dictation
+
+    app = MagicMock()
+    win = dictation.DictationWindow(app)
+    rec = MagicMock()
+    rec.stop.return_value = b"RIFF" + b"\0" * 4000
+    win.recorder = rec
+    win._prev_hwnd = 42
+    with patch.object(dictation, "start_ai_action") as start:
+        win.finish()
+    kwargs = start.call_args.kwargs
+    assert start.call_args.args[3] == 42 and kwargs["auto_replace"] is True
+    assert kwargs["attachments"][0]["mime"] == "audio/wav"
+    assert kwargs["apply_language"] is False
+
+
+def test_dictation_too_short_does_not_call_ai():
+    pytest.importorskip("tkinter")
+    from escriba.assistant import dictation
+
+    app = MagicMock()
+    win = dictation.DictationWindow(app)
+    win.recorder = MagicMock(stop=MagicMock(return_value=b"RIFF"))
+    with patch.object(dictation, "start_ai_action") as start:
+        win.finish()
+    start.assert_not_called()
+    app.tooltip.show.assert_called_once()

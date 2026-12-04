@@ -427,6 +427,7 @@ from escriba.plataforma.apps import (  # noqa: E402, F401
     discover_installed_apps,
     launch_app,
     open_folder,
+    open_path,
     run_system_command,
 )
 from escriba.plataforma.clipboard import (  # noqa: E402, F401
@@ -443,4 +444,8 @@ from escriba.plataforma.clipboard import (  # noqa: E402, F401
 from escriba.plataforma.screen import (  # noqa: E402, F401
     capture_screen,
     virtual_screen_geometry,
+)
+from escriba.plataforma.audio import (  # noqa: E402, F401
+    AudioRecorder,
+    AudioUnavailableError,
 )

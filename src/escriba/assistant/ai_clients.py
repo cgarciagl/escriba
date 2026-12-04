@@ -18,6 +18,8 @@ Ambos clientes:
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import random
 import threading
@@ -207,6 +209,29 @@ def _check_not_busy(text: str):
         raise RuntimeError(text)
 
 
+# Adjuntos binarios (imágenes de captura, audio de dictado) que acompañan al
+# primer mensaje del usuario: {"mime": "image/png", "data": "<base64>"}.
+Attachment = dict
+
+
+def make_attachment(data: bytes, mime: str) -> Attachment:
+    """Crea un adjunto a partir de bytes crudos (se codifica en Base64)."""
+    return {"mime": mime, "data": base64.b64encode(data).decode("ascii")}
+
+
+def image_attachment(image, max_side: int = 2048) -> Attachment:
+    """Convierte una imagen de Pillow en un adjunto PNG (reducida si es enorme)."""
+    img = image
+    if max(img.size) > max_side:
+        img = img.copy()
+        img.thumbnail((max_side, max_side))
+    if img.mode not in ("RGB", "RGBA", "L"):
+        img = img.convert("RGBA")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return make_attachment(buf.getvalue(), "image/png")
+
+
 # ─────────────────────────────────────────────────────────────
 # Cliente Google Gemini — API oficial
 # ─────────────────────────────────────────────────────────────
@@ -270,14 +295,25 @@ class GeminiClient:
         text: str,
         temperature: float | None = 0.7,
         history: list[tuple[str, str]] | None = None,
+        attachments: list[Attachment] | None = None,
     ) -> dict:
+        media = [
+            {"inline_data": {"mime_type": a["mime"], "data": a["data"]}}
+            for a in attachments or ()
+        ]
         contents = []
         for user_msg, model_msg in history or ():
             if user_msg:
-                contents.append({"role": "user", "parts": [{"text": user_msg}]})
+                parts = [{"text": user_msg}]
+                if media and not contents:
+                    parts = media + parts
+                contents.append({"role": "user", "parts": parts})
             if model_msg:
                 contents.append({"role": "model", "parts": [{"text": model_msg}]})
-        contents.append({"role": "user", "parts": [{"text": text}]})
+        last_parts = [{"text": text}]
+        if media and not contents:
+            last_parts = media + last_parts
+        contents.append({"role": "user", "parts": last_parts})
         temp = 0.7 if temperature is None else temperature
         return {
             "systemInstruction": {"parts": [{"text": prompt}]},
@@ -298,6 +334,7 @@ class GeminiClient:
         model: str | None = None,
         temperature: float | None = None,
         history: list[tuple[str, str]] | None = None,
+        attachments: list[Attachment] | None = None,
     ) -> str:
         """Genera texto con Google Gemini, aplicando reintentos si el modelo está ocupado."""
         api_key = ConfigManager.get_api_key()
@@ -305,7 +342,9 @@ class GeminiClient:
             raise ValueError(tr("ai.err.gemini_no_key"))
 
         selected_model = (model or "").strip() or ConfigManager.get("model") or GEMINI_DEFAULT_MODEL
-        payload = cls.build_payload(prompt, text, temperature=temperature, history=history)
+        payload = cls.build_payload(
+            prompt, text, temperature=temperature, history=history, attachments=attachments,
+        )
         headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
 
         def attempt(chunk_cb: ChunkCallback | None) -> str:
@@ -427,14 +466,25 @@ class OpenAICompatibleClient:
         stream: bool,
         temperature: float | None = 0.7,
         history: list[tuple[str, str]] | None = None,
+        attachments: list[Attachment] | None = None,
     ) -> dict:
         messages = [{"role": "system", "content": prompt}]
+        pending = list(attachments or ())
+
+        def user_content(msg: str):
+            # Los adjuntos van solo en el primer mensaje del usuario.
+            if not pending:
+                return msg
+            parts = [OpenAICompatibleClient._media_part(a) for a in pending]
+            pending.clear()
+            return parts + [{"type": "text", "text": msg}]
+
         for user_msg, assistant_msg in history or ():
             if user_msg:
-                messages.append({"role": "user", "content": user_msg})
+                messages.append({"role": "user", "content": user_content(user_msg)})
             if assistant_msg:
                 messages.append({"role": "assistant", "content": assistant_msg})
-        messages.append({"role": "user", "content": text})
+        messages.append({"role": "user", "content": user_content(text)})
         temp = 0.7 if temperature is None else temperature
         return {
             "model": model,
@@ -442,6 +492,14 @@ class OpenAICompatibleClient:
             "temperature": temp,
             "stream": stream,
         }
+
+    @staticmethod
+    def _media_part(attachment: Attachment) -> dict:
+        mime = attachment["mime"]
+        if mime.startswith("audio/"):
+            fmt = mime.split("/", 1)[1].replace("x-", "")
+            return {"type": "input_audio", "input_audio": {"data": attachment["data"], "format": fmt}}
+        return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{attachment['data']}"}}
 
     @classmethod
     def generate(
@@ -456,6 +514,7 @@ class OpenAICompatibleClient:
         model: str | None = None,
         temperature: float | None = None,
         history: list[tuple[str, str]] | None = None,
+        attachments: list[Attachment] | None = None,
     ) -> str:
         base, default_model, api_key = cls.settings()
         selected_model = (model or "").strip() or default_model
@@ -469,7 +528,7 @@ class OpenAICompatibleClient:
         def attempt(chunk_cb: ChunkCallback | None) -> str:
             payload = cls.build_payload(
                 selected_model, prompt, text, stream=bool(chunk_cb),
-                temperature=temperature, history=history,
+                temperature=temperature, history=history, attachments=attachments,
             )
             if chunk_cb:
                 return cls._stream_once(url, payload, headers, chunk_cb)
@@ -582,6 +641,7 @@ def generate_text(
     temperature: float | None = None,
     history: list[tuple[str, str]] | None = None,
     apply_language: bool = True,
+    attachments: list[Attachment] | None = None,
 ) -> tuple[str, str]:
     """Genera la respuesta con el proveedor configurado (y el alternativo si falla).
 
@@ -611,6 +671,8 @@ def generate_text(
                 kwargs["temperature"] = temperature
             if history:
                 kwargs["history"] = history
+            if attachments:
+                kwargs["attachments"] = attachments
             result = PROVIDERS[name].generate(effective_prompt, text, **kwargs)
             return result, name
         except CancelledByUser:

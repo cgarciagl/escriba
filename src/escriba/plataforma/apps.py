@@ -472,6 +472,19 @@ def _find_editor_executable(editor_id: str) -> str | None:
     return None
 
 
+def open_path(path: str) -> None:
+    """Abre un archivo o carpeta con la aplicación predeterminada del sistema."""
+    target = os.path.expanduser(str(path or "").strip())
+    if not target or not os.path.exists(target):
+        raise FileNotFoundError(target or path)
+    if _plat().IS_WINDOWS:
+        os.startfile(target)  # type: ignore[attr-defined]
+    elif _plat().IS_MAC:
+        subprocess.Popen(["open", target], start_new_session=True)
+    else:
+        subprocess.Popen(["xdg-open", target], start_new_session=True)
+
+
 def open_folder(path: str, mode: str = "explorer", custom_cmd: str = "") -> None:
     """Abre una carpeta en el explorador, la terminal, VS Code, Zed o un programa personalizado."""
     folder = os.path.expandvars(os.path.expanduser(str(path or "").strip().strip('"')))

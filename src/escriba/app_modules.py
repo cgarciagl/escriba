@@ -31,6 +31,17 @@ _UPDATE_RECHECK_MS = 60 * 60 * 1000
 _LAUNCHER_PRELOAD_MS = 2500
 _CLIPBOARD_POLL_MS = 1500
 
+# Prompts de las herramientas de imagen (la respuesta respeta el idioma salvo en OCR).
+OCR_PROMPT = (
+    "Extract all the text visible in the image exactly as written, in its original language. "
+    "Preserve line breaks, lists and paragraph order; render tables as Markdown tables. "
+    "Return ONLY the extracted text, with no introduction or comments."
+)
+ASK_IMAGE_PROMPT = (
+    "Analiza la imagen adjunta (una captura de pantalla) y responde a la petición del usuario "
+    "de forma clara, directa y concisa."
+)
+
 
 def _escriba():
     """Devuelve el módulo `escriba.app` para respetar parches de tests sobre `escriba.app.*`."""
@@ -397,6 +408,78 @@ class CaptureModule(SuiteModule):
         if not self.is_enabled():
             return
         self.app.image_editor.show(image)
+
+    # ── Herramientas sobre una captura ──────────────────────
+    def _ai_ready(self) -> bool:
+        from escriba.assistant.ai_clients import is_ready
+
+        if is_ready():
+            return True
+        self.app.tooltip.show(
+            tr("menu.not_configured"), "warning", duration=None,
+            action=(tr("menu.open_config"), self.app.open_config),
+        )
+        return False
+
+    def extract_text(self, image):
+        """OCR con el modelo de IA (multimodal): el texto de la imagen en `ResultWindow`."""
+        if image is None or not self._ai_ready():
+            return
+        from escriba.assistant.ai_clients import image_attachment
+        from escriba.assistant.result import start_ai_action
+
+        start_ai_action(
+            self.app, OCR_PROMPT, tr("capture.ocr_user"), None, tr("capture.ocr_label"),
+            status=tr("capture.ocr_status"), attachments=[image_attachment(image)],
+            temperature=0.0, apply_language=False,
+        )
+
+    def ask_about_image(self, image, question: str | None = None):
+        """Pregunta libre sobre la imagen (pide la pregunta si no se pasa)."""
+        if image is None or not self._ai_ready():
+            return
+        if question is None:
+            values = self.app.floating_menu._ask_prompt_inputs(
+                tr("capture.ask_title"), [tr("capture.ask_field")],
+            )
+            question = (values or {}).get(tr("capture.ask_field"), "")
+        question = (question or "").strip()
+        if not question:
+            return
+        from escriba.assistant.ai_clients import image_attachment
+        from escriba.assistant.result import start_ai_action
+
+        start_ai_action(
+            self.app, ASK_IMAGE_PROMPT, question, None, f"🖼  {question[:40]}",
+            attachments=[image_attachment(image)],
+        )
+
+    def pin_image(self, image, x: int | None = None, y: int | None = None):
+        """Fija la imagen en pantalla como ventana flotante siempre visible."""
+        if image is None:
+            return
+        from escriba.capture.tools import PinnedImageWindow
+
+        self.app.pinned_images.append(PinnedImageWindow(self.app, image, x, y))
+
+    def start_color_picker(self):
+        """Cuentagotas: copia el color en HEX del píxel elegido."""
+        if not self.is_enabled():
+            return
+        from escriba.capture.tools import ColorPickerOverlay
+
+        def picked(hex_code: str, rgb: tuple[int, int, int]):
+            self.app._safe_copy(hex_code)
+            r, g, b = rgb
+            self.app.tooltip.show(
+                tr("picker.copied", hex=hex_code, rgb=f"rgb({r}, {g}, {b})"), "success", 4500,
+            )
+
+        self.app._color_picker = ColorPickerOverlay(
+            self.app.root, picked,
+            on_error=lambda err: self.app.tooltip.show(tr("capture.error", error=err), "danger", 5000),
+        )
+        self.app.root.after(150, self.app._color_picker.start)
 
     def on_hotkey(self, error: bool = False):
         """Ejecutado al detectar el atajo de captura de pantalla."""

@@ -180,6 +180,8 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * ★ **Tus acciones favoritas primero**: las más usadas suben arriba, recuerda tus últimas instrucciones libres y puedes guardarlas como acción con **★ Guardar** (`Ctrl+S`/`⌘S`).
 * 🔎 **Búsqueda instantánea e instrucción libre**: filtra sin importar acentos ni mayúsculas, o escribe cualquier instrucción (`Shift+Enter` para varias líneas).
 * ⚡ **Sustitución automática**: las acciones que lo tengan activado pegan el resultado directamente, sin ventana intermedia.
+* 🔠 **Transformaciones instantáneas sin IA**: con texto seleccionado, escribe en el menú `mayus`, `snake`, `camel`, `slug`, `ordenar`, `duplicadas`, `unir líneas`, `contar`… (o `sin ia` para verlas todas). Se aplican al momento, sin conexión y sin gastar API.
+* 🎤 **Dictado por voz**: escribe `dictar` en el lanzador (o usa *🎤 Dictar* en la bandeja), habla y pulsa `Enter`: la IA transcribe, limpia muletillas y puntuación y pega el texto donde estabas. En Windows usa el micrófono del sistema; en Linux necesita `arecord`, `pw-record` o `parecord`, y en macOS `ffmpeg`.
 
 ### Lanzador rápido (`Alt+Space`)
 * 🚀 **Abre cualquier programa instalado**: escanea Menú Inicio, `App Paths` del Registro y apps UWP/Microsoft Store en Windows (además de `.app` en macOS y `.desktop` en Linux) con búsqueda difusa, acrónimos (`vsc` → *Visual Studio Code*) y orden por frecuencia de uso. Pulsa **`Ctrl+Shift+Enter`** en Windows para **Ejecutar como Administrador** (UAC).
@@ -197,6 +199,12 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
   * `tr [idioma] <texto>`: traducción rápida al vuelo (`tr hola mundo`, `tr fr buenos días`).
   * `clip <instrucción>`: procesa con IA el texto que ya tienes en el portapapeles.
   * `/<filtro>`: ejecuta tus acciones de redacción de `actions.json` directamente.
+  * `def <palabra>` / `syn <palabra>`: diccionario y sinónimos con IA en línea.
+  * `sum <url>`: descarga una página web y la resume en la ventana de resultados.
+* ✂ **Snippets (plantillas de texto)**: escribe `;` para ver tus snippets y `;firma` + `Enter` para pegarlo en la app donde estabas (`Shift+Enter` solo lo copia). Admiten `{date}`, `{time}`, `{clipboard}`, `{app}` e `{input:Campo}`. Copia un texto y escribe `;+nombre` para guardarlo como snippet, o gestiónalos en *Configuración → Lanzador → Snippets…*.
+* 🕘 **Historial de respuestas de IA**: `hist` (o `hist <filtro>`) busca en tus respuestas anteriores (`Enter` reabre, `Shift+Enter` copia).
+* 🗒 **Notas rápidas**: `note <texto>` añade una nota con fecha a `notes.md`; el comando **Abrir notas rápidas** (`notas`) abre el archivo.
+* 🎨 **Cuentagotas de color**: el comando `cuentagotas` (o *🎨 Cuentagotas de color* en la bandeja) congela la pantalla con lupa y copia el color HEX del píxel que elijas.
 
 <details>
 <summary><b>Referencia completa de comandos y atajos del Lanzador</b></summary>
@@ -211,6 +219,12 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 | **Traducción IA** | `tr <texto>` · `tr en\|es\|fr\|de\|pt\|it <texto>` | Traducción instantánea (ES ↔ EN por defecto o idioma indicado) |
 | **Portapapeles IA** | `clip <instrucción>` | Ejecuta una instrucción de IA sobre el texto actual del portapapeles |
 | **Acciones IA** | `/<acción>` | Ejecuta acciones de redacción definidas en `actions.json` |
+| **Diccionario IA** | `def <palabra>` · `syn <palabra>` | Definición o sinónimos y antónimos en línea |
+| **Resumir web** | `sum <url>` | Descarga la página y la resume con IA |
+| **Snippets** | `;` · `;<nombre>` · `;+<nombre>` | Pega un snippet en la app de origen (`Shift+Enter` copiar) o guarda el portapapeles como snippet |
+| **Historial IA** | `hist` · `hist <filtro>` | Busca en las respuestas anteriores de la IA (`Enter` reabrir, `Shift+Enter` copiar) |
+| **Notas** | `note <texto>` · `notas` | Añade una nota con fecha a `notes.md` o abre el archivo |
+| **Herramientas** | `cuentagotas` · `dictar` · `snippets` | Cuentagotas de color, dictado por voz y gestor de snippets |
 | **Calculadora y %** | `200 + 15%` · `500 - 20%` · `15% de 200` · `sqrt(144)` · `2^10` | Aritmética, porcentajes directos, funciones (`abs`, `round`, `sqrt`, `sin`, `cos`, `tan`, `log`, `log10`, `pow`, `floor`, `ceil`, `pi`, `e`) y módulo (`10 % 3`) |
 | **Unidades** | `10 km a mi` · `75 kg a lb` · `30 c a f` · `2048 mb a gb` | Longitud, masa, temperatura, datos digitales, velocidad y tiempo (`a` / `en` / `to` / `in`) |
 | **Colores** | `#ff5c16` · `#f50` · `rgb(255, 92, 22)` | Conversión HEX ↔ RGB ↔ HSL con muestra visual del color |
@@ -224,7 +238,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 
 ### Captura de pantalla y Editor de imágenes (`Alt+ImprPant`)
 * 📷 **Captura de región multi-monitor**: pulsa **`Alt+ImprPant`** (`Ctrl+Shift+4` en macOS, configurable en *Configuración → General*) para congelar la pantalla, arrastrar y seleccionar cualquier región con dimensiones en vivo (`W × H px`, `Shift` para proporción 1:1, `Enter` pantalla completa, `Esc` cancelar) y copiarla al instante al portapapeles (`CF_DIB` + `PNG`).
-* ⚡ **Barra rápida post-captura**: ofrece al momento **Editar** (`E`/`Enter`) y **Guardar…** (`S`) junto a tu selección; desde *Configuración → General → Al capturar región* también puedes elegir solo copiar (con aviso y botón *Editar*) o abrir siempre el editor.
+* ⚡ **Barra rápida post-captura**: ofrece al momento **Editar** (`E`/`Enter`), **Guardar…** (`S`), **Texto** (`T`, extrae el texto de la imagen con IA), **Preguntar** (`A`, pregúntale a la IA lo que quieras sobre la captura) y **Fijar** (`P`, deja la captura flotando encima de todo como referencia: arrástrala, usa la rueda para el zoom, clic derecho para copiar, editar u opacidad y doble clic para cerrarla) junto a tu selección; desde *Configuración → General → Al capturar región* también puedes elegir solo copiar (con aviso y botón *Editar*) o abrir siempre el editor.
 * 🎨 **Editor vectorial de anotaciones**: ábrelo desde la barra rápida o el menú de la bandeja (*Editor de imágenes*), carga cualquier imagen del portapapeles (`Ctrl+V`), abre un archivo (`Ctrl+O`) o realiza una nueva captura desde el propio editor.
 * ✏️ **Herramientas de anotación**: **Mover/Seleccionar** (`V`), **Flecha** (`A`), **Recuadro** (`R`), **Elipse** (`E`), **Línea** (`L`), **Resaltador** (`H`), **Texto / Etiqueta** (`T`, con fondo sólido de contraste automático), **Pasos numerados** (`N`: `①`, `②`, `③`…), **Difuminar / Pixelar** (`B` para ocultar datos sensibles), **Lápiz libre** (`P`) y **Recortar** (`C`).
 * 🛠️ **Controles completos**: paleta de colores + selector personalizado, grosor de trazo, tamaño de fuente, zoom (`Ctrl+rueda`, Ajustar, `100%`), **Deshacer/Rehacer** (`Ctrl+Z`/`Ctrl+Y`), **Copiar** (`Ctrl+C`) y **Guardar** (`Ctrl+S` en PNG, JPEG, WebP o BMP).
