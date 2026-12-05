@@ -122,6 +122,32 @@ class TestTransforms:
     def test_apply_transform(self, tid, text, expected):
         assert apply_transform(tid, text) == expected
 
+    @pytest.mark.parametrize("tid,text,expected", [
+        ("snake", "Łódź Straße żółw", "łódź_straße_żółw"),
+        ("camel", "привет мир", "приветМир"),
+        ("kebab", "Ωμέγα Άλφα", "ωμέγα-άλφα"),
+        ("slug", "Œuvre — Łódź café", "oeuvre-lodz-cafe"),
+        ("snake", "HTTPServer parseURL", "httpserver_parse_url"),
+        ("snake", "a÷b", "a_b"),
+    ])
+    def test_case_conversion_keeps_any_alphabet(self, tid, text, expected):
+        assert apply_transform(tid, text) == expected
+
+    @pytest.mark.parametrize("tid,text,expected", [
+        ("unique", "pera\r\nmanzana\r\npera", "pera\r\nmanzana"),
+        ("sort", "pera\r\nmanzana\r\npera", "manzana\r\npera\r\npera"),
+        ("reverse", "a\r\nb\r\nc", "c\r\nb\r\na"),
+        ("sort", "b\na\nc\n", "a\nb\nc\n"),
+        ("reverse", "1\n2\n", "2\n1\n"),
+        ("unique", "x\r\nx\r\n", "x\r\n"),
+        ("upper", "a\r\nb\r\n", "A\r\nB\r\n"),
+    ])
+    def test_line_transforms_keep_line_endings(self, tid, text, expected):
+        assert apply_transform(tid, text) == expected
+
+    def test_stats_ignore_windows_line_endings(self):
+        assert text_stats("ab\r\ncd")["chars"] == 5
+
     def test_multiline_case_conversion_is_per_line(self):
         assert apply_transform("snake", "Hola Mundo\nOtra Línea") == "hola_mundo\notra_línea"
 
@@ -297,6 +323,40 @@ class TestWebText:
         monkeypatch.setattr(web.requests, "get", MagicMock(return_value=resp))
         _title, text = web.fetch_page_text("https://example.com")
         assert len(text) <= web.MAX_TEXT_CHARS + 2 and text.endswith("…")
+
+    @staticmethod
+    def _streamed_response(body: bytes, ctype: str):
+        """Respuesta en modo stream: tocar `content`/`apparent_encoding` tras leerla falla."""
+        resp = MagicMock()
+        resp.__enter__.return_value = resp
+        resp.headers = {"Content-Type": ctype}
+        resp.encoding = "ISO-8859-1"  # lo que Requests supone para text/* sin charset
+        resp.iter_content.return_value = [body]
+        type(resp).apparent_encoding = property(
+            lambda self: (_ for _ in ()).throw(RuntimeError("content already consumed"))
+        )
+        return resp
+
+    @pytest.mark.parametrize("body,ctype", [
+        ("<html><title>Café</title><p>Año</p></html>".encode(), "text/html"),
+        ('<html><meta charset="windows-1252"><p>Año</p></html>'.encode("cp1252"), "text/html"),
+        ("Año nuevo".encode(), "text/plain"),
+        ("Año nuevo".encode("cp1252"), ""),
+    ])
+    def test_fetch_page_text_without_charset_header(self, monkeypatch, body, ctype):
+        from escriba.launcher import web
+
+        monkeypatch.setattr(
+            web.requests, "get", MagicMock(return_value=self._streamed_response(body, ctype)),
+        )
+        _title, text = web.fetch_page_text("https://example.com")
+        assert "Año" in text
+
+    def test_detect_encoding_tolerates_cut_utf8_char(self):
+        from escriba.launcher.web import detect_encoding
+
+        assert detect_encoding("añoñ".encode()[:-1]) == "utf-8"
+        assert detect_encoding(b"\xef\xbb\xbfhola") == "utf-8-sig"
 
 
 # ─────────────────────────────────────────────────────────────

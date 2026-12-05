@@ -79,6 +79,35 @@ def html_to_text(html: str) -> tuple[str, str]:
     return " ".join(parser.title.split()), text
 
 
+_META_CHARSET_RE = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]+)""", re.I)
+
+
+def detect_encoding(body: bytes) -> str:
+    """Codificación de un cuerpo sin `charset` en la cabecera: BOM, `<meta charset>` o detección."""
+    if body.startswith(b"\xef\xbb\xbf"):
+        return "utf-8-sig"
+    m = _META_CHARSET_RE.search(body[:4096])
+    if m:
+        return m.group(1).decode("ascii", "ignore")
+    try:
+        body.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError as exc:
+        if exc.start >= len(body) - 3:  # solo un carácter cortado al recortar por tamaño
+            return "utf-8"
+    if len(body) < 2048:  # con poco texto la detección no es fiable: el legado más común
+        return "cp1252"
+    try:
+        from charset_normalizer import from_bytes
+
+        best = from_bytes(body[:200_000]).best()
+        if best is not None and best.encoding:
+            return best.encoding
+    except Exception:
+        pass
+    return "cp1252"
+
+
 def fetch_page_text(url: str, timeout: float = 15.0) -> tuple[str, str]:
     """Descarga `url` y devuelve (título, texto) recortado a `MAX_TEXT_CHARS`."""
     headers = {
@@ -96,7 +125,9 @@ def fetch_page_text(url: str, timeout: float = 15.0) -> tuple[str, str]:
             if size >= MAX_PAGE_BYTES:
                 break
         body = b"".join(chunks)
-        encoding = resp.encoding if "charset" in ctype else (resp.apparent_encoding or "utf-8")
+        # Nunca `resp.apparent_encoding`: en modo stream lee `resp.content`, que ya se consumió
+        # (RuntimeError) o, si se cortó por tamaño, descargaría el resto sin límite.
+        encoding = resp.encoding if "charset" in ctype else detect_encoding(body)
     try:
         html = body.decode(encoding or "utf-8", errors="replace")
     except LookupError:

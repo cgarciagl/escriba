@@ -15,14 +15,35 @@ from typing import Callable
 
 from escriba.core.config import tr
 
-_WORD_SPLIT_RE = re.compile(r"[^0-9A-Za-zÀ-ÖØ-öø-ÿ]+")
-_CAMEL_BOUNDARY_RE = re.compile(r"(?<=[a-zà-ÿ0-9])(?=[A-ZÀ-Ö])")
+# Letras sin descomposición Unicode que `strip_accents` no puede pasar a ASCII (para slugs).
+_SLUG_TRANSLIT = str.maketrans({
+    "ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ħ": "h", "Ħ": "H",
+    "ß": "ss", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "þ": "th", "Þ": "TH", "ı": "i",
+})
 
 
 def _words(text: str) -> list[str]:
-    """Separa en palabras respetando `camelCase`, guiones y guiones bajos."""
-    spaced = _CAMEL_BOUNDARY_RE.sub(" ", text or "")
-    return [w for w in _WORD_SPLIT_RE.split(spaced) if w]
+    """Separa en palabras respetando `camelCase`, guiones y guiones bajos.
+
+    Usa las clases Unicode de Python (`isalnum`, `isupper`…), así que conserva cualquier
+    alfabeto (ł, ż, cirílico, griego…) en lugar de tratarlo como separador.
+    """
+    words: list[str] = []
+    cur: list[str] = []
+    prev = ""
+    for ch in unicodedata.normalize("NFC", text or ""):
+        if ch.isalnum():
+            if cur and ch.isupper() and (prev.islower() or prev.isdigit()):
+                words.append("".join(cur))
+                cur = []
+            cur.append(ch)
+        elif cur:
+            words.append("".join(cur))
+            cur = []
+        prev = ch
+    if cur:
+        words.append("".join(cur))
+    return words
 
 
 def _per_line(fn: Callable[[str], str], text: str) -> str:
@@ -83,7 +104,10 @@ def strip_accents(text: str) -> str:
 
 
 def to_slug(text: str) -> str:
-    return _per_line(lambda line: "-".join(w.lower() for w in _words(strip_accents(line))), text)
+    return _per_line(
+        lambda line: "-".join(w.lower() for w in _words(strip_accents(line).translate(_SLUG_TRANSLIT))),
+        text,
+    )
 
 
 def join_lines(text: str) -> str:
@@ -123,7 +147,7 @@ def reverse_lines(text: str) -> str:
 
 def text_stats(text: str) -> dict:
     """Palabras, caracteres (con y sin espacios), líneas y minutos de lectura (~200 ppm)."""
-    raw = text or ""
+    raw = (text or "").replace("\r\n", "\n")
     words = len(raw.split())
     return {
         "words": words,
@@ -166,9 +190,24 @@ def local_actions() -> list[dict]:
     ]
 
 
+def _keeping_line_endings(fn: Callable[[str], str], text: str) -> str:
+    """Aplica `fn` sobre el texto con saltos `\n` y sin el salto final, y luego los restaura.
+
+    El texto seleccionado llega del portapapeles: en Windows trae `\r\n` y, al seleccionar
+    líneas completas, un salto al final. Sin esto, ordenar o quitar duplicados dejaría `\r`
+    sueltos y subiría una línea vacía al principio.
+    """
+    raw = text or ""
+    crlf = "\r\n" in raw
+    norm = raw.replace("\r\n", "\n") if crlf else raw
+    body = norm.rstrip("\n")
+    out = fn(body) + norm[len(body):]
+    return out.replace("\n", "\r\n") if crlf else out
+
+
 def apply_transform(transform_id: str, text: str) -> str:
     """Aplica la transformación `transform_id` (KeyError si no existe o es `stats`)."""
     for tid, _icon, _key, fn in _TRANSFORMS:
         if tid == transform_id and fn is not None:
-            return fn(text)
+            return _keeping_line_endings(fn, text)
     raise KeyError(transform_id)
