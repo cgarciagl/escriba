@@ -1059,12 +1059,14 @@ def test_snippets_dialog_confirms_overwrite_and_unsaved_close(tk_root):
     save_btn.invoke()
     assert {s["name"]: s["text"] for s in load_snippets()}["firma"] == "Nueva firma"
 
-    # Cambio sin guardar: el primer Esc avisa y el segundo cierra.
+    # Cambio sin guardar: el primer Cerrar avisa y el segundo cierra. (Se pulsa el botón y no
+    # Esc: en Windows `event_generate` de teclado no llega si la ventana no tiene el foco.)
     text.insert("end", " editada")
-    dlg.event_generate("<Escape>")
+    close_btn = _button(dlg, tr("common.close"))
+    close_btn.invoke()
     _pump(tk_root)
     assert dlg.winfo_exists()
-    dlg.event_generate("<Escape>")
+    close_btn.invoke()
     _pump(tk_root)
     assert not dlg.winfo_exists()
     assert {s["name"]: s["text"] for s in load_snippets()}["firma"] == "Nueva firma"
