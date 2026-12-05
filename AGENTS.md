@@ -358,7 +358,7 @@ escriba/
 ├── pyproject.toml               # Configuración de ruff y pytest (pythonpath = src)
 ├── tests/                       # Suite automatizada con pytest (lógica + Tk)
 ├── scripts/release-notes.mjs    # Notas de la Release a partir de docs/RELEASE_NOTES_*.md o CHANGELOG.md
-├── docs/RELEASE_NOTES_*.md      # Release notes (in English) for each version (las usa la Release)
+├── docs/RELEASE_NOTES_*.md      # Notas de cada versión, en inglés (las usa la Release)
 ├── tools/
 │   ├── capturas.py              # Generación automática de capturas para documentación
 │   └── stats/                   # Recolector y dashboard de estadísticas de descargas
