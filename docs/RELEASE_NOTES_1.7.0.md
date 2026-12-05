@@ -1,24 +1,24 @@
 # Escriba 1.7.0
 
-## Novedades de Escriba 1.7.0
+## What's new in Escriba 1.7.0
 
-### Nuevas herramientas
-- **Barra de captura:** extraer texto de la imagen (OCR), preguntar a la IA sobre la captura y fijar la captura en pantalla.
-- **Transformaciones locales sin IA** en el menú (mayúsculas, minúsculas, etc.), al instante y sin conexión.
-- **Lanzador y bandeja:**
-  - Snippets con `;nombre` y `;+nombre` para crearlos.
-  - Historial de respuestas de IA con `hist`.
-  - Notas rápidas con `note`.
-  - Diccionario con `def` y sinónimos con `syn`.
-  - Resumir una página web con `sum <url>`.
-  - Cuentagotas para copiar el color de cualquier punto de la pantalla.
-  - Dictado por voz con el micrófono.
+### New tools
+- **Capture bar:** extract text from the image (OCR), ask the AI about the capture, and pin the capture on screen.
+- **Local transformations without AI** in the menu (uppercase, lowercase, etc.), instant and offline.
+- **Launcher and tray:**
+  - Snippets with `;name`, and `;+name` to create them.
+  - AI response history with `hist`.
+  - Quick notes with `note`.
+  - Dictionary with `def` and synonyms with `syn`.
+  - Summarize a web page with `sum <url>`.
+  - Color picker to copy the color of any point on the screen.
+  - Voice dictation with the microphone.
 
-### Mejoras
-- Atajos globales configurables para el cuentagotas y el dictado.
-- Capturas de la documentación actualizadas.
+### Improvements
+- Configurable global shortcuts for the color picker and dictation.
+- Updated documentation screenshots.
 
-### Correcciones
-- Se corrige un cierre inesperado de Tk (segfault) en Ubuntu 22.04 al abrir la ventana de opciones.
+### Fixes
+- Fixed an unexpected Tk crash (segfault) on Ubuntu 22.04 when opening the settings window.
 
-**Cambios completos**: https://github.com/cgarciagl/escriba/compare/v1.6.0...v1.7.0
+**Full changelog**: https://github.com/cgarciagl/escriba/compare/v1.6.0...v1.7.0

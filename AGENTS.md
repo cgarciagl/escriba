@@ -292,7 +292,7 @@ Antes de crearla, el job `release` comprueba que el tag coincide con `APP_VERSIO
 3. La sección `## [X.Y.Z]` de `CHANGELOG.md` (formato Keep a Changelog), si existe
 4. Si no encuentra nada, la Release usa las notas que genera GitHub.
 
-El título `# …` inicial del archivo se quita (la Release ya lleva el suyo). Las notas se escriben en español; para comprobarlas en local: `node scripts/release-notes.mjs v1.7.0`.
+El título `# …` inicial del archivo se quita (la Release ya lleva el suyo). Las notas se escriben en inglés; para comprobarlas en local: `node scripts/release-notes.mjs v1.7.0`.
 
 ### Estructura del proyecto
 
@@ -358,7 +358,7 @@ escriba/
 ├── pyproject.toml               # Configuración de ruff y pytest (pythonpath = src)
 ├── tests/                       # Suite automatizada con pytest (lógica + Tk)
 ├── scripts/release-notes.mjs    # Notas de la Release a partir de docs/RELEASE_NOTES_*.md o CHANGELOG.md
-├── docs/RELEASE_NOTES_*.md      # Notas en español de cada versión (las usa la Release)
+├── docs/RELEASE_NOTES_*.md      # Release notes (in English) for each version (las usa la Release)
 ├── tools/
 │   ├── capturas.py              # Generación automática de capturas para documentación
 │   └── stats/                   # Recolector y dashboard de estadísticas de descargas
