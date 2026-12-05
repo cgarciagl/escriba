@@ -285,6 +285,15 @@ pyinstaller Escriba.spec --clean --noconfirm
 
 Al subir un tag con prefijo `v*` (por ejemplo `git tag v0.0.6 && git push origin v0.0.6`), el workflow [`.github/workflows/tests.yml`](.github/workflows/tests.yml) ejecuta todas las pruebas, compila los tres binarios y crea automáticamente la Release en GitHub con `Escriba.exe`, `Escriba-macos.zip` y `Escriba-linux.tar.gz`.
 
+Antes de crearla, el job `release` comprueba que el tag coincide con `APP_VERSION` y toma el texto de la release con [`scripts/release-notes.mjs`](scripts/release-notes.mjs), que busca en este orden:
+
+1. `docs/RELEASE_NOTES_X.Y.Z.md`
+2. `docs/RELEASE_NOTES_X.Y.md` (solo para versiones `X.Y.0`)
+3. La sección `## [X.Y.Z]` de `CHANGELOG.md` (formato Keep a Changelog), si existe
+4. Si no encuentra nada, la Release usa las notas que genera GitHub.
+
+El título `# …` inicial del archivo se quita (la Release ya lleva el suyo). Las notas se escriben en español; para comprobarlas en local: `node scripts/release-notes.mjs v1.7.0`.
+
 ### Estructura del proyecto
 
 ```text
@@ -348,6 +357,8 @@ escriba/
 ├── build_exe.bat / build_exe.ps1 # Compilación local en Windows (cierra, compila y lanza el EXE)
 ├── pyproject.toml               # Configuración de ruff y pytest (pythonpath = src)
 ├── tests/                       # Suite automatizada con pytest (lógica + Tk)
+├── scripts/release-notes.mjs    # Notas de la Release a partir de docs/RELEASE_NOTES_*.md o CHANGELOG.md
+├── docs/RELEASE_NOTES_*.md      # Notas en español de cada versión (las usa la Release)
 ├── tools/
 │   ├── capturas.py              # Generación automática de capturas para documentación
 │   └── stats/                   # Recolector y dashboard de estadísticas de descargas

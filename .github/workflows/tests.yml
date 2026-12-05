@@ -150,6 +150,25 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - name: Validar que el tag coincide con APP_VERSION
+        run: |
+          version=$(sed -nE 's/^APP_VERSION[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' src/escriba/core/constants.py)
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::El tag ${GITHUB_REF_NAME} no coincide con APP_VERSION (${version:-no encontrada}) en src/escriba/core/constants.py."
+            exit 1
+          fi
+          echo "Tag ${GITHUB_REF_NAME} = APP_VERSION ${version}"
+      - name: Notas de la release
+        # docs/RELEASE_NOTES_X.Y.Z.md → docs/RELEASE_NOTES_X.Y.md (solo X.Y.0) → CHANGELOG.md.
+        # Si el script no imprime nada, se usan las notas que genera GitHub.
+        run: |
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME}" > "${RUNNER_TEMP}/release-notes.md"
+          if [ -s "${RUNNER_TEMP}/release-notes.md" ]; then
+            echo "Notas propias:"; cat "${RUNNER_TEMP}/release-notes.md"
+          else
+            echo "Sin notas propias: se usarán las que genera GitHub."
+          fi
       - uses: actions/download-artifact@v8
         with:
           name: Escriba-windows
@@ -166,13 +185,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -s "${RUNNER_TEMP}/release-notes.md" ]; then
+            notes=(--notes-file "${RUNNER_TEMP}/release-notes.md")
+          else
+            notes=(--generate-notes)
+          fi
           gh release create "${GITHUB_REF_NAME}" \
             release-assets/windows/Escriba.exe \
             release-assets/macos/Escriba-macos.zip \
             release-assets/linux/Escriba-linux.tar.gz \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Escriba ${GITHUB_REF_NAME}" \
-            --generate-notes
+            "${notes[@]}"
       - name: Verificar SHA-256 publicados por GitHub
         env:
           GH_TOKEN: ${{ github.token }}
