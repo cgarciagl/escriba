@@ -143,10 +143,12 @@ class _ResultSession:
         user_input: str | None = None,
         apply_language: bool = True,
         attachments: list[dict] | None = None,
+        empty_message: str | None = None,
     ):
         self.app = app
         self.prompt = prompt
         self.attachments = list(attachments) if attachments else []
+        self.empty_message = empty_message
         self.text = text
         self.user_input = text if user_input is None else user_input
         self.prev_hwnd = prev_hwnd
@@ -193,6 +195,14 @@ class _ResultSession:
     def _append(self, piece: str):
         if self.window:
             self.window.append_chunk(piece)
+
+    def finish_empty(self, result: str, provider: str):
+        """Respuesta vacía: no se pega nada encima de la selección ni se abre una ventana vacía."""
+        if self.window:
+            self.finish(result, provider)
+            return
+        self._close_thinking()
+        self.app.tooltip.show(self.empty_message or tr("result.empty"), "warning", 4000)
 
     def finish(self, result: str, provider: str):
         self._close_thinking()
@@ -247,6 +257,7 @@ class _ResultSession:
                 user_input=self.user_input,
                 apply_language=self.apply_language,
                 attachments=self.attachments,
+                empty_message=self.empty_message,
             ))
         self.app.tooltip.show(str(exc), "danger", action=action)
 
@@ -291,6 +302,9 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
             result = strip_code_fences(result)
         session.elapsed_s = round(time.monotonic() - t0, 2)
         session.model = _used_model(provider, session.custom_model)
+        if not result.strip():
+            app.schedule(session.finish_empty, result, provider)
+            return
         app.history.add(session.label, session.prompt, session.text, result, provider, model=session.model)
         app.schedule(session.finish, result, provider)
     except Exception as e:
@@ -312,6 +326,7 @@ def start_ai_action(
     user_input: str | None = None,
     apply_language: bool = True,
     attachments: list[dict] | None = None,
+    empty_message: str | None = None,
 ) -> _ResultSession:
     """Muestra el indicador de progreso y lanza la acción en un hilo."""
     session = _ResultSession(
@@ -324,6 +339,7 @@ def start_ai_action(
         user_input=user_input,
         apply_language=apply_language,
         attachments=attachments,
+        empty_message=empty_message,
     )
     session.thinking = ThinkingWindow(app.root, status or f"{label.strip()}…", on_cancel=session.cancel)
     threading.Thread(target=run_ai_action, args=(app, session), daemon=True).start()

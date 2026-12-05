@@ -131,5 +131,8 @@ else:
             'LSUIElement': True,             # sin ícono en el Dock
             'LSMinimumSystemVersion': '11.0',
             'NSHighResolutionCapable': True,
+            # Sin esta clave macOS deniega el micrófono a la app y a sus procesos hijos
+            # (ffmpeg/rec del dictado) sin mostrar el aviso, y la grabación sale en silencio.
+            'NSMicrophoneUsageDescription': 'Escriba usa el micrófono para el dictado por voz.',
         },
     )

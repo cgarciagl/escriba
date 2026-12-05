@@ -175,4 +175,5 @@ class DictationWindow:
             temperature=0.0,
             apply_language=False,
             attachments=[make_attachment(wav, "audio/wav")],
+            empty_message=tr("dictation.no_speech"),
         )

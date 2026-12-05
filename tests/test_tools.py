@@ -89,6 +89,45 @@ class TestAttachments:
         generate_text("p", "t", attachments=[att])
         assert fake.call_args.kwargs["attachments"] == [att]
 
+    def test_audio_skips_openai_models_without_audio_input(self, monkeypatch):
+        ConfigManager.set("provider", "openai")
+        ConfigManager.set("openai_model", "gpt-4o-mini")
+        ConfigManager.set("fallback_enabled", True)
+        gem = MagicMock(return_value="transcripción")
+        alt = MagicMock(return_value="no")
+        monkeypatch.setattr(GeminiClient, "generate", gem)
+        monkeypatch.setattr(GeminiClient, "is_configured", classmethod(lambda cls: True))
+        monkeypatch.setattr(OpenAICompatibleClient, "generate", alt)
+        result, provider = generate_text("p", "t", attachments=[{"mime": "audio/wav", "data": "A"}])
+        assert (result, provider) == ("transcripción", "gemini")
+        alt.assert_not_called()
+
+    def test_audio_without_capable_provider_explains(self, monkeypatch):
+        ConfigManager.set("provider", "openai")
+        ConfigManager.set("openai_model", "llama3")
+        ConfigManager.set("fallback_enabled", False)
+        alt = MagicMock(return_value="no")
+        monkeypatch.setattr(OpenAICompatibleClient, "generate", alt)
+        with pytest.raises(ValueError):
+            generate_text("p", "t", attachments=[{"mime": "audio/wav", "data": "A"}])
+        alt.assert_not_called()
+
+    def test_audio_capable_openai_models(self):
+        assert OpenAICompatibleClient.supports_audio("gpt-4o-audio-preview")
+        assert OpenAICompatibleClient.supports_audio("gemini-2.5-flash")
+        assert not OpenAICompatibleClient.supports_audio("gpt-4o-mini")
+
+    def test_image_rejected_by_openai_model_gets_clear_message(self, monkeypatch):
+        ConfigManager.set("provider", "openai")
+        ConfigManager.set("openai_model", "llama3")
+        ConfigManager.set("fallback_enabled", False)
+        monkeypatch.setattr(
+            OpenAICompatibleClient, "generate",
+            MagicMock(side_effect=RuntimeError("Alt HTTP 400: image_url not supported")),
+        )
+        with pytest.raises(ValueError, match="llama3"):
+            generate_text("p", "t", attachments=[{"mime": "image/png", "data": "X"}])
+
     def test_generate_text_omits_attachments_when_empty(self, monkeypatch):
         ConfigManager.set("provider", "gemini")
         fake = MagicMock(return_value="ok")
@@ -424,6 +463,70 @@ class TestPickerAndDictation:
         assert rec.stop() == b"RIFFdata"
         assert not os.path.exists(path)
 
+    def test_recorder_stderr_goes_to_file_not_pipe(self, monkeypatch):
+        from escriba.plataforma import audio
+
+        seen = {}
+
+        class FakeProc:
+            def __init__(self, cmd, **kw):
+                seen.update(kw)
+
+            def poll(self):
+                return None
+
+            def kill(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        monkeypatch.setattr(audio, "_unix_command", lambda path, is_mac: ["fake", path])
+        monkeypatch.setattr(audio.subprocess, "Popen", FakeProc)
+        monkeypatch.setattr(audio.time, "sleep", lambda s: None)
+        rec = audio.AudioRecorder()
+        rec._is_windows = False
+        rec.start()
+        assert seen["stderr"] is not audio.subprocess.PIPE and hasattr(seen["stderr"], "write")
+        rec.cancel()
+        assert rec._stderr is None and not rec._path
+
+    def test_recorder_reports_stderr_when_tool_exits(self, monkeypatch):
+        from escriba.plataforma import audio
+
+        class FakeProc:
+            def __init__(self, cmd, stderr=None, **kw):
+                stderr.write(b"no such device")
+
+            def poll(self):
+                return 1
+
+        monkeypatch.setattr(audio, "_unix_command", lambda path, is_mac: ["fake", path])
+        monkeypatch.setattr(audio.subprocess, "Popen", FakeProc)
+        monkeypatch.setattr(audio.time, "sleep", lambda s: None)
+        rec = audio.AudioRecorder()
+        rec._is_windows = False
+        with pytest.raises(audio.AudioUnavailableError, match="no such device"):
+            rec.start()
+        assert not rec._path
+
+    def test_windows_mci_failure_removes_temp_file(self, monkeypatch):
+        from escriba.plataforma import audio
+
+        rec = audio.AudioRecorder()
+        rec._is_windows = True
+        paths = []
+
+        def fake_mci(command):
+            paths.append(rec._path)
+            if command.startswith("open"):
+                raise audio.AudioUnavailableError("no device")
+
+        monkeypatch.setattr(rec, "_mci", fake_mci)
+        with pytest.raises(audio.AudioUnavailableError):
+            rec.start()
+        assert paths and paths[0] and not os.path.exists(paths[0]) and not rec._path
+
     def test_format_elapsed(self):
         pytest.importorskip("tkinter")
         from escriba.assistant.dictation import format_elapsed
@@ -444,6 +547,22 @@ def test_run_ai_action_passes_attachments(mock_gen):
     assert mock_gen.call_args.kwargs["attachments"] == [att]
 
 
+@patch("escriba.assistant.result.generate_text")
+def test_empty_result_is_not_pasted_nor_saved(mock_gen):
+    pytest.importorskip("tkinter")
+    from escriba.assistant.result import _ResultSession, run_ai_action
+
+    mock_gen.return_value = ("  \n", "gemini")
+    app = MagicMock()
+    app.schedule.side_effect = lambda fn, *a: fn(*a)
+    session = _ResultSession(app, "p", "t", 42, "lbl", auto_replace=True, empty_message="sin voz")
+    with patch("escriba.assistant.result._paste_to_origin") as paste:
+        run_ai_action(app, session)
+    paste.assert_not_called()
+    app.history.add.assert_not_called()
+    assert app.tooltip.show.call_args.args[0] == "sin voz"
+
+
 def test_dictation_finish_sends_audio_and_pastes_to_origin():
     pytest.importorskip("tkinter")
     from escriba.assistant import dictation
@@ -460,6 +579,7 @@ def test_dictation_finish_sends_audio_and_pastes_to_origin():
     assert start.call_args.args[3] == 42 and kwargs["auto_replace"] is True
     assert kwargs["attachments"][0]["mime"] == "audio/wav"
     assert kwargs["apply_language"] is False
+    assert kwargs["empty_message"]
 
 
 def test_dictation_too_short_does_not_call_ai():

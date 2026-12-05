@@ -439,6 +439,12 @@ class OpenAICompatibleClient:
         return bool(base and model)
 
     @staticmethod
+    def supports_audio(model: str) -> bool:
+        """¿Acepta `input_audio`? Solo los modelos de audio de OpenAI y Gemini por su API compatible."""
+        low = (model or "").lower()
+        return "audio" in low or low.startswith(("gemini", "models/gemini"))
+
+    @staticmethod
     def _headers(api_key: str) -> dict:
         headers = {"Content-Type": "application/json"}
         if api_key:
@@ -653,7 +659,20 @@ def generate_text(
     """
     effective_prompt = apply_language_instruction(prompt) if apply_language else prompt
     order = provider_order()
+    primary = order[0] if order else ""
     emitted = False
+    if any(str(a.get("mime", "")).startswith("audio/") for a in attachments or ()):
+        # `input_audio` solo lo aceptan algunos modelos OpenAI-compatibles: no intentarlo con
+        # los demás (darían un HTTP 400 confuso) y avisar si no queda ningún proveedor.
+        def _audio_ok(name: str) -> bool:
+            if name != "openai":
+                return True
+            alt_model = (model if name == primary else "") or OpenAICompatibleClient.settings()[1]
+            return OpenAICompatibleClient.supports_audio(alt_model)
+
+        order = [n for n in order if _audio_ok(n)]
+        if not order:
+            raise ValueError(tr("ai.err.audio_unsupported"))
 
     def chunk_proxy(piece: str):
         nonlocal emitted
@@ -665,7 +684,7 @@ def generate_text(
             kwargs = {"on_retry": on_retry, "on_chunk": chunk_proxy if on_chunk else None}
             if cancel_event is not None:
                 kwargs["cancel_event"] = cancel_event
-            if model and i == 0:
+            if model and name == primary:
                 kwargs["model"] = model
             if temperature is not None:
                 kwargs["temperature"] = temperature
@@ -677,8 +696,13 @@ def generate_text(
             return result, name
         except CancelledByUser:
             raise
-        except Exception:
+        except Exception as exc:
             if emitted or i == len(order) - 1:
+                if attachments and name == "openai" and "HTTP 400" in str(exc):
+                    alt_model = (model if name == primary else "") or OpenAICompatibleClient.settings()[1]
+                    raise ValueError(
+                        tr("ai.err.media_unsupported", model=alt_model, details=exc)
+                    ) from exc
                 raise
             if on_status:
                 on_status(

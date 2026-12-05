@@ -58,6 +58,7 @@ class AudioRecorder:
         self._is_mac = IS_MAC
         self._proc: subprocess.Popen | None = None
         self._path = ""
+        self._stderr = None
         self._started_at = 0.0
         self.recording = False
 
@@ -86,27 +87,43 @@ class AudioRecorder:
                 self._mci(f"close {self.ALIAS}")
             except AudioUnavailableError:
                 pass
-            self._mci(f"open new type waveaudio alias {self.ALIAS}")
+            try:
+                self._mci(f"open new type waveaudio alias {self.ALIAS}")
+            except Exception:
+                self._cleanup()
+                raise
             try:
                 self._mci(
                     f"set {self.ALIAS} time format ms bitspersample 16 channels 1 "
                     f"samplespersec {SAMPLE_RATE} bytespersec {SAMPLE_RATE * 2} alignment 2"
                 )
                 self._mci(f"record {self.ALIAS}")
-            except AudioUnavailableError:
-                self._mci(f"close {self.ALIAS}")
+            except Exception:
+                try:
+                    self._mci(f"close {self.ALIAS}")
+                except AudioUnavailableError:
+                    pass
+                self._cleanup()
                 raise
         else:
             cmd = _unix_command(self._path, self._is_mac)
             if not cmd:
                 self._cleanup()
                 raise AudioUnavailableError("no recorder")
-            self._proc = subprocess.Popen(
-                cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-            )
+            # stderr va a un archivo y no a un PIPE: nadie lo lee mientras se graba y, si la
+            # herramienta escribe mucho (avisos de ffmpeg, xruns de arecord), el PIPE se
+            # llenaría y la grabación se quedaría colgada.
+            self._stderr = tempfile.TemporaryFile()
+            try:
+                self._proc = subprocess.Popen(
+                    cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self._stderr,
+                )
+            except Exception:
+                self._cleanup()
+                raise
             time.sleep(0.15)
             if self._proc.poll() is not None:
-                err = (self._proc.stderr.read() if self._proc.stderr else b"").decode("utf-8", "replace")
+                err = self._read_stderr()
                 self._proc = None
                 self._cleanup()
                 raise AudioUnavailableError(err.strip() or "recorder exited")
@@ -154,7 +171,22 @@ class AudioRecorder:
         finally:
             self._cleanup()
 
+    def _read_stderr(self) -> str:
+        if self._stderr is None:
+            return ""
+        try:
+            self._stderr.seek(0)
+            return self._stderr.read(4096).decode("utf-8", "replace")
+        except (OSError, ValueError):
+            return ""
+
     def _cleanup(self):
+        if self._stderr is not None:
+            try:
+                self._stderr.close()
+            except OSError:
+                pass
+            self._stderr = None
         if self._path:
             try:
                 os.unlink(self._path)
