@@ -413,6 +413,40 @@ class TestPickerAndDictation:
         lens = magnify(img, 4, 5, radius=2, zoom=4)
         assert lens.size == (20, 20)
 
+    def test_display_scale(self):
+        pytest.importorskip("tkinter")
+        from escriba.capture.tools import display_scale
+
+        assert display_scale((2880, 1800), (1440, 900)) == 2.0
+        assert display_scale((1920, 1080), (1920, 1080)) == 1.0
+        assert display_scale((1920, 1080), (0, 0)) == 1.0
+
+    def test_color_picker_is_not_opened_twice(self):
+        pytest.importorskip("tkinter")
+        from escriba.app_modules import CaptureModule
+
+        app = MagicMock()
+        app._color_picker = None
+        module = CaptureModule(app)
+        with patch.object(module, "is_enabled", return_value=True):
+            module.start_color_picker()
+            first = app._color_picker
+            assert first.is_active()  # pendiente de abrirse: un segundo atajo no crea otra capa
+            module.start_color_picker()
+        assert app._color_picker is first
+        assert app.root.after.call_count == 1
+
+    def test_color_picker_with_capture_disabled_explains(self):
+        pytest.importorskip("tkinter")
+        from escriba.app_modules import CaptureModule
+
+        app = MagicMock()
+        module = CaptureModule(app)
+        with patch.object(module, "is_enabled", return_value=False):
+            module.start_color_picker()
+        app.tooltip.show.assert_called_once()
+        app.root.after.assert_not_called()
+
     def test_unix_recorder_command_preference(self, monkeypatch):
         from escriba.plataforma import audio
 
@@ -545,6 +579,21 @@ def test_run_ai_action_passes_attachments(mock_gen):
     session = _ResultSession(app, "p", "t", None, "lbl", attachments=[att])
     run_ai_action(app, session)
     assert mock_gen.call_args.kwargs["attachments"] == [att]
+
+
+@patch("escriba.assistant.result.generate_text")
+def test_history_marks_entries_with_attachments(mock_gen, tmp_path):
+    pytest.importorskip("tkinter")
+    from escriba.assistant.result import _ResultSession, run_ai_action
+
+    mock_gen.return_value = ("texto de la imagen", "gemini")
+    app = MagicMock()
+    app.history = History(storage_path=str(tmp_path / "history.json"))
+    session = _ResultSession(app, "p", "t", None, "OCR", attachments=[{"mime": "image/png", "data": "X"}])
+    run_ai_action(app, session)
+    assert app.history.entries()[0].media is True
+    reloaded = History(storage_path=str(tmp_path / "history.json"))
+    assert reloaded.entries()[0].media is True
 
 
 @patch("escriba.assistant.result.generate_text")

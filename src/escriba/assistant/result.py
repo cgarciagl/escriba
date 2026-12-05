@@ -305,7 +305,10 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
         if not result.strip():
             app.schedule(session.finish_empty, result, provider)
             return
-        app.history.add(session.label, session.prompt, session.text, result, provider, model=session.model)
+        app.history.add(
+            session.label, session.prompt, session.text, result, provider, model=session.model,
+            media=bool(session.attachments),
+        )
         app.schedule(session.finish, result, provider)
     except Exception as e:
         app.schedule(session.fail, e)
@@ -371,9 +374,13 @@ class ResultWindow:
         elapsed_s: float | None = None,
         apply_language: bool = True,
         attachments: list[dict] | None = None,
+        media_missing: bool = False,
     ):
         label = label or tr("result.custom_prompt")
         self.attachments = list(attachments) if attachments else []
+        # Respuesta reabierta del historial cuya entrada era una imagen o un audio que ya no
+        # se tiene: regenerar enviaría el prompt sin el adjunto y la IA inventaría la respuesta.
+        self.media_missing = media_missing
         self.app = app
         self.result = result
         self.prev_hwnd = prev_hwnd
@@ -569,6 +576,11 @@ class ResultWindow:
         self.label = entry.label
         self.elapsed_s = None
         self._turns = [(entry.selected_text or entry.prompt, entry.result)]
+        # Los adjuntos eran de la respuesta con la que se abrió la ventana: no deben viajar
+        # a otra entrada del historial (y las entradas con imagen o audio no se regeneran).
+        self.attachments = []
+        self.media_missing = bool(getattr(entry, "media", False))
+        self._regen_btn.configure(state="normal" if self.can_regenerate else "disabled")
 
         short_lbl = entry.label.split("  ", 1)[-1].strip()
         self.window.title(f"{APP_NAME} — {short_lbl}")
@@ -702,7 +714,7 @@ class ResultWindow:
         self._refine_btn.configure(state=state)
         self._refine_entry.configure(state=state)
         self._chain_btn.configure(state=state)
-        self._regen_btn.configure(state="normal" if enabled and self.prompt else "disabled")
+        self._regen_btn.configure(state="normal" if enabled and self.can_regenerate else "disabled")
         self._replace_btn.configure(state="normal" if enabled and self.can_replace else "disabled")
 
     def _end_streaming(self):
@@ -774,8 +786,12 @@ class ResultWindow:
         if self._actions_enabled:
             self._copy()
 
+    @property
+    def can_regenerate(self) -> bool:
+        return bool(self.prompt) and not self.media_missing
+
     def _regenerate_if_enabled(self):
-        if self._actions_enabled and self.prompt:
+        if self._actions_enabled and self.can_regenerate:
             self._regenerate()
 
     def _copy(self):

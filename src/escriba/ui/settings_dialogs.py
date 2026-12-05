@@ -419,6 +419,17 @@ def open_snippets_dialog(parent) -> tk.Toplevel:
              bg=_FM_BG, fg=_FM_ACCENT_TEXT).pack(anchor=W, pady=(6, 0))
 
     items: list[dict] = []
+    # Estado del formulario: lo último cargado o guardado (para detectar cambios sin guardar)
+    # y las confirmaciones pendientes (reemplazar un snippet ajeno / cerrar descartando).
+    state = {"saved": ("", ""), "confirm_overwrite": "", "confirm_close": False}
+
+    def _form() -> tuple[str, str]:
+        return name_var.get().strip().lstrip(";").strip(), text_box.get("1.0", "end-1c")
+
+    def _mark_saved():
+        state["saved"] = _form()
+        state["confirm_overwrite"] = ""
+        state["confirm_close"] = False
 
     def _refresh(select: str | None = None):
         items[:] = load_snippets()
@@ -441,25 +452,46 @@ def open_snippets_dialog(parent) -> tk.Toplevel:
         name_var.set(it["name"])
         text_box.delete("1.0", tk.END)
         text_box.insert("1.0", it["text"])
+        _mark_saved()
 
     def _new():
         listbox.selection_clear(0, tk.END)
         name_var.set("")
         text_box.delete("1.0", tk.END)
         status_var.set("")
+        _mark_saved()
 
     def _save():
-        name = name_var.get().strip().lstrip(";").strip()
-        text = text_box.get("1.0", "end-1c")
+        name, text = _form()
         if not name or not text.strip():
             status_var.set(tr("snippets.missing"))
             return
         sel = listbox.curselection()
-        if sel and items[sel[0]]["name"].lower() != name.lower():
-            delete_snippet(items[sel[0]]["name"])  # renombrado
+        current = items[sel[0]]["name"] if sel else ""
+        clash = next(
+            (it["name"] for it in items
+             if it["name"].lower() == name.lower() and it["name"].lower() != current.lower()),
+            "",
+        )
+        if clash and state["confirm_overwrite"] != clash.lower():
+            # Otro snippet ya tiene ese nombre: el segundo clic en Guardar confirma el reemplazo.
+            state["confirm_overwrite"] = clash.lower()
+            status_var.set(tr("snippets.overwrite_confirm", name=clash))
+            return
+        if current and current.lower() != name.lower():
+            delete_snippet(current)  # renombrado
         save_snippet(name, text)
         _refresh(select=name)
+        _mark_saved()
         status_var.set(tr("snippets.saved", name=name))
+
+    def _close():
+        if _form() != state["saved"] and not state["confirm_close"]:
+            # Cambios sin guardar: el primer Esc/Cerrar avisa y el segundo descarta.
+            state["confirm_close"] = True
+            status_var.set(tr("snippets.unsaved_confirm"))
+            return
+        dlg.destroy()
 
     def _delete():
         sel = listbox.curselection()
@@ -478,10 +510,13 @@ def open_snippets_dialog(parent) -> tk.Toplevel:
     tb.Button(btns, text=tr("snippets.new"), style="Escriba.TButton", command=_new).pack(side=LEFT)
     tb.Button(btns, text=tr("snippets.delete"), style="Escriba.TButton", command=_delete).pack(
         side=LEFT, padx=(8, 0))
-    tb.Button(btns, text=tr("common.close"), style="Escriba.TButton", command=dlg.destroy).pack(side=RIGHT)
+    tb.Button(btns, text=tr("common.close"), style="Escriba.TButton", command=_close).pack(side=RIGHT)
     tb.Button(btns, text=tr("snippets.save"), bootstyle="warning", command=_save).pack(
         side=RIGHT, padx=(0, 8))
-    dlg.bind("<Escape>", lambda e: dlg.destroy())
+    dlg.bind("<Escape>", lambda e: _close())
+    # Si se sigue escribiendo tras el aviso, el siguiente Esc vuelve a avisar.
+    dlg.bind("<Key>", lambda e: e.keysym != "Escape" and state.update(confirm_close=False), add="+")
+    dlg.protocol("WM_DELETE_WINDOW", _close)
 
     _refresh()
     return dlg

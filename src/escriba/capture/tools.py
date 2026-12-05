@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Callable
 from PIL import Image, ImageDraw, ImageTk
 
 from escriba.core.config import tr
-from escriba.plataforma import capture_screen
+from escriba.plataforma import IS_MAC, capture_screen
 from escriba.ui.common import (
     _FM_ACCENT, _FM_BG, _FM_BORDER, _FM_HOVER, _FM_TEXT, MONO_FONT, UI_FONT,
 )
@@ -38,6 +38,19 @@ def pixel_color(image: Image.Image, x: int, y: int) -> tuple[int, int, int]:
     if isinstance(px, int):
         return (px, px, px)
     return tuple(px[:3])  # type: ignore[return-value]
+
+
+def display_scale(image_size: tuple[int, int], screen_size: tuple[int, int]) -> float:
+    """Píxeles de la captura por punto de pantalla (2.0 en una pantalla Retina, si no 1.0).
+
+    En macOS la captura viene en píxeles físicos y Tk trabaja en puntos.
+    """
+    iw, _ih = image_size
+    sw, _sh = screen_size
+    if sw <= 0 or iw <= sw:
+        return 1.0
+    scale = iw / sw
+    return scale if scale > 1.05 else 1.0
 
 
 def magnify(image: Image.Image, x: int, y: int, radius: int = 6, zoom: int = 10) -> Image.Image:
@@ -196,6 +209,18 @@ class ColorPickerOverlay:
         self._img: Image.Image | None = None
         self._photo = None
         self._lens_photo = None
+        self._scale = 1.0
+        # True desde que se crea hasta que `start()` termina: evita abrir otra capa si el
+        # atajo se pulsa dos veces antes de que aparezca la primera.
+        self.pending = True
+
+    def is_active(self) -> bool:
+        if self.pending:
+            return True
+        try:
+            return bool(self.window is not None and self.window.winfo_exists())
+        except tk.TclError:
+            return False
 
     def start(self):
         if self.window and self.window.winfo_exists():
@@ -203,11 +228,23 @@ class ColorPickerOverlay:
         try:
             img, ox, oy = capture_screen()
         except Exception as exc:
+            self.pending = False
             if self.on_error:
                 self.on_error(str(exc))
             return
+        self.pending = False
         self._img = img.convert("RGB")
-        w, h = self._img.size
+        shown = self._img
+        if IS_MAC:
+            self._scale = display_scale(
+                self._img.size, (self.root.winfo_screenwidth(), self.root.winfo_screenheight()),
+            )
+            if self._scale != 1.0:
+                iw, ih = self._img.size
+                shown = self._img.resize(
+                    (round(iw / self._scale), round(ih / self._scale)), Image.LANCZOS,
+                )
+        w, h = shown.size
         win = tk.Toplevel(self.root)
         self.window = win
         win.overrideredirect(True)
@@ -216,7 +253,7 @@ class ColorPickerOverlay:
         self.canvas = tk.Canvas(win, width=w, height=h, highlightthickness=0, bd=0,
                                 bg="#000000", cursor="crosshair")
         self.canvas.pack(fill="both", expand=True)
-        self._photo = ImageTk.PhotoImage(self._img, master=win)
+        self._photo = ImageTk.PhotoImage(shown, master=win)
         self.canvas.create_image(0, 0, anchor="nw", image=self._photo)
 
         lens_px = (self.LENS * 2 + 1) * self.ZOOM
@@ -247,16 +284,18 @@ class ColorPickerOverlay:
         if self._img is None:
             return
         x, y = event.x, event.y
-        lens = magnify(self._img, x, y, self.LENS, self.ZOOM)
+        px, py = self._image_xy(x, y)
+        lens = magnify(self._img, px, py, self.LENS, self.ZOOM)
         self._lens_photo = ImageTk.PhotoImage(lens, master=self.window)
         lens_px = lens.size[0]
-        w, h = self._img.size
+        w = int(self.canvas.winfo_width()) or self._img.size[0]
+        h = int(self.canvas.winfo_height()) or self._img.size[1]
         lx = x + 24 if x + 24 + lens_px < w else x - 24 - lens_px
         ly = y + 24 if y + 24 + lens_px + 30 < h else y - 24 - lens_px - 30
         self.canvas.itemconfigure(self._lens_id, image=self._lens_photo)
         self.canvas.coords(self._lens_id, lx, ly)
         self.canvas.coords(self._lens_border, lx, ly, lx + lens_px, ly + lens_px)
-        hex_code = rgb_to_hex(pixel_color(self._img, x, y))
+        hex_code = rgb_to_hex(pixel_color(self._img, px, py))
         self.canvas.itemconfigure(self._info_txt, text=hex_code)
         self.canvas.coords(self._info_txt, lx + 8, ly + lens_px + 6)
         self.canvas.coords(self._info_bg, lx, ly + lens_px + 2, lx + lens_px, ly + lens_px + 28)
@@ -266,11 +305,16 @@ class ColorPickerOverlay:
     def _on_click(self, event):
         if self._img is None:
             return
-        rgb = pixel_color(self._img, event.x, event.y)
+        rgb = pixel_color(self._img, *self._image_xy(event.x, event.y))
         self.close()
         self.on_picked(rgb_to_hex(rgb), rgb)
 
+    def _image_xy(self, x: int, y: int) -> tuple[int, int]:
+        """Coordenadas del lienzo (puntos) → píxel de la captura."""
+        return int(x * self._scale), int(y * self._scale)
+
     def close(self):
+        self.pending = False
         if self.window is not None:
             try:
                 self.window.grab_release()

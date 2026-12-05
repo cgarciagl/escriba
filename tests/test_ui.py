@@ -1022,3 +1022,60 @@ class TestLauncherWindow:
 
 
 
+
+
+# ─────────────────────────────────────────────────────────────
+# Gestor de snippets: cambios sin guardar y nombres repetidos
+# ─────────────────────────────────────────────────────────────
+def _walk(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _walk(child)
+
+
+def _button(dlg, text):
+    return next(w for w in _walk(dlg) if w.winfo_class() == "TButton" and w.cget("text") == text)
+
+
+def test_snippets_dialog_confirms_overwrite_and_unsaved_close(tk_root):
+    from escriba.core.config import tr
+    from escriba.launcher.storage import load_snippets, save_snippet
+    from escriba.ui.settings_dialogs import open_snippets_dialog
+
+    save_snippet("firma", "Saludos")
+    save_snippet("otro", "Texto")
+    dlg = open_snippets_dialog(tk_root)
+    _pump(tk_root)
+    entry = next(w for w in _walk(dlg) if w.winfo_class() == "TEntry")
+    text = next(w for w in _walk(dlg) if w.winfo_class() == "Text")
+    save_btn = _button(dlg, tr("snippets.save"))
+
+    # Snippet nuevo con el nombre de otro: el primer Guardar solo avisa.
+    entry.delete(0, "end")
+    entry.insert(0, "firma")
+    text.insert("1.0", "Nueva firma")
+    save_btn.invoke()
+    assert {s["name"]: s["text"] for s in load_snippets()}["firma"] == "Saludos"
+    save_btn.invoke()
+    assert {s["name"]: s["text"] for s in load_snippets()}["firma"] == "Nueva firma"
+
+    # Cambio sin guardar: el primer Esc avisa y el segundo cierra.
+    text.insert("end", " editada")
+    dlg.event_generate("<Escape>")
+    _pump(tk_root)
+    assert dlg.winfo_exists()
+    dlg.event_generate("<Escape>")
+    _pump(tk_root)
+    assert not dlg.winfo_exists()
+    assert {s["name"]: s["text"] for s in load_snippets()}["firma"] == "Nueva firma"
+
+
+def test_result_window_from_media_history_cannot_regenerate():
+    from escriba.assistant.result import ResultWindow
+
+    win = ResultWindow.__new__(ResultWindow)
+    win.prompt = "Extrae el texto"
+    win.media_missing = True
+    assert win.can_regenerate is False
+    win.media_missing = False
+    assert win.can_regenerate is True

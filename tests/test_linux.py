@@ -155,8 +155,14 @@ class TestWaylandAndForegroundApp:
         monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
         monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
         assert linux_platform.is_wayland() is False
+        # Sin DISPLAY (XWayland ausente), WAYLAND_DISPLAY basta. Hay que borrarla: con xvfb
+        # o en un escritorio X11 está definida y la comprobación daría False.
+        monkeypatch.setenv("XDG_SESSION_TYPE", "")
+        monkeypatch.delenv("DISPLAY", raising=False)
         monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
         assert linux_platform.is_wayland() is True
+        monkeypatch.setenv("DISPLAY", ":0")
+        assert linux_platform.is_wayland() is False
 
     def test_get_foreground_app_name_returns_lowercase_wm_class(self, monkeypatch):
         res = subprocess.CompletedProcess(

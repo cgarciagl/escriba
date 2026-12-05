@@ -511,7 +511,12 @@ class CaptureModule(SuiteModule):
     def start_color_picker(self):
         """Cuentagotas: copia el color en HEX del píxel elegido."""
         if not self.is_enabled():
+            # Desde el lanzador se puede pedir con el módulo apagado: avisar en vez de no hacer nada.
+            self.app.tooltip.show(tr("picker.capture_disabled"), "warning", 4000)
             return
+        current = getattr(self.app, "_color_picker", None)
+        if current is not None and getattr(current, "is_active", lambda: False)():
+            return  # ya hay un cuentagotas abierto (o a punto de abrirse)
         from escriba.capture.tools import ColorPickerOverlay
 
         def picked(hex_code: str, rgb: tuple[int, int, int]):

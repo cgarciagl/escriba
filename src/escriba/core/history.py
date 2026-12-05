@@ -28,6 +28,7 @@ class HistoryEntry:
     provider: str
     timestamp: datetime = field(default_factory=datetime.now)
     model: str = ""
+    media: bool = False  # la entrada fue una imagen o un audio (no se guarda: no se puede regenerar)
 
     def menu_title(self, width: int = 40) -> str:
         """Texto corto para el menú de la bandeja: "14:05 · Resumir · Lorem…"."""
@@ -46,6 +47,7 @@ class HistoryEntry:
             "provider": self.provider,
             "timestamp": self.timestamp.isoformat(),
             "model": self.model,
+            "media": self.media,
         }
 
     @classmethod
@@ -63,6 +65,7 @@ class HistoryEntry:
             provider=str(raw.get("provider", "")),
             timestamp=ts,
             model=str(raw.get("model", "")),
+            media=bool(raw.get("media", False)),
         )
 
 
@@ -158,8 +161,9 @@ class History:
         result: str,
         provider: str,
         model: str = "",
+        media: bool = False,
     ) -> HistoryEntry:
-        entry = HistoryEntry(label, prompt, selected_text, result, provider, model=model)
+        entry = HistoryEntry(label, prompt, selected_text, result, provider, model=model, media=media)
         with self._lock:
             self._items.appendleft(entry)
             self._save_locked()

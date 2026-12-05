@@ -307,6 +307,7 @@ class EscribaApp:
             provider=entry.provider,
             label=entry.label,
             model=entry.model,
+            media_missing=getattr(entry, "media", False),
         )
 
     def schedule(self, callback, *args):
