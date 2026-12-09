@@ -77,7 +77,7 @@ def _check_cancel(cancel_event: threading.Event | None):
 def is_retryable_error(exc: Exception) -> tuple[bool, str]:
     """Determina si una excepción corresponde a un fallo transitorio o de saturación."""
     if isinstance(exc, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
-        return True, "Problema temporal de conexión"
+        return True, tr("ai.err.conn_temp")
 
     if isinstance(exc, requests.exceptions.HTTPError):
         status_code = getattr(exc.response, "status_code", 0)
@@ -92,7 +92,7 @@ def is_retryable_error(exc: Exception) -> tuple[bool, str]:
 
         body_text = (exc.response.text or "").lower() if exc.response is not None else ""
         if any(kw in body_text for kw in RETRYABLE_KEYWORDS):
-            return True, "Modelo ocupado"
+            return True, tr("ai.err.model_busy")
 
     if isinstance(exc, RuntimeError):
         msg_lower = str(exc).lower()
@@ -529,7 +529,7 @@ class OpenAICompatibleClient:
 
         url = f"{base}/chat/completions"
         headers = cls._headers(api_key)
-        name = f"{cls.NAME} ({base})"
+        name = f"{tr('ai.alt_provider')} ({base})"
 
         def attempt(chunk_cb: ChunkCallback | None) -> str:
             payload = cls.build_payload(
@@ -544,7 +544,7 @@ class OpenAICompatibleClient:
             attempt,
             max_retries if max_retries is not None else cls.MAX_RETRIES,
             initial_delay if initial_delay is not None else cls.INITIAL_BACKOFF,
-            on_retry, on_chunk, name, cls.SHORT, cancel_event,
+            on_retry, on_chunk, name, tr("ai.alt_provider_short"), cancel_event,
         )
 
     @staticmethod

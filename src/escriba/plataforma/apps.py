@@ -19,6 +19,12 @@ def _plat():
     return sys.modules["escriba.plataforma"]
 
 
+def _tr(key: str, **kwargs) -> str:
+    from escriba.core.config import tr
+
+    return tr(key, **kwargs)
+
+
 # ─────────────────────────────────────────────────────────────
 # Lanzador de aplicaciones y comandos del sistema (estilo Ueli)
 # ─────────────────────────────────────────────────────────────
@@ -327,7 +333,7 @@ def launch_app(app_entry: dict, as_admin: bool = False) -> None:
     """Abre una aplicación descubierta o un programa portable/personalizado."""
     target = str(app_entry.get("target") or "").strip()
     if not target:
-        raise ValueError("Aplicación sin destino válido.")
+        raise ValueError(_tr("apps.err.no_target"))
     kind = app_entry.get("kind", "app")
     raw_args = str(app_entry.get("args") or "").strip()
     if _plat().IS_WINDOWS:
@@ -345,7 +351,7 @@ def launch_app(app_entry: dict, as_admin: bool = False) -> None:
                 None, "runas", target, raw_args or None, cwd or None, 1
             )
             if isinstance(ret, int) and ret <= 32 and ret != 5:
-                raise OSError(f"ShellExecuteW(runas) falló con código {ret}")
+                raise OSError(_tr("apps.err.shell_exec", verb="runas", code=ret))
             return
         if raw_args:
             if target.lower().endswith(".lnk"):
@@ -355,7 +361,7 @@ def launch_app(app_entry: dict, as_admin: bool = False) -> None:
                     None, "open", target, raw_args, cwd or None, 1
                 )
                 if isinstance(ret, int) and ret <= 32:
-                    raise OSError(f"ShellExecuteW(open) falló con código {ret}")
+                    raise OSError(_tr("apps.err.shell_exec", verb="open", code=ret))
                 return
             extra_args = _split_windows_args(raw_args)
             subprocess.Popen([target, *extra_args], cwd=cwd or None)
@@ -372,7 +378,7 @@ def launch_app(app_entry: dict, as_admin: bool = False) -> None:
         cleaned = _DESKTOP_FIELD_RE.sub("", target).strip()
         cmd = shlex.split(cleaned)
         if not cmd:
-            raise ValueError("Comando Exec vacío.")
+            raise ValueError(_tr("apps.err.empty_exec"))
         if raw_args:
             cmd.extend(shlex.split(raw_args))
         cwd = os.path.dirname(cmd[0]) if kind == "custom" and os.path.isfile(cmd[0]) else None
@@ -397,7 +403,7 @@ def run_system_command(command_id: str) -> None:
         elif command_id == "sign_out":
             subprocess.Popen(["shutdown", "/l"], creationflags=_CREATE_NO_WINDOW)
         else:
-            raise ValueError(f"Comando de sistema desconocido: {command_id}")
+            raise ValueError(_tr("apps.err.unknown_cmd", cmd=command_id))
         return
 
     if _plat().IS_MAC:
@@ -410,7 +416,7 @@ def run_system_command(command_id: str) -> None:
         }
         cmd = mac_cmds.get(command_id)
         if not cmd:
-            raise ValueError(f"Comando de sistema desconocido: {command_id}")
+            raise ValueError(_tr("apps.err.unknown_cmd", cmd=command_id))
         subprocess.Popen(cmd, start_new_session=True)
         return
 
@@ -427,7 +433,7 @@ def run_system_command(command_id: str) -> None:
         user = os.environ.get("USER") or ""
         cmd = ["loginctl", "terminate-user", user] if user else ["loginctl", "terminate-session", "self"]
     else:
-        raise ValueError(f"Comando de sistema desconocido: {command_id}")
+        raise ValueError(_tr("apps.err.unknown_cmd", cmd=command_id))
     subprocess.Popen(cmd, start_new_session=True)
 
 
@@ -489,7 +495,7 @@ def open_folder(path: str, mode: str = "explorer", custom_cmd: str = "") -> None
     """Abre una carpeta en el explorador, la terminal, VS Code, Zed o un programa personalizado."""
     folder = os.path.expandvars(os.path.expanduser(str(path or "").strip().strip('"')))
     if not folder or not os.path.isdir(folder):
-        raise FileNotFoundError(f"Carpeta no encontrada: {folder or path}")
+        raise FileNotFoundError(_tr("apps.err.folder_not_found", folder=folder or path))
 
     mode = (mode or "explorer").strip().lower()
     if mode == "explorer":
@@ -521,13 +527,13 @@ def open_folder(path: str, mode: str = "explorer", custom_cmd: str = "") -> None
             if exe:
                 subprocess.Popen([exe], cwd=folder, start_new_session=True)
                 return
-        raise FileNotFoundError("No se encontró un emulador de terminal.")
+        raise FileNotFoundError(_tr("apps.err.no_terminal"))
 
     if mode in ("vscode", "zed"):
         exe = _plat()._find_editor_executable(mode)
         if not exe:
             label = "VS Code" if mode == "vscode" else "Zed"
-            raise FileNotFoundError(f"No se encontró {label} instalado en el sistema.")
+            raise FileNotFoundError(_tr("apps.err.editor_not_found", editor=label))
         if _plat().IS_MAC and exe.endswith(".app"):
             subprocess.Popen(["open", "-a", exe, folder], start_new_session=True)
         elif _plat().IS_WINDOWS and exe.lower().endswith((".cmd", ".bat")):
@@ -540,13 +546,13 @@ def open_folder(path: str, mode: str = "explorer", custom_cmd: str = "") -> None
     # Programa personalizado (ruta o comando)
     raw_cmd = str(custom_cmd or "").strip()
     if not raw_cmd:
-        raise ValueError("No se configuró un programa personalizado para abrir la carpeta.")
+        raise ValueError(_tr("apps.err.no_custom_editor"))
     if os.path.exists(raw_cmd.strip('"')):
         parts = [raw_cmd.strip('"')]
     else:
         parts = [p.strip('"') for p in shlex.split(raw_cmd, posix=not _plat().IS_WINDOWS)]
     if not parts:
-        raise ValueError("Comando personalizado vacío.")
+        raise ValueError(_tr("apps.err.empty_custom_cmd"))
     if _plat().IS_MAC and len(parts) == 1 and parts[0].endswith(".app"):
         subprocess.Popen(["open", "-a", parts[0], folder], start_new_session=True)
     elif _plat().IS_WINDOWS and parts[0].lower().endswith((".cmd", ".bat")):

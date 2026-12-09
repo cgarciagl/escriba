@@ -434,21 +434,19 @@ class FloatingMenu:
             icon, text = action_icon(action), action_name(action)
             key = display_shortcut(action["shortcut"]) if action.get("shortcut_key") else ""
         elif kind == "recent":
-            icon, text, key = "🕘", _truncate(item["prompt"], 42), "Enter"
+            icon, text, key = "🕘", _truncate(item["prompt"], 30), "Enter"
         else:
             verb = tr("menu.verb_use") if self._has_selection else tr("menu.verb_generate")
-            icon, text, key = "✏", f"{verb}: “{_truncate(item['prompt'], 34)}”", "Enter"
+            limit = max(10, 39 - len(verb) - len(tr("menu.save_badge")))
+            icon, text, key = "✏", f"{verb}: “{_truncate(item['prompt'], limit)}”", "Enter"
 
         icon_lbl = tk.Label(row, text=icon, width=2, font=(UI_FONT, 11), bg=_FM_BG, fg=_FM_ACCENT)
         icon_lbl.pack(side=LEFT)
-        text_lbl = tk.Label(row, text=text, font=(UI_FONT, 10), bg=_FM_BG, fg=_FM_TEXT, anchor=W)
-        text_lbl.pack(side=LEFT, fill=X, expand=True, padx=(6, 0))
-        widgets: list[tk.Widget] = [row, icon_lbl, text_lbl]
+        badge = None
         if key:
             badge = tk.Label(row, text=key, font=(MONO_FONT, 8), bg=_FM_BADGE, fg=_FM_MUTED,
                              padx=6, pady=1, highlightthickness=1, highlightbackground=_FM_BORDER)
             badge.pack(side=RIGHT)
-            widgets.append(badge)
         if kind in ("custom", "recent"):
             save_lbl = tk.Label(
                 row, text=tr("menu.save_badge"), font=(UI_FONT, 8), bg=_FM_BADGE, fg=_FM_ACCENT_TEXT,
@@ -456,6 +454,11 @@ class FloatingMenu:
             )
             save_lbl.pack(side=RIGHT, padx=(0, 4))
             save_lbl.bind("<Button-1>", lambda e, p=item["prompt"]: self._save_custom_prompt(p))
+        text_lbl = tk.Label(row, text=text, font=(UI_FONT, 10), bg=_FM_BG, fg=_FM_TEXT, anchor=W)
+        text_lbl.pack(side=LEFT, fill=X, expand=True, padx=(6, 6))
+        widgets: list[tk.Widget] = [row, icon_lbl, text_lbl]
+        if badge is not None:
+            widgets.append(badge)
 
         for w in widgets:
             w.bind("<Button-1>", lambda e, i=index: self._run_index(i))

@@ -20,7 +20,7 @@ from escriba.core.constants import (
     OPENAI_DEFAULT_BASE_URL,
     OPENAI_DEFAULT_MODEL,
 )
-from escriba.plataforma import IS_MAC
+from escriba.plataforma import IS_MAC, IS_WINDOWS
 from escriba.ui.common import (
     _FM_ACCENT_TEXT,
     _FM_CARD,
@@ -73,8 +73,8 @@ class AiTabMixin:
 
         self.api_key_var = tk.StringVar(value=ConfigManager.get_api_key())
         self.key_entry = self._secret_row(gem_card, self.api_key_var, font_size=10, bg=_FM_CARD)
-        self._hint(gem_card, tr("config.key_mac") if IS_MAC else tr("config.key_win"),
-                   pady=(0, 6), bg=_FM_CARD)
+        key_hint = tr("config.key_mac") if IS_MAC else (tr("config.key_win") if IS_WINDOWS else tr("config.key_linux"))
+        self._hint(gem_card, key_hint, pady=(0, 6), bg=_FM_CARD)
 
         current_model = ConfigManager.get("model", GEMINI_DEFAULT_MODEL)
         self.model_var = tk.StringVar(value=current_model)

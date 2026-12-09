@@ -25,7 +25,7 @@ from typing import Callable
 
 import requests
 
-from escriba.core.config import ConfigManager
+from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_VERSION, GITHUB_REPO, UPDATE_CHECK_INTERVAL
 
 _GITHUB_API_LATEST = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -187,7 +187,7 @@ def download_and_prepare(
 ) -> str:
     """Descarga el artefacto del release, valida su integridad y lo prepara en temp."""
     if not info.asset_sha256:
-        raise RuntimeError("La versión no publica un SHA-256 verificable; descárgala manualmente.")
+        raise RuntimeError(tr("update.err.no_sha256"))
     staging_dir = tempfile.mkdtemp(prefix="escriba_update_")
     download_path = os.path.join(staging_dir, info.asset_name)
     hasher = hashlib.sha256()
@@ -205,7 +205,7 @@ def download_and_prepare(
             with open(download_path, "wb") as fh:
                 for chunk in resp.iter_content(chunk_size=_CHUNK_SIZE):
                     if cancel_event and cancel_event.is_set():
-                        raise UpdateCancelled("Actualización cancelada por el usuario.")
+                        raise UpdateCancelled(tr("update.err.cancelled"))
                     if not chunk:
                         continue
                     fh.write(chunk)
@@ -219,10 +219,10 @@ def download_and_prepare(
 
         actual_size = os.path.getsize(download_path)
         if actual_size == 0 or (info.asset_size > 0 and actual_size != info.asset_size):
-            raise RuntimeError("El archivo descargado está incompleto.")
+            raise RuntimeError(tr("update.err.incomplete"))
 
         if hasher.hexdigest().lower() != info.asset_sha256:
-            raise RuntimeError("La verificación SHA-256 de la descarga falló.")
+            raise RuntimeError(tr("update.err.sha256_failed"))
 
         return _extract_prepared_target(download_path, staging_dir)
     except Exception:
@@ -245,7 +245,7 @@ def _extract_prepared_target(download_path: str, staging_dir: str) -> str:
                 zf.extractall(extract_dir)
         app_path = os.path.join(extract_dir, "Escriba.app")
         if not os.path.isdir(app_path):
-            raise RuntimeError("No se encontró Escriba.app dentro del archivo descargado.")
+            raise RuntimeError(tr("update.err.no_mac_app"))
         return app_path
 
     # Linux (.tar.gz con el binario `Escriba`)
@@ -258,7 +258,7 @@ def _extract_prepared_target(download_path: str, staging_dir: str) -> str:
             tf.extractall(extract_dir)
     bin_path = os.path.join(extract_dir, "Escriba")
     if not os.path.isfile(bin_path):
-        raise RuntimeError("No se encontró el binario Escriba dentro del archivo descargado.")
+        raise RuntimeError(tr("update.err.no_linux_bin"))
     os.chmod(bin_path, 0o755)
     return bin_path
 
@@ -271,7 +271,7 @@ def apply_update_and_restart(prepared_path: str, on_quit: Callable[[], None]):
     elif sys.platform == "darwin":
         bundle = _macos_app_bundle()
         if not bundle:
-            raise RuntimeError("No se pudo determinar la ruta de Escriba.app.")
+            raise RuntimeError(tr("update.err.no_mac_path"))
         _spawn_macos_replacer(prepared_path, bundle, os.path.dirname(staging_dir))
     else:
         _spawn_linux_replacer(prepared_path, os.path.abspath(sys.executable), os.path.dirname(staging_dir))

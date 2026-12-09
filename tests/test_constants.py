@@ -193,3 +193,27 @@ class TestPackagingAndI18n:
                         if key not in TRANSLATIONS[lang]:
                             missing.append((lang, key, os.path.relpath(path, _SRC_PKG)))
         assert not missing, missing
+
+    def test_translation_keys_and_placeholders_match_between_es_and_en(self):
+        from escriba.core.i18n import TRANSLATIONS
+
+        es, en = TRANSLATIONS["es"], TRANSLATIONS["en"]
+        assert set(es) == set(en)
+        placeholder_re = re.compile(r"\{([a-zA-Z0-9_]+)\}")
+        mismatches = [
+            (k, set(placeholder_re.findall(es[k])), set(placeholder_re.findall(en[k])))
+            for k in sorted(es)
+            if set(placeholder_re.findall(es[k])) != set(placeholder_re.findall(en[k]))
+        ]
+        assert not mismatches, mismatches
+
+    def test_timezone_city_names_localized_in_english(self, monkeypatch):
+        from escriba.core.config import ConfigManager
+        from escriba.launcher.calc import _lookup_timezone
+
+        monkeypatch.setattr(ConfigManager, "get_language", classmethod(lambda cls: "en"))
+        assert "Tokyo" in _lookup_timezone("tokyo")["subtitle"]
+        assert "Rome" in _lookup_timezone("rome")["subtitle"]
+        assert "London" in _lookup_timezone("london")["subtitle"]
+        assert "Mexico City" in _lookup_timezone("cdmx")["subtitle"]
+

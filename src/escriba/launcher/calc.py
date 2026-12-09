@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, unquote
 
 from escriba.assistant.actions import normalize_text
-from escriba.core.config import tr
+from escriba.core.config import ConfigManager, tr
 from escriba.launcher.text import _truncate
 
 
@@ -521,18 +521,33 @@ _CITY_TIMEZONES: dict[str, tuple[str, str, float]] = {
     "sao paulo": ("São Paulo", "America/Sao_Paulo", -3.0),
     "madrid": ("Madrid", "Europe/Madrid", 1.0),
     "espana": ("Madrid", "Europe/Madrid", 1.0),
+    "spain": ("Madrid", "Europe/Madrid", 1.0),
     "barcelona": ("Barcelona", "Europe/Madrid", 1.0),
     "londres": ("Londres", "Europe/London", 0.0),
     "london": ("Londres", "Europe/London", 0.0),
     "paris": ("París", "Europe/Paris", 1.0),
     "berlin": ("Berlín", "Europe/Berlin", 1.0),
     "roma": ("Roma", "Europe/Rome", 1.0),
+    "rome": ("Roma", "Europe/Rome", 1.0),
     "tokio": ("Tokio", "Asia/Tokyo", 9.0),
     "tokyo": ("Tokio", "Asia/Tokyo", 9.0),
     "seul": ("Seúl", "Asia/Seoul", 9.0),
     "seoul": ("Seúl", "Asia/Seoul", 9.0),
     "sidney": ("Sídney", "Australia/Sydney", 10.0),
     "sydney": ("Sídney", "Australia/Sydney", 10.0),
+}
+
+_CITY_NAMES_EN: dict[str, str] = {
+    "Ciudad de México": "Mexico City",
+    "Nueva York": "New York",
+    "Los Ángeles": "Los Angeles",
+    "Londres": "London",
+    "París": "Paris",
+    "Berlín": "Berlin",
+    "Roma": "Rome",
+    "Tokio": "Tokyo",
+    "Seúl": "Seoul",
+    "Sídney": "Sydney",
 }
 
 
@@ -549,6 +564,8 @@ def _lookup_timezone(city_query: str) -> dict | None:
     if not match:
         return None
     city_name, iana, fallback_hours = match
+    if ConfigManager.get_language() == "en":
+        city_name = _CITY_NAMES_EN.get(city_name, city_name)
     now_utc = datetime.now(timezone.utc)
     tz_obj = None
     try:
