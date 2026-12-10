@@ -34,6 +34,7 @@ from escriba.launcher.search import (  # noqa: F401
     filter_launcher_items,
     get_system_commands,
     launcher_empty_suggestions,
+    launcher_result_presentation,
     score_launcher_item,
 )
 from escriba.launcher.storage import (  # noqa: F401
