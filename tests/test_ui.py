@@ -1478,3 +1478,25 @@ def test_capture_editor_discard_confirmation_protects_close_and_new_capture(app,
 
     editor._close()
     _pump(tk_root)
+
+def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+    from escriba.core.config import tr
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (120, 80), (255, 255, 255, 255)))
+    _pump(tk_root)
+
+    assert set(editor._top_groups) == {"input", "history", "output"}
+    assert editor._top_groups["input"]["label"].cget("text") == tr("editor.group_input")
+    assert editor._top_groups["history"]["label"].cget("text") == tr("editor.group_history")
+    assert editor._top_groups["output"]["label"].cget("text") == tr("editor.group_output")
+    for group in editor._top_groups.values():
+        assert group["frame"].winfo_ismapped()
+        assert group["label"].winfo_ismapped()
+    assert set(editor._history_buttons) == {"undo", "redo", "clear"}
+
+    editor._close()
+    _pump(tk_root)
