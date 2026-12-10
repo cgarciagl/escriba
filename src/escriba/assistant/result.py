@@ -457,8 +457,12 @@ class ResultWindow:
         self.view_var = tk.StringVar(value="result")
         tb.Radiobutton(bar, text=tr("result.tab_result"), value="result", variable=self.view_var,
                        style="Escriba.Toolbutton", command=self._switch_view).pack(side=LEFT)
-        tb.Radiobutton(bar, text=tr("result.tab_original"), value="original", variable=self.view_var,
-                       style="Escriba.Toolbutton", command=self._switch_view).pack(side=LEFT)
+        self._original_rb = tb.Radiobutton(
+            bar, text=tr("result.tab_original"), value="original", variable=self.view_var,
+            style="Escriba.Toolbutton", command=self._switch_view,
+        )
+        if selected_text.strip():
+            self._original_rb.pack(side=LEFT)
         self._diff_rb = tb.Radiobutton(
             bar, text=tr("result.tab_diff"), value="diff", variable=self.view_var,
             style="Escriba.Toolbutton", command=self._switch_view,
@@ -618,12 +622,16 @@ class ResultWindow:
         self.original_widget.insert("1.0", entry.selected_text)
         self.original_widget.configure(state="disabled")
 
-        if entry.selected_text.strip():
+        has_original = bool(entry.selected_text.strip())
+        if has_original:
+            if not self._original_rb.winfo_ismapped():
+                self._original_rb.pack(side=LEFT, before=self._diff_rb)
             if not self._diff_rb.winfo_ismapped():
                 self._diff_rb.pack(side=LEFT)
         else:
+            self._original_rb.pack_forget()
             self._diff_rb.pack_forget()
-            if self.view_var.get() == "diff":
+            if self.view_var.get() in ("original", "diff"):
                 self.view_var.set("result")
         self._switch_view()
         self._words_lbl.configure(text=_word_count_text(entry.selected_text, entry.result))
@@ -720,6 +728,10 @@ class ResultWindow:
             self.text_widget.focus_set()
 
     def _toggle_view(self):
+        if not self.selected_text.strip():
+            self.view_var.set("result")
+            self._switch_view()
+            return
         self.view_var.set("original" if self.view_var.get() == "result" else "result")
         self._switch_view()
 
