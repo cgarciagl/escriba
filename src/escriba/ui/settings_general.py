@@ -54,6 +54,13 @@ class GeneralTabMixin:
             sys_card, text=tr("config.autostart"),
             variable=self.autostart_var, style="Card.warning.TCheckbutton",
         ).pack(anchor=W)
+        self.confirm_replace_var = tk.BooleanVar(
+            value=bool(ConfigManager.get("confirm_replace_selection", False))
+        )
+        tb.Checkbutton(
+            sys_card, text=tr("config.confirm_replace_selection"),
+            variable=self.confirm_replace_var, style="Card.warning.TCheckbutton",
+        ).pack(anchor=W, pady=(6, 0))
 
         upd_card = self._card(tab, tr("config.general_updates_card"), pady=(0, 0))
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
@@ -110,6 +117,9 @@ class GeneralTabMixin:
     def _save_general_settings(self) -> bool:
         """Persiste actualizaciones e inicio automático. Devuelve False si falló el arranque automático."""
         ConfigManager.set("auto_update_check", bool(self.auto_update_var.get()))
+        ConfigManager.set(
+            "confirm_replace_selection", bool(self.confirm_replace_var.get())
+        )
         try:
             if self.autostart_var.get():
                 StartupManager.enable()
