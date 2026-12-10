@@ -257,7 +257,8 @@ class AiTabMixin:
                 return
             button = self.test_gemini_btn
             self._status(tr("config.test_running", provider="Gemini"))
-            worker = lambda: GeminiClient.test_connection(api_key, model)
+            def worker():
+                return GeminiClient.test_connection(api_key, model)
         else:
             base = self.alt_url_var.get().strip()
             model = self.alt_model_var.get().strip()
@@ -267,7 +268,8 @@ class AiTabMixin:
                 return
             button = self.test_alt_btn
             self._status(tr("config.test_running", provider=tr("config.openai_compatible")))
-            worker = lambda: OpenAICompatibleClient.test_connection(base, model, api_key)
+            def worker():
+                return OpenAICompatibleClient.test_connection(base, model, api_key)
 
         button.configure(state="disabled")
 
