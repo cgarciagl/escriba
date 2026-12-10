@@ -273,6 +273,25 @@ class TestResultWindow:
         assert copies[0] == "resultado"
         assert copies[1:] == ([] if restored is None else [restored])
 
+    def test_paste_to_origin_aborts_when_source_window_cannot_be_activated(self, app):
+        from escriba.assistant.result import _paste_to_origin
+
+        with (
+            patch("escriba.assistant.result.ConfigManager.get", return_value=False),
+            patch("escriba.assistant.result.activate_window", return_value=False),
+            patch("escriba.assistant.result.send_paste") as mock_paste,
+            patch("escriba.assistant.result.clipboard_has_non_text", return_value=False),
+            patch("escriba.assistant.result.pyperclip.paste", return_value="portapapeles previo"),
+            patch("escriba.assistant.result.pyperclip.copy") as mock_copy,
+            patch("escriba.assistant.result.time.sleep"),
+        ):
+            _paste_to_origin(app, 123, "resultado")
+
+        mock_paste.assert_not_called()
+        assert [call.args[0] for call in mock_copy.call_args_list] == [
+            "resultado", "portapapeles previo"
+        ]
+
 
 class TestRunAiAction:
     def _session(self, app, prompt="p", text="t", prev=99, label="≡  Resumir", **kwargs):
