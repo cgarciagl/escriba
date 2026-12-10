@@ -695,6 +695,10 @@ class TestLauncherWindow:
         assert suggestion in labels
         link = labels[suggestion]
         assert str(link.cget("takefocus")).lower() in ("1", "true")
+        launcher.input.focus_force()
+        launcher.input.event_generate("<Tab>")
+        _pump(app.root)
+        assert app.root.focus_get() is not launcher.input
         link.focus_force()
         _pump(app.root)
         link.event_generate("<Return>")
