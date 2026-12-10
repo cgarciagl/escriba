@@ -176,17 +176,20 @@ class AiTabMixin:
         self.alt_refresh_btn.configure(state="disabled")
 
         def task():
-            models = OpenAICompatibleClient.fetch_available_models(base, key)
-            self.app.schedule(self._on_alt_models, models)
+            models, error = OpenAICompatibleClient.fetch_models_with_status(base, key)
+            self.app.schedule(self._on_alt_models, models, error)
 
         threading.Thread(target=task, daemon=True).start()
 
-    def _on_alt_models(self, models: list[str]):
+    def _on_alt_models(self, models: list[str], error: str | None = None):
         if not self._alive():
             return
         self.alt_refresh_btn.configure(state="normal")
+        if error:
+            self._status(error, _WARN)
+            return
         if not models:
-            self._status(tr("config.alt_models_err"), _WARN)
+            self._status(tr("config.alt_models_empty"), _WARN)
             return
         self.alt_model_cb["values"] = models
         if self.alt_model_var.get() not in models:
