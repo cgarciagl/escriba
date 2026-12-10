@@ -292,6 +292,15 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 
 **Criterio de salida:** un usuario puede capturar, anotar y exportar sin perder cambios ni depender exclusivamente del ratón.
 
+**Iteración en curso (10-12-2026):**
+- Se habilitó foco de teclado y activación con Enter/Espacio en las acciones superiores y la paleta de herramientas.
+- Los selectores de color y grosor de trazo también aceptan foco y activación por teclado.
+- El estado del documento muestra explícitamente «Modificado» mientras hay cambios pendientes de copiar o guardar.
+- Se añadieron pruebas de interfaz para activar herramientas/colores con teclado y comprobar el indicador de modificación.
+- Se añadieron pruebas de exportación al portapapeles/archivo, deshacer, rehacer y limpieza reversible.
+- El primer arranque activa `autostart` por defecto en Windows, macOS y Linux. Los backends existentes usan Registro de Windows, LaunchAgents de macOS y XDG Autostart de Linux; las configuraciones existentes siguen respetándose.
+- Commits iniciales: `585bcbe`, `1c4502c`, `bc53cf6`, `830bfd4`, `a960155`, `933b109`, `be859ef`, `c62e114`, `4c1fc07`. La validación CI consolidada está pendiente; no cerrar todavía la fase.
+
 ### Fase 5 — Configuración y primer uso
 
 **Objetivo:** convertir la configuración en un recorrido guiado, no en una barrera inicial.

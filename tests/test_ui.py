@@ -1357,8 +1357,14 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
     _pump(tk_root)
     assert editor._tool == "select"
 
-    color_control = editor._color_buttons[next(iter(editor._color_buttons))]
+    colors = list(editor._color_buttons)
+    color_control = editor._color_buttons[colors[1]]
     assert str(color_control.cget("takefocus")).lower() in ("1", "true")
+    color_control.focus_force()
+    _pump(tk_root)
+    color_control.event_generate("<space>")
+    _pump(tk_root)
+    assert editor._color == colors[1]
 
     editor._dirty = True
     editor._refresh_canvas()
