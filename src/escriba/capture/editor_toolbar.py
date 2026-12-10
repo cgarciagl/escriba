@@ -449,6 +449,8 @@ class EditorToolbarMixin:
         )
         zoom_wrap.pack(side=RIGHT)
 
+        self._zoom_controls = []
+
         def _make_zoom_btn(parent, text, cmd, width=None, textvariable=None):
             lbl = tk.Label(
                 parent,
@@ -457,9 +459,40 @@ class EditorToolbarMixin:
                 font=(MONO_FONT if textvariable or text in ("−", "+") else UI_FONT, 9),
                 bg=_FM_CARD, fg=_FM_TEXT, padx=7, pady=2, cursor="hand2",
                 width=width if width else 0,
+                takefocus=True, highlightthickness=1,
+                highlightbackground=_FM_CARD, highlightcolor=_FM_ACCENT,
             )
             lbl.pack(side=LEFT)
-            lbl.bind("<Button-1>", lambda _e: cmd())
+            focused = False
+
+            def activate(_event=None):
+                cmd()
+                return "break"
+
+            def set_visual(bg):
+                lbl.configure(
+                    bg=bg,
+                    highlightbackground=_FM_ACCENT if focused else _FM_CARD,
+                )
+
+            def on_focus_in(_event):
+                nonlocal focused
+                focused = True
+                set_visual(_FM_HOVER)
+
+            def on_focus_out(_event):
+                nonlocal focused
+                focused = False
+                set_visual(_FM_CARD)
+
+            lbl.bind("<Button-1>", activate)
+            lbl.bind("<Return>", activate)
+            lbl.bind("<KP_Enter>", activate)
+            lbl.bind("<space>", activate)
+            lbl.bind("<FocusIn>", on_focus_in)
+            lbl.bind("<FocusOut>", on_focus_out)
+            lbl.bind("<Enter>", lambda _e: set_visual(_FM_HOVER))
+            lbl.bind("<Leave>", lambda _e: set_visual(_FM_HOVER if focused else _FM_CARD))
             tooltip_key = (
                 "editor.zoom_out" if text == "−"
                 else "editor.zoom_in" if text == "+"
@@ -467,8 +500,7 @@ class EditorToolbarMixin:
                 else "editor.zoom_fit"
             )
             self._set_tooltip(lbl, tr(tooltip_key))
-            lbl.bind("<Enter>", lambda _e: lbl.configure(bg=_FM_HOVER))
-            lbl.bind("<Leave>", lambda _e: lbl.configure(bg=_FM_CARD))
+            self._zoom_controls.append(lbl)
             return lbl
 
         self._zoom_var = tk.StringVar(value="100%")
