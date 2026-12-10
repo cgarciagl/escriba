@@ -381,7 +381,13 @@ Prompts support dynamic variables resolved at runtime: `{app}` (active applicati
 
 Escriba runs on **macOS 11+** (Apple Silicon & Intel) and **Linux (X11)**.
 
-* **macOS:** on first launch, grant **Accessibility** and **Input Monitoring** permissions under **System Settings → Privacy & Security**.
+* **macOS:**
+  * **Unverified developer / Gatekeeper warning:** the prebuilt `Escriba.app` is not notarized with an Apple Developer ID. If macOS blocks it (*"cannot be verified"* or *"is damaged"*), either remove the quarantine flag in Terminal:
+    ```bash
+    xattr -cr /Applications/Escriba.app
+    ```
+    or go to **System Settings → Privacy & Security** and click **Open Anyway** (on older macOS versions, right-click `Escriba.app` → **Open**).
+  * **Permissions:** on first launch, grant **Accessibility** and **Input Monitoring** permissions under **System Settings → Privacy & Security**.
 * **Linux:** requires an **X11** session for global shortcuts and window switching (on **Wayland** a notice is shown with limited support) plus `xclip` and `xdotool` (Debian/Ubuntu: `sudo apt install xclip xdotool python3-tk`).
 
 ---

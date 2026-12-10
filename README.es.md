@@ -380,7 +380,13 @@ Los prompts admiten variables que se rellenan al ejecutarlos: `{app}` (aplicaci�
 
 Escriba funciona en **macOS 11+** (Apple Silicon e Intel) y **Linux (X11)**.
 
-* **macOS:** la primera vez pedirá permisos en **Ajustes del Sistema → Privacidad y seguridad** (**Accesibilidad** y **Monitorización de entrada**).
+* **macOS:**
+  * **Aviso de app no verificada (Gatekeeper):** el bundle `Escriba.app` de las releases no está notarizado con una cuenta de Apple Developer. Si macOS bloquea la apertura (*«no se puede verificar el desarrollador»* o *«está dañada»*), quita la marca de cuarentena desde la Terminal:
+    ```bash
+    xattr -cr /Applications/Escriba.app
+    ```
+    o ve a **Ajustes del Sistema → Privacidad y seguridad** y pulsa **Abrir de todos modos** (en versiones anteriores de macOS, clic derecho sobre `Escriba.app` → **Abrir**).
+  * **Permisos:** la primera vez pedirá permisos en **Ajustes del Sistema → Privacidad y seguridad** (**Accesibilidad** y **Monitorización de entrada**).
 * **Linux:** necesita una sesión **X11** para el atajo global y el cambio de ventanas (en **Wayland** muestra un aviso y funciona de forma limitada) y los paquetes `xclip` y `xdotool` (en Debian/Ubuntu: `sudo apt install xclip xdotool python3-tk`).
 
 ---
