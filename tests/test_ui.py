@@ -1420,6 +1420,24 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
     _pump(tk_root)
     assert editor._color == colors[1]
 
+    zoom_controls = editor._zoom_controls
+    assert len(zoom_controls) == 4
+    for control in zoom_controls:
+        assert str(control.cget("takefocus")).lower() in ("1", "true")
+        assert control.bind("<Return>")
+        assert control.bind("<space>")
+    zoom_before = editor._zoom
+    zoom_controls[2].focus_force()
+    _pump(tk_root)
+    zoom_controls[2].event_generate("<space>")
+    _pump(tk_root)
+    assert editor._zoom > zoom_before
+    zoom_controls[0].focus_force()
+    _pump(tk_root)
+    zoom_controls[0].event_generate("<Return>")
+    _pump(tk_root)
+    assert editor._zoom == pytest.approx(zoom_before)
+
     editor._dirty = True
     editor._refresh_canvas()
     assert "Modificado" in editor._status_var.get()
