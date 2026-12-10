@@ -182,6 +182,8 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         if self.window and self.window.winfo_exists():
             self.window.lift()
             self.window.focus_force()
+            if welcome:
+                self._show_welcome_guide()
             return
 
         win = tb.Toplevel(self.app.root)
@@ -281,6 +283,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         # ── Pestañas por módulo ─────────────────────────────
         notebook = tb.Notebook(frame, style="Escriba.TNotebook")
         notebook.pack(fill=BOTH, expand=True)
+        self.notebook = notebook
 
         self._build_ai_tab(self._tab(notebook, tr("config.tab_ai")))
         self._build_assistant_tab(self._tab(notebook, tr("config.tab_assistant")))
@@ -293,6 +296,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         self.key_entry.focus_set()
         if welcome:
             self._status(tr("config.welcome"), _FM_ACCENT_TEXT)
+            self._show_welcome_guide()
 
         def _on_return(event):
             wclass = event.widget.winfo_class() if event and event.widget else ""
@@ -333,6 +337,84 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
     def _status(self, text: str, color: str = _FM_MUTED):
         self.status_var.set(text)
         self.status_lbl.configure(fg=color)
+
+    def _show_welcome_guide(self):
+        """Abre una guía breve de configuración que también puede reabrirse desde General."""
+        if not self._alive():
+            return
+        current = getattr(self, "_welcome_window", None)
+        if current and current.winfo_exists():
+            current.lift()
+            current.focus_force()
+            return
+
+        guide = tb.Toplevel(self.window)
+        guide.title(tr("config.setup_guide_title"))
+        guide.transient(self.window)
+        guide.resizable(False, False)
+        apply_dark_style(guide)
+        center_window(guide, 520, 410)
+        self._welcome_window = guide
+
+        body = tk.Frame(guide, bg=_FM_BG, padx=24, pady=20)
+        body.pack(fill=BOTH, expand=True)
+        tk.Label(
+            body, text=tr("config.setup_guide_title"),
+            font=(UI_FONT, 14, "bold"), bg=_FM_BG, fg=_FM_TEXT,
+        ).pack(anchor=W, pady=(0, 6))
+        tk.Label(
+            body, text=tr("config.setup_guide_intro"),
+            font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED,
+            wraplength=460, justify=LEFT,
+        ).pack(anchor=W, pady=(0, 14))
+
+        for key in (
+            "config.setup_guide_step1",
+            "config.setup_guide_step2",
+            "config.setup_guide_step3",
+            "config.setup_guide_step4",
+        ):
+            tk.Label(
+                body, text=tr(key), font=(UI_FONT, 9),
+                bg=_FM_CARD, fg=_FM_TEXT, padx=12, pady=9,
+                wraplength=440, justify=LEFT,
+            ).pack(fill=X, pady=(0, 7))
+
+        tk.Label(
+            body, text=tr("config.setup_guide_footer"),
+            font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED,
+            wraplength=460, justify=LEFT,
+        ).pack(anchor=W, pady=(2, 12))
+
+        actions = tk.Frame(body, bg=_FM_BG)
+        actions.pack(fill=X)
+
+        def close_guide():
+            if guide.winfo_exists():
+                guide.destroy()
+            self._welcome_window = None
+
+        def open_ai_settings():
+            close_guide()
+            if self._alive():
+                self.notebook.select(0)
+                self.key_entry.focus_set()
+
+        tb.Button(
+            actions, text=tr("config.setup_guide_ai"),
+            bootstyle="warning", command=open_ai_settings,
+        ).pack(side=RIGHT)
+        tb.Button(
+            actions, text=tr("config.setup_guide_close"),
+            style="Card.Escriba.TButton", command=close_guide,
+        ).pack(side=RIGHT, padx=(0, 8))
+        guide.protocol("WM_DELETE_WINDOW", close_guide)
+
+    def _close_welcome_guide(self):
+        guide = getattr(self, "_welcome_window", None)
+        if guide and guide.winfo_exists():
+            guide.destroy()
+        self._welcome_window = None
 
     def _alive(self) -> bool:
         return bool(self.window and self.window.winfo_exists())
