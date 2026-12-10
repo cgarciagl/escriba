@@ -288,8 +288,9 @@ class TestResultWindow:
             _paste_to_origin(app, 123, "resultado")
 
         mock_paste.assert_not_called()
+        # No se modifica el portapapeles antes de confirmar que la app de origen está activa.
         assert [call.args[0] for call in mock_copy.call_args_list] == [
-            "resultado", "portapapeles previo"
+            "portapapeles previo"
         ]
 
 
