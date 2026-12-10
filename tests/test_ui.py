@@ -1210,7 +1210,9 @@ def test_paste_to_origin_reports_failure_without_changing_clipboard(monkeypatch)
 
     assert result_module._paste_to_origin(app, 123, "resultado") is False
     assert copied == ["clipboard previo"]
-    app.tooltip.show.assert_not_called()
+    args, _ = app.tooltip.show.call_args
+    assert args[1] == "danger"
+    assert "no se pegó" in args[0].lower()
 
 
 def test_paste_to_origin_reports_success_and_restores_clipboard(monkeypatch):
