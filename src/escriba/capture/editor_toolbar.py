@@ -106,6 +106,61 @@ class EditorToolbarMixin:
         widget.bind("<FocusIn>", lambda _e: widget.configure(highlightbackground=_FM_ACCENT))
         widget.bind("<FocusOut>", lambda _e: widget.configure(highlightbackground=normal_bg))
 
+    def _set_tooltip(self, widget: tk.Widget, text: str, delay_ms: int = 650):
+        """Muestra una ayuda breve al mantener el puntero sobre un control."""
+        state = {"after_id": None, "window": None}
+
+        def hide(_event=None):
+            after_id = state["after_id"]
+            if after_id is not None:
+                try:
+                    widget.after_cancel(after_id)
+                except tk.TclError:
+                    pass
+                state["after_id"] = None
+            tip = state["window"]
+            if tip is not None:
+                try:
+                    if tip.winfo_exists():
+                        tip.destroy()
+                except tk.TclError:
+                    pass
+                state["window"] = None
+
+        def show():
+            state["after_id"] = None
+            try:
+                if not widget.winfo_exists() or not widget.winfo_ismapped():
+                    return
+                tip = tk.Toplevel(self.window)
+                tip.wm_overrideredirect(True)
+                tip.configure(bg=_FM_BORDER)
+                label = tk.Label(
+                    tip, text=text, justify=LEFT, font=(UI_FONT, 8),
+                    bg=_FM_BADGE, fg=_FM_TEXT, padx=9, pady=5,
+                    wraplength=scaled(self.window, 260),
+                )
+                label.pack(padx=1, pady=1)
+                tip.update_idletasks()
+                x = widget.winfo_rootx() + min(widget.winfo_width(), scaled(self.window, 24))
+                y = widget.winfo_rooty() + widget.winfo_height() + scaled(self.window, 6)
+                tip.geometry(f"+{x}+{y}")
+                state["window"] = tip
+            except tk.TclError:
+                state["window"] = None
+
+        widget._escriba_tooltip_text = text
+        widget.bind(
+            "<Enter>",
+            lambda _event: state.update(
+                after_id=widget.after(delay_ms, show)
+            ),
+            add="+",
+        )
+        widget.bind("<Leave>", hide, add="+")
+        widget.bind("<ButtonPress>", hide, add="+")
+        widget.bind("<Destroy>", hide, add="+")
+
     # ── Helpers de construcción de controles ────────────────
     def _make_flat_action(
         self,
@@ -231,6 +286,7 @@ class EditorToolbarMixin:
         ):
             item = self._make_flat_action(top_bar, icon_name, tr(tr_key), cmd)
             item["frame"].pack(side=LEFT, padx=(0, 3))
+            self._set_tooltip(item["frame"], tr(tr_key))
 
         tk.Frame(top_bar, bg=_FM_SEP, width=1, height=22).pack(side=LEFT, padx=8)
 
@@ -242,6 +298,7 @@ class EditorToolbarMixin:
         ):
             item = self._make_flat_action(top_bar, icon_name, tr(tr_key), cmd)
             item["frame"].pack(side=LEFT, padx=(0, 3))
+            self._set_tooltip(item["frame"], tr(tr_key))
             self._history_buttons[key] = item
 
         create_action_button(
@@ -285,6 +342,7 @@ class EditorToolbarMixin:
             self._bind_keyboard_action(
                 sw_lbl, lambda c=hex_col: self._set_color(c), _FM_BG
             )
+            self._set_tooltip(sw_lbl, f"{tr('editor.color_label')}: {hex_col}")
             self._color_buttons[hex_col] = sw_lbl
 
         self._custom_color_btn = tk.Label(
@@ -298,6 +356,7 @@ class EditorToolbarMixin:
         self._bind_keyboard_action(
             self._custom_color_btn, self._pick_custom_color, _FM_CARD
         )
+        self._set_tooltip(self._custom_color_btn, tr("editor.custom_color"))
         self._custom_color_btn.bind(
             "<Enter>",
             lambda _e: self._custom_color_btn.configure(bg=_FM_HOVER, highlightbackground=_FM_ACCENT),
@@ -345,6 +404,7 @@ class EditorToolbarMixin:
                 "<Leave>",
                 lambda _e, v=w_val, c=cell: c.configure(bg=_FM_CARD) if v != self._stroke_width else None,
             )
+            self._set_tooltip(cell, f"{tr('editor.width_label')}: {w_val} px")
             self._stroke_buttons[w_val] = {"widget": cell}
 
         tk.Frame(prop_bar, bg=_FM_SEP, width=1, height=20).pack(side=LEFT, padx=12)
@@ -361,6 +421,7 @@ class EditorToolbarMixin:
         )
         f_combo.pack(side=LEFT)
         f_combo.bind("<<ComboboxSelected>>", self._on_font_changed)
+        self._set_tooltip(f_combo, tr("editor.font_label"))
 
         self._build_zoom_controls(prop_bar)
 
@@ -385,6 +446,13 @@ class EditorToolbarMixin:
             )
             lbl.pack(side=LEFT)
             lbl.bind("<Button-1>", lambda _e: cmd())
+            tooltip_key = (
+                "editor.zoom_out" if text == "−"
+                else "editor.zoom_in" if text == "+"
+                else "editor.zoom_reset" if textvariable is not None
+                else "editor.zoom_fit"
+            )
+            self._set_tooltip(lbl, tr(tooltip_key))
             lbl.bind("<Enter>", lambda _e: lbl.configure(bg=_FM_HOVER))
             lbl.bind("<Leave>", lambda _e: lbl.configure(bg=_FM_CARD))
             return lbl
@@ -545,6 +613,9 @@ class EditorToolbarMixin:
                     "<FocusOut>",
                     lambda _e, selected=tool_id: self._on_tool_focus(selected, False),
                 )
+                tooltip_text = f"{tr(label_key)} · {shortcut.upper()}"
+                for control in (row, ico_box, ico_lbl, text_lbl, keycap):
+                    self._set_tooltip(control, tooltip_text)
 
         self._update_tool_buttons()
         self._update_history_buttons()
