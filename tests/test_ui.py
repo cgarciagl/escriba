@@ -693,7 +693,11 @@ class TestLauncherWindow:
         assert tr("launcher.quick_title") in labels
         suggestion = tr("launcher.example.ask")
         assert suggestion in labels
-        labels[suggestion].event_generate("<Button-1>")
+        link = labels[suggestion]
+        assert str(link.cget("takefocus")).lower() in ("1", "true")
+        link.focus_force()
+        _pump(app.root)
+        link.event_generate("<Return>")
         _pump(app.root)
         assert launcher.search_var.get() == suggestion
         assert launcher._query == suggestion
