@@ -1128,3 +1128,20 @@ def test_shared_action_button_variants_are_usable(tk_root):
     secondary.invoke()
     assert calls == ["copy", "save"]
 
+def test_result_context_message_distinguishes_replace_and_insert(monkeypatch):
+    import escriba.assistant.result as result_module
+
+    monkeypatch.setattr(
+        result_module, "tr", lambda key, **kwargs: (key, kwargs.get("app"))
+    )
+
+    assert result_module.result_context_message("texto original", "Editor") == (
+        "result.context_replace", "Editor"
+    )
+    assert result_module.result_context_message("", "Editor") == (
+        "result.context_insert", "Editor"
+    )
+    assert result_module.result_context_message("", "") == (
+        "result.context_insert", "result.original_app"
+    )
+
