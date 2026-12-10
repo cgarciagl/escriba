@@ -491,6 +491,56 @@ class TestOpenAICompatibleClient:
         with patch("escriba.assistant.ai_clients.requests.get", side_effect=requests.exceptions.ConnectionError):
             assert OpenAICompatibleClient.fetch_available_models("http://x/v1") == []
 
+    def test_fetch_models_diagnoses_invalid_url(self):
+        with patch(
+            "escriba.assistant.ai_clients.requests.get",
+            side_effect=requests.exceptions.MissingSchema("invalid"),
+        ):
+            models, error = OpenAICompatibleClient.fetch_models_with_status("not-a-url")
+        assert models == []
+        assert "URL" in error
+
+    @pytest.mark.parametrize(
+        ("status", "expected"),
+        [(401, "autenticación"), (403, "autenticación"), (404, "/models"), (500, "HTTP 500")],
+    )
+    def test_fetch_models_diagnoses_http_status(self, status, expected):
+        response = requests.Response()
+        response.status_code = status
+        error_response = MagicMock()
+        error_response.status_code = status
+        error_response.raise_for_status.side_effect = requests.exceptions.HTTPError(response=response)
+        with patch("escriba.assistant.ai_clients.requests.get", return_value=error_response):
+            models, error = OpenAICompatibleClient.fetch_models_with_status(
+                "http://x/v1", "secret-that-must-not-leak"
+            )
+        assert models == []
+        assert expected in error
+        assert "secret-that-must-not-leak" not in error
+
+    def test_fetch_models_diagnoses_timeout_and_connection(self):
+        for exception, expected in (
+            (requests.exceptions.Timeout(), "demasiado"),
+            (requests.exceptions.ConnectionError(), "conectar"),
+        ):
+            with patch("escriba.assistant.ai_clients.requests.get", side_effect=exception):
+                models, error = OpenAICompatibleClient.fetch_models_with_status("http://x/v1")
+            assert models == []
+            assert expected in error
+
+    def test_fetch_models_diagnoses_invalid_response_and_empty_catalog(self):
+        malformed = MagicMock()
+        malformed.raise_for_status.return_value = None
+        malformed.json.return_value = {"unexpected": []}
+        empty = MagicMock()
+        empty.raise_for_status.return_value = None
+        empty.json.return_value = {"data": []}
+        with patch("escriba.assistant.ai_clients.requests.get", side_effect=[malformed, empty]):
+            _, malformed_error = OpenAICompatibleClient.fetch_models_with_status("http://x/v1")
+            _, empty_error = OpenAICompatibleClient.fetch_models_with_status("http://x/v1")
+        assert "formato" in malformed_error
+        assert "no devolvió modelos" in empty_error
+
 
 def _config(values):
     return patch("escriba.assistant.ai_clients.ConfigManager.get", side_effect=lambda k, d=None: values.get(k, d))
