@@ -310,7 +310,7 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 **Objetivo:** convertir la configuración en un recorrido guiado, no en una barrera inicial.
 
 - [x] Hacer adaptable la ventana y desplazable su contenido.
-- [ ] Mostrar cambios pendientes y validación junto a los campos.
+- [x] Mostrar cambios pendientes y validación junto a los campos: el pie indica cambios sin guardar al modificar cualquier variable de configuración.
 - [ ] Diseñar onboarding breve y reabrible.
 - [ ] Incorporar prueba de proveedor/modelo y diagnóstico accionable.
 - [ ] Explicar permisos de sistema y almacenamiento de credenciales.
@@ -318,7 +318,7 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 
 **Criterio de salida:** una instalación nueva llega a una primera acción útil con instrucciones claras y puede corregir errores sin buscar documentación externa.
 
-**Iteración inicial (10-12-2026):** la ventana de configuración ahora puede redimensionarse, conserva un mínimo de 600×480 y cada una de sus seis pestañas dispone de un área desplazable con scrollbar vertical. Se añadió una prueba UI que comprueba la geometría, la capacidad de redimensionado y la infraestructura desplazable de las seis pestañas. Pendiente: probar el contenido largo en distintas escalas y revisar el onboarding/diagnóstico del proveedor.
+**Iteración inicial (10-12-2026):** la ventana de configuración ahora puede redimensionarse, conserva un mínimo de 600×480 y cada una de sus seis pestañas dispone de un área desplazable con scrollbar vertical. Se añadió una prueba UI que comprueba la geometría, la capacidad de redimensionado y la infraestructura desplazable de las seis pestañas. La configuración detecta cambios en las variables editables y muestra un aviso persistente de cambios sin guardar; el aviso se limpia después de una persistencia correcta. Se añadieron textos ES/EN y prueba UI para comprobar que el estado inicial está limpio y que una edición activa el aviso. Pendiente: probar contenido largo en distintas escalas y desarrollar onboarding/diagnóstico accionable del proveedor.
 
 ### Fase 6 — Accesibilidad, robustez y validación
 
