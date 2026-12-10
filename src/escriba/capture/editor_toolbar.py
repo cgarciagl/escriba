@@ -414,21 +414,72 @@ class EditorToolbarMixin:
         ).pack(side=RIGHT)
 
     def _build_tool_panel(self, main: tk.Frame):
-        """Paleta lateral de herramientas agrupadas, con icono, nombre y tecla rápida."""
+        """Paleta lateral desplazable, con foco, nombre y tecla rápida por herramienta."""
         win = self.window
-        left_panel = tk.Frame(main, bg=_FM_CARD, padx=10, pady=10, width=scaled(win, 184))
-        left_panel.pack(side=LEFT, fill=Y)
-        left_panel.pack_propagate(False)
+        panel_wrap = tk.Frame(main, bg=_FM_CARD, width=scaled(win, 196))
+        panel_wrap.pack(side=LEFT, fill=Y)
+        panel_wrap.pack_propagate(False)
+
+        tool_canvas = tk.Canvas(
+            panel_wrap, bg=_FM_CARD, bd=0, highlightthickness=0,
+            width=scaled(win, 180),
+        )
+        scrollbar = tb.Scrollbar(
+            panel_wrap, orient="vertical", command=tool_canvas.yview,
+            style="Escriba.Vertical.TScrollbar",
+        )
+        tool_canvas.configure(yscrollcommand=scrollbar.set)
+        tool_canvas.pack(side=LEFT, fill=BOTH, expand=True)
+        self._tool_panel_canvas = tool_canvas
+        self._tool_panel_scrollbar = scrollbar
+
+        left_panel = tk.Frame(tool_canvas, bg=_FM_CARD, padx=10, pady=10)
+        panel_window = tool_canvas.create_window((0, 0), window=left_panel, anchor="nw")
+
+        def _sync_panel(_event=None):
+            tool_canvas.configure(scrollregion=tool_canvas.bbox("all"))
+            bounds = tool_canvas.bbox("all")
+            needs_scroll = bool(
+                bounds and bounds[3] - bounds[1] > tool_canvas.winfo_height() + 2
+            )
+            if needs_scroll and not scrollbar.winfo_ismapped():
+                scrollbar.pack(side=RIGHT, fill=Y)
+            elif not needs_scroll and scrollbar.winfo_ismapped():
+                scrollbar.pack_forget()
+
+        left_panel.bind("<Configure>", _sync_panel)
+        tool_canvas.bind(
+            "<Configure>",
+            lambda event: (
+                tool_canvas.itemconfigure(panel_window, width=event.width),
+                _sync_panel(),
+            ),
+        )
+
+        def _scroll_tools(event):
+            if getattr(event, "num", None) == 4:
+                direction = -1
+            elif getattr(event, "num", None) == 5:
+                direction = 1
+            else:
+                direction = -1 if getattr(event, "delta", 0) > 0 else 1
+            tool_canvas.yview_scroll(direction, "units")
+            return "break"
 
         self._tool_buttons.clear()
         self._hovered_tool = None
         for g_idx, (group_key, tool_ids) in enumerate(_TOOL_GROUPS):
             if g_idx > 0:
-                tk.Frame(left_panel, bg=_FM_SEP, height=1).pack(fill=X, pady=(8, 6))
-            tk.Label(
+                separator = tk.Frame(left_panel, bg=_FM_SEP, height=1)
+                separator.pack(fill=X, pady=(8, 6))
+            group_label = tk.Label(
                 left_panel, text=tr(group_key), font=(UI_FONT, 7, "bold"),
                 bg=_FM_CARD, fg=_FM_MUTED, anchor=W, padx=6,
-            ).pack(fill=X, pady=(0, 4))
+            )
+            group_label.pack(fill=X, pady=(0, 4))
+            group_label.bind("<MouseWheel>", _scroll_tools)
+            group_label.bind("<Button-4>", _scroll_tools)
+            group_label.bind("<Button-5>", _scroll_tools)
 
             for tool_id in tool_ids:
                 label_key, shortcut = _TOOL_BY_ID[tool_id]
@@ -475,6 +526,9 @@ class EditorToolbarMixin:
                     widget.bind("<Button-1>", lambda _e, t=tool_id: self._select_tool(t))
                     widget.bind("<Enter>", lambda _e, t=tool_id: self._on_tool_hover(t, True))
                     widget.bind("<Leave>", lambda _e, t=tool_id: self._on_tool_hover(t, False))
+                    widget.bind("<MouseWheel>", _scroll_tools)
+                    widget.bind("<Button-4>", _scroll_tools)
+                    widget.bind("<Button-5>", _scroll_tools)
 
                 def _activate_tool(_event=None, selected=tool_id):
                     self._select_tool(selected)
@@ -494,6 +548,7 @@ class EditorToolbarMixin:
 
         self._update_tool_buttons()
         self._update_history_buttons()
+        _sync_panel()
 
     def _build_canvas_area(self, main: tk.Frame):
         """Lienzo con barras de desplazamiento y eventos de dibujo, rueda y zoom."""
