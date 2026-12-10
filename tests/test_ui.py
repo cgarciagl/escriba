@@ -1500,3 +1500,23 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
 
     editor._close()
     _pump(tk_root)
+
+
+    def test_config_window_is_resizable_and_tabs_have_scrollable_content(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw.window.resizable() == (1, 1)
+        assert cw.window.minsize() == (600, 480)
+        assert len(cw._tab_scrollables) == 6
+        for tab in cw._tab_scrollables:
+            assert tab["canvas"].winfo_exists()
+            assert tab["content"].winfo_exists()
+            assert tab["scrollbar"].winfo_exists()
+            assert tab["canvas"].cget("yscrollcommand")
+
+        cw._close()
