@@ -178,6 +178,48 @@ def score_launcher_item(item: dict, query: str, usage: dict | None = None) -> in
 
 
 
+# kind -> (translation key, accent icon, monospace name, emphasized name)
+_LAUNCHER_RESULT_PRESENTATION = {
+    "app": ("launcher.badge_app", False, False, False),
+    "custom": ("launcher.badge_custom", False, False, False),
+    "system": ("launcher.badge_system", True, False, True),
+    "calc": ("launcher.badge_calc", True, True, True),
+    "util": ("launcher.badge_util", True, True, False),
+    "util_json": ("launcher.badge_util", True, False, False),
+    "web": ("launcher.badge_web", True, False, True),
+    "folder": ("launcher.badge_folder", True, False, False),
+    "cb": ("launcher.badge_cb", True, False, False),
+    "cb_empty": ("launcher.badge_cb", True, False, False),
+    "snippet": ("launcher.badge_snippet", True, False, False),
+    "snippet_new": ("launcher.badge_snippet", True, False, False),
+    "note": ("launcher.badge_note", True, False, False),
+    "history": ("launcher.badge_history", True, False, False),
+    "noop": (None, True, False, False),
+    "help": ("launcher.badge_help", True, False, False),
+    "ai_ask": ("launcher.badge_ai", True, False, True),
+    "ai_cmd": ("launcher.badge_cmd", True, False, True),
+    "ai_clip": ("launcher.badge_ai", True, False, True),
+    "ai_tr": ("launcher.badge_tr", True, False, True),
+    "ai_action": ("launcher.badge_action", True, False, True),
+    "ai_def": ("launcher.badge_ai", True, False, True),
+    "ai_syn": ("launcher.badge_ai", True, False, True),
+    "ai_sum": ("launcher.badge_ai", True, False, True),
+}
+
+
+def launcher_result_presentation(kind: str | None) -> dict:
+    """Devuelve la presentación coherente de un tipo de resultado del lanzador."""
+    badge_key, accent, monospace, emphasized = _LAUNCHER_RESULT_PRESENTATION.get(
+        kind or "", _LAUNCHER_RESULT_PRESENTATION["app"]
+    )
+    return {
+        "badge": tr(badge_key) if badge_key else "·",
+        "accent": accent,
+        "monospace": monospace,
+        "emphasized": emphasized,
+    }
+
+
 def launcher_empty_suggestions(query: str) -> list[str]:
     """Devuelve consultas de ejemplo según el prefijo que produjo un estado sin resultados."""
     clean = (query or "").strip().lower()
