@@ -61,6 +61,10 @@ class GeneralTabMixin:
             sys_card, text=tr("config.confirm_replace_selection"),
             variable=self.confirm_replace_var, style="Card.warning.TCheckbutton",
         ).pack(anchor=W, pady=(6, 0))
+        tb.Button(
+            sys_card, text=tr("config.setup_guide"),
+            style="Card.Escriba.TButton", command=self._show_welcome_guide,
+        ).pack(anchor="e", pady=(10, 0))
 
         upd_card = self._card(tab, tr("config.general_updates_card"), pady=(0, 0))
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
