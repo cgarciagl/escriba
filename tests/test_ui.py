@@ -616,6 +616,60 @@ class TestLauncherWindow:
         assert any(item.get("kind") == "help" for item in launcher._items)
         launcher.hide()
 
+    def test_launcher_shows_indexing_and_retry_states(self, app):
+        from escriba.assistant.menu import LauncherWindow
+        from escriba.core.config import tr
+
+        launcher = LauncherWindow(app)
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+        launcher.show()
+        _pump(app.root)
+
+        launcher._indexing = True
+        launcher._render()
+        labels = [
+            widget.cget("text")
+            for widget in launcher._inner_list.winfo_children()
+            if isinstance(widget, tkinter.Label)
+        ]
+        assert tr("launcher.indexing_status") in labels
+
+        launcher._indexing = False
+        launcher._index_error = "discovery"
+        launcher._render()
+        retry_buttons = []
+        pending = list(launcher._inner_list.winfo_children())
+        while pending:
+            widget = pending.pop()
+            if hasattr(widget, "invoke") and str(widget.winfo_class()) == "TButton":
+                retry_buttons.append(widget)
+            pending.extend(widget.winfo_children())
+        retry = next(button for button in retry_buttons if button.cget("text") == tr("launcher.retry"))
+        with patch.object(launcher, "preload_apps") as preload:
+            retry.invoke()
+        preload.assert_called_once_with(force=True)
+        launcher.hide()
+
+    def test_launcher_index_failure_preserves_cache_and_success_clears_error(self, app):
+        from escriba.assistant.menu import LauncherWindow
+
+        launcher = LauncherWindow(app)
+        original_cache = list(self.SAMPLE_APPS)
+        launcher._apps_cache = original_cache
+        launcher._apps_loaded_at = 123
+        launcher._finish_app_indexing([], "discovery", False)
+
+        assert launcher._indexing is False
+        assert launcher._index_error == "discovery"
+        assert launcher._apps_cache == original_cache
+        assert launcher._apps_loaded_at == 123
+
+        launcher._finish_app_indexing(list(self.SAMPLE_APPS), None, False)
+        assert launcher._index_error is None
+        assert launcher._apps_cache == self.SAMPLE_APPS
+        assert launcher._apps_loaded_at > 123
+
     def test_launcher_initial_screen_shows_quick_suggestions(self, app):
         import tkinter
         from escriba.assistant.menu import LauncherWindow
