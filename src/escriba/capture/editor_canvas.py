@@ -169,16 +169,17 @@ class EditorCanvasMixin:
         if hasattr(self, "_zoom_var"):
             self._zoom_var.set(f"{zoom_pct}%")
         tool_lbl = tr(_TOOL_BY_ID[self._tool][0]) if self._tool in _TOOL_BY_ID else self._tool
-        self._set_status(
-            tr(
-                "editor.status",
-                w=iw,
-                h=ih,
-                zoom=zoom_pct,
-                tool=tool_lbl,
-                count=len(self._annotations),
-            )
+        status = tr(
+            "editor.status",
+            w=iw,
+            h=ih,
+            zoom=zoom_pct,
+            tool=tool_lbl,
+            count=len(self._annotations),
         )
+        if self._dirty:
+            status = f"{status}  ·  {tr('editor.modified')}"
+        self._set_status(status)
 
     def _set_status(self, text: str):
         if self._alive() and hasattr(self, "_status_var"):
