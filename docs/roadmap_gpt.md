@@ -312,13 +312,13 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 - [x] Hacer adaptable la ventana y desplazable su contenido.
 - [x] Mostrar cambios pendientes y validación junto a los campos: el pie indica cambios sin guardar al modificar cualquier variable de configuración.
 - [ ] Diseñar onboarding breve y reabrible.
-- [ ] Incorporar prueba de proveedor/modelo y diagnóstico accionable.
+- [x] Incorporar diagnóstico accionable al consultar modelos del proveedor alternativo: URL inválida, conectividad, timeout, autenticación (401/403), ruta inexistente (404), otros errores HTTP, respuesta malformada y catálogo vacío; los mensajes no exponen la API Key.
 - [ ] Explicar permisos de sistema y almacenamiento de credenciales.
 - [ ] Revisar textos y consistencia ES/EN.
 
 **Criterio de salida:** una instalación nueva llega a una primera acción útil con instrucciones claras y puede corregir errores sin buscar documentación externa.
 
-**Iteración inicial (10-12-2026):** la ventana de configuración ahora puede redimensionarse, conserva un mínimo de 600×480 y cada una de sus seis pestañas dispone de un área desplazable con scrollbar vertical. Se añadió una prueba UI que comprueba la geometría, la capacidad de redimensionado y la infraestructura desplazable de las seis pestañas. La configuración detecta cambios en las variables editables y muestra un aviso persistente de cambios sin guardar; el aviso se limpia después de una persistencia correcta. Se añadieron textos ES/EN y prueba UI para comprobar que el estado inicial está limpio y que una edición activa el aviso. Pendiente: probar contenido largo en distintas escalas y desarrollar onboarding/diagnóstico accionable del proveedor.
+**Iteración inicial (10-12-2026):** la ventana de configuración ahora puede redimensionarse, conserva un mínimo de 600×480 y cada una de sus seis pestañas dispone de un área desplazable con scrollbar vertical. Se añadió una prueba UI que comprueba la geometría, la capacidad de redimensionado y la infraestructura desplazable de las seis pestañas. La configuración detecta cambios en las variables editables y muestra un aviso persistente de cambios sin guardar; el aviso se limpia después de una persistencia correcta. Se añadieron textos ES/EN y prueba UI para comprobar que el estado inicial está limpio y que una edición activa el aviso. La consulta de modelos del proveedor alternativo ahora diferencia errores de URL, conectividad, timeout, autenticación, ruta inexistente, HTTP genérico, respuesta inválida y catálogo vacío, con mensajes ES/EN y sin exponer la API Key. Se conserva el método anterior como wrapper compatible. Pendiente: probar contenido largo en distintas escalas, ampliar el diagnóstico a una prueba explícita de generación y desarrollar el onboarding reabrible.
 
 ### Fase 6 — Accesibilidad, robustez y validación
 
