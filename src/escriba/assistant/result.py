@@ -102,7 +102,8 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
     """Pega `text` en `prev_hwnd` y restaura el portapapeles original.
 
     Si el portapapeles tenía datos no textuales (p. ej. una imagen), no se pueden
-    restaurar: se deja el texto pegado en lugar de vaciarlo con "".
+    restaurar después de un pegado correcto. La activación se verifica antes de
+    modificar el portapapeles para no perder esos datos si falla el cambio de foco.
     """
     original_clip = ""
     try:
@@ -111,12 +112,12 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
         pass
     restore = bool(original_clip) or not clipboard_has_non_text()
     try:
+        if not activate_window(prev_hwnd):
+            raise RuntimeError(tr("result.focus_error"))
         if ConfigManager.get("rich_paste", False):
             copy_rich_text(text)
         else:
             pyperclip.copy(text)
-        if not activate_window(prev_hwnd):
-            raise RuntimeError(tr("result.focus_error"))
         send_paste()
         time.sleep(0.30)
         app.schedule(app.tooltip.show, tr("result.replaced"), "success")
