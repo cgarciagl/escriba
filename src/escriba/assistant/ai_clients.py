@@ -359,6 +359,36 @@ class GeminiClient:
             on_retry, on_chunk, cls.NAME, cls.SHORT, cancel_event,
         )
 
+    @classmethod
+    def test_connection(cls, api_key: str, model: str) -> str:
+        """Realiza una generación mínima con credenciales y modelo aún no guardados."""
+        key = (api_key or "").strip()
+        selected_model = (model or "").strip()
+        if not key:
+            raise ValueError(tr("config.test_missing_gemini_key"))
+        if not selected_model:
+            raise ValueError(tr("config.test_missing_model"))
+        payload = cls.build_payload(
+            "Responde únicamente con OK.", "Responde únicamente con OK.",
+            temperature=0,
+        )
+        headers = {"Content-Type": "application/json", "x-goog-api-key": key}
+        try:
+            return cls._request_once(selected_model, payload, headers)
+        except requests.exceptions.HTTPError as exc:
+            status = getattr(exc.response, "status_code", 0)
+            if status in (401, 403):
+                raise RuntimeError(tr("config.test_auth_error")) from exc
+            if status == 404:
+                raise RuntimeError(tr("config.test_model_not_found")) from exc
+            raise RuntimeError(tr("config.test_http_error", status=status)) from exc
+        except requests.exceptions.Timeout as exc:
+            raise RuntimeError(tr("config.test_timeout")) from exc
+        except requests.exceptions.ConnectionError as exc:
+            raise RuntimeError(tr("config.test_connection_error")) from exc
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise RuntimeError(tr("config.test_invalid_response")) from exc
+
     @staticmethod
     def _extract_text(data: dict) -> str:
         candidates = data.get("candidates", [])
@@ -579,6 +609,37 @@ class OpenAICompatibleClient:
             initial_delay if initial_delay is not None else cls.INITIAL_BACKOFF,
             on_retry, on_chunk, name, tr("ai.alt_provider_short"), cancel_event,
         )
+
+    @classmethod
+    def test_connection(cls, base_url: str, model: str, api_key: str = "") -> str:
+        """Prueba el endpoint y modelo alternativo sin depender de la configuración guardada."""
+        base = (base_url or "").strip().rstrip("/")
+        selected_model = (model or "").strip()
+        if not base:
+            raise ValueError(tr("config.need_alt_url"))
+        if not selected_model:
+            raise ValueError(tr("config.test_missing_model"))
+        payload = cls.build_payload(
+            selected_model, "Responde únicamente con OK.",
+            "Responde únicamente con OK.", stream=False, temperature=0,
+        )
+        try:
+            return cls._request_once(
+                f"{base}/chat/completions", payload, cls._headers((api_key or "").strip())
+            )
+        except requests.exceptions.HTTPError as exc:
+            status = getattr(exc.response, "status_code", 0)
+            if status in (401, 403):
+                raise RuntimeError(tr("config.test_auth_error")) from exc
+            if status == 404:
+                raise RuntimeError(tr("config.test_model_not_found")) from exc
+            raise RuntimeError(tr("config.test_http_error", status=status)) from exc
+        except requests.exceptions.Timeout as exc:
+            raise RuntimeError(tr("config.test_timeout")) from exc
+        except requests.exceptions.ConnectionError as exc:
+            raise RuntimeError(tr("config.test_connection_error")) from exc
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise RuntimeError(tr("config.test_invalid_response")) from exc
 
     @staticmethod
     def _request_once(url: str, payload: dict, headers: dict) -> str:
