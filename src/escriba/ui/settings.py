@@ -50,7 +50,7 @@ _WARN = _FM_WARNING
 class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogsMixin, GeneralTabMixin):
     """Ventana de configuración organizada por pestañas y por módulo."""
 
-    WIDTH, HEIGHT = 700, 725
+    WIDTH, HEIGHT = 780, 680
 
     def __init__(self, app: EscribaApp):
         self.app = app
@@ -70,11 +70,30 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         lbl.pack(anchor=W, pady=pady)
         return lbl
 
-    @staticmethod
-    def _tab(notebook, text: str) -> tk.Frame:
-        tab = tk.Frame(notebook, bg=_FM_BG, padx=16, pady=14)
+    def _tab(self, notebook, text: str) -> tk.Frame:
+        """Crea una pestaña desplazable para que el contenido sobreviva a ventanas compactas."""
+        tab = tk.Frame(notebook, bg=_FM_BG)
+        canvas = tk.Canvas(tab, bg=_FM_BG, highlightthickness=0, bd=0, yscrollincrement=18)
+        scrollbar = tb.Scrollbar(tab, orient="vertical", command=canvas.yview, bootstyle="secondary-round")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side=RIGHT, fill="y")
+        canvas.pack(side=LEFT, fill=BOTH, expand=True)
+
+        content = tk.Frame(canvas, bg=_FM_BG, padx=16, pady=14)
+        content_window = canvas.create_window((0, 0), window=content, anchor="nw")
+
+        def _sync_scroll_region(_event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def _sync_content_width(event):
+            canvas.itemconfigure(content_window, width=event.width)
+            _sync_scroll_region()
+
+        content.bind("<Configure>", _sync_scroll_region)
+        canvas.bind("<Configure>", _sync_content_width)
+        self._tab_scrollables.append({"tab": tab, "canvas": canvas, "content": content, "scrollbar": scrollbar})
         notebook.add(tab, text=f"  {text}  ")
-        return tab
+        return content
 
     @staticmethod
     def _card(
@@ -167,11 +186,13 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
 
         win = tb.Toplevel(self.app.root)
         win.title(tr("config.title", app=APP_NAME))
-        win.resizable(False, False)
+        win.resizable(True, True)
         win.attributes("-topmost", True)
         apply_dark_style(win)
         center_window(win, self.WIDTH, self.HEIGHT)
+        win.minsize(600, 480)
         self.window = win
+        self._tab_scrollables = []
 
         # Estilos sobre fondo base (_FM_BG) y sobre tarjetas (_FM_CARD)
         style = tb.Style()
