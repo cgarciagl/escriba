@@ -131,21 +131,24 @@ elif IS_WINDOWS:
             pass
         return ""
 
-    def activate_window(handle) -> None:
-        """Devuelve el foco a la ventana de origen (AttachThreadInput + SetForegroundWindow)."""
+    def activate_window(handle) -> bool:
+        """Devuelve el foco a la ventana de origen y confirma que quedó activa."""
         if not handle:
-            return
+            return False
         user32 = ctypes.windll.user32
         fore_tid = user32.GetWindowThreadProcessId(handle, None)
         cur_tid = ctypes.windll.kernel32.GetCurrentThreadId()
         attach = bool(fore_tid and fore_tid != cur_tid)
         if attach:
             user32.AttachThreadInput(cur_tid, fore_tid, True)
-        user32.SetForegroundWindow(handle)
-        user32.BringWindowToTop(handle)
-        if attach:
-            user32.AttachThreadInput(cur_tid, fore_tid, False)
+        try:
+            user32.SetForegroundWindow(handle)
+            user32.BringWindowToTop(handle)
+        finally:
+            if attach:
+                user32.AttachThreadInput(cur_tid, fore_tid, False)
         time.sleep(0.25)
+        return user32.GetForegroundWindow() == handle
 
     def clipboard_has_non_text() -> bool:
         """Indica si el portapapeles tiene contenido no textual (ej. imagen o archivo)."""
