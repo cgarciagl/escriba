@@ -300,32 +300,35 @@ def get_foreground_app_name(handle=None) -> str:
         return ""
 
 
-def activate_window(handle) -> None:
-    """Devuelve el foco a la ventana de origen antes de pegar."""
+def activate_window(handle) -> bool:
+    """Activa la ventana de origen; devuelve False si el sistema no confirma el foco."""
     if not handle:
-        return
+        return False
     raw = str(handle)
     try:
         if raw.startswith("hyprland:") and shutil.which("hyprctl"):
             addr = raw.split(":", 1)[1]
-            subprocess.run(
+            result = subprocess.run(
                 ["hyprctl", "dispatch", "focuswindow", f"address:{addr}"],
                 capture_output=True, text=True, timeout=2,
             )
         elif raw.startswith("sway:") and shutil.which("swaymsg"):
             con_id = raw.split(":", 1)[1]
-            subprocess.run(
+            result = subprocess.run(
                 ["swaymsg", f"[con_id={con_id}]", "focus"],
                 capture_output=True, text=True, timeout=2,
             )
         else:
-            subprocess.run(
+            result = subprocess.run(
                 ["xdotool", "windowactivate", "--sync", raw],
                 capture_output=True, text=True, timeout=2,
             )
+        if result.returncode != 0:
+            return False
+        time.sleep(0.20)
+        return True
     except Exception:
-        pass
-    time.sleep(0.20)
+        return False
 
 
 # ─────────────────────────────────────────────────────────────
