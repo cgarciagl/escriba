@@ -410,6 +410,36 @@ class LauncherWindow(LauncherInlineAIMixin):
         """Abre el catálogo de ayuda desde el acceso visible o F1."""
         self._apply_query_suggestion("help")
 
+    def _make_query_suggestion(self, parent, text: str, compact: bool = False):
+        """Crea una sugerencia activable con ratón y teclado, con foco visible."""
+        link = tk.Label(
+            parent,
+            text=text if compact else f"↳  {text}",
+            font=(UI_FONT, 8 if compact else 9),
+            bg=_FM_BG,
+            fg=_FM_ACCENT_TEXT,
+            cursor="hand2",
+            padx=5 if compact else 6,
+            pady=3,
+            anchor=W,
+            takefocus=True,
+            highlightthickness=1,
+            highlightbackground=_FM_BG,
+            highlightcolor=_FM_ACCENT,
+        )
+        link.bind("<Button-1>", lambda e, value=text: self._apply_query_suggestion(value))
+        activate = lambda e, value=text: (self._apply_query_suggestion(value), "break")[1]
+        link.bind("<Return>", activate)
+        link.bind("<KP_Enter>", activate)
+        link.bind("<space>", activate)
+        link.bind("<FocusIn>", lambda e, widget=link: widget.configure(
+            bg=_FM_HOVER, fg=_FM_ACCENT, highlightbackground=_FM_ACCENT
+        ))
+        link.bind("<FocusOut>", lambda e, widget=link: widget.configure(
+            bg=_FM_BG, fg=_FM_ACCENT_TEXT, highlightbackground=_FM_BG
+        ))
+        return link
+
     def _apply_query_suggestion(self, query: str):
         """Carga una sugerencia en el campo de búsqueda sin cerrar el lanzador."""
         if not self.window or not self.window.winfo_exists():
@@ -471,15 +501,8 @@ class LauncherWindow(LauncherInlineAIMixin):
                 font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED,
             ).pack(anchor=W, padx=6, pady=(0, 5))
             for suggestion in launcher_empty_suggestions(self._query):
-                link = tk.Label(
-                    self._inner_list, text=f"↳  {suggestion}",
-                    font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_ACCENT_TEXT,
-                    cursor="hand2", padx=6, pady=3, anchor=W,
-                )
+                link = self._make_query_suggestion(self._inner_list, suggestion)
                 link.pack(anchor=W, fill=X)
-                link.bind("<Button-1>", lambda e, value=suggestion: self._apply_query_suggestion(value))
-                link.bind("<Enter>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT))
-                link.bind("<Leave>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT_TEXT))
             self.window.update_idletasks()
             self._sync_scroll_region()
             return
@@ -498,18 +521,8 @@ class LauncherWindow(LauncherInlineAIMixin):
                 "launcher.example.translate_en",
             ):
                 suggestion = tr(key)
-                link = tk.Label(
-                    quick_row, text=suggestion, font=(UI_FONT, 8),
-                    bg=_FM_BG, fg=_FM_ACCENT_TEXT, cursor="hand2",
-                    padx=5, pady=3,
-                )
+                link = self._make_query_suggestion(quick_row, suggestion, compact=True)
                 link.pack(side=LEFT, padx=(0, 4))
-                link.bind(
-                    "<Button-1>",
-                    lambda e, value=suggestion: self._apply_query_suggestion(value),
-                )
-                link.bind("<Enter>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT))
-                link.bind("<Leave>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT_TEXT))
 
         last_section = None
         for index, item in enumerate(self._items):
