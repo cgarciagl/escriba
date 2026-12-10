@@ -87,6 +87,25 @@ class EditorToolbarMixin:
             self._icon_cache[key] = img
         return img
 
+    def _bind_keyboard_action(self, widget: tk.Widget, command, normal_bg: str):
+        """Da foco de teclado y activación uniforme a un control visual."""
+        widget.configure(
+            takefocus=True,
+            highlightthickness=1,
+            highlightbackground=normal_bg,
+            highlightcolor=_FM_ACCENT,
+        )
+
+        def activate(_event=None):
+            command()
+            return "break"
+
+        widget.bind("<Return>", activate)
+        widget.bind("<KP_Enter>", activate)
+        widget.bind("<space>", activate)
+        widget.bind("<FocusIn>", lambda _e: widget.configure(highlightbackground=_FM_ACCENT))
+        widget.bind("<FocusOut>", lambda _e: widget.configure(highlightbackground=normal_bg))
+
     # ── Helpers de construcción de controles ────────────────
     def _make_flat_action(
         self,
@@ -263,6 +282,9 @@ class EditorToolbarMixin:
             )
             sw_lbl.pack(side=LEFT, padx=2)
             sw_lbl.bind("<Button-1>", lambda _e, c=hex_col: self._set_color(c))
+            self._bind_keyboard_action(
+                sw_lbl, lambda c=hex_col: self._set_color(c), _FM_BG
+            )
             self._color_buttons[hex_col] = sw_lbl
 
         self._custom_color_btn = tk.Label(
@@ -273,6 +295,9 @@ class EditorToolbarMixin:
         )
         self._custom_color_btn.pack(side=LEFT, padx=(6, 0))
         self._custom_color_btn.bind("<Button-1>", lambda _e: self._pick_custom_color())
+        self._bind_keyboard_action(
+            self._custom_color_btn, self._pick_custom_color, _FM_CARD
+        )
         self._custom_color_btn.bind(
             "<Enter>",
             lambda _e: self._custom_color_btn.configure(bg=_FM_HOVER, highlightbackground=_FM_ACCENT),
@@ -308,6 +333,10 @@ class EditorToolbarMixin:
             )
             cell.pack(side=LEFT, padx=1)
             cell.bind("<Button-1>", lambda _e, v=w_val: self._set_stroke_width(v))
+            self._bind_keyboard_action(
+                cell, lambda v=w_val: self._set_stroke_width(v),
+                _FM_ACCENT if w_val == self._stroke_width else _FM_CARD,
+            )
             cell.bind(
                 "<Enter>",
                 lambda _e, v=w_val, c=cell: c.configure(bg=_FM_HOVER) if v != self._stroke_width else None,
