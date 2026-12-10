@@ -1131,9 +1131,12 @@ def test_shared_action_button_variants_are_usable(tk_root):
 def test_result_context_message_distinguishes_replace_and_insert(monkeypatch):
     import escriba.assistant.result as result_module
 
-    monkeypatch.setattr(
-        result_module, "tr", lambda key, **kwargs: (key, kwargs.get("app"))
-    )
+    def fake_tr(key, **kwargs):
+        if key == "result.original_app":
+            return key
+        return key, kwargs.get("app")
+
+    monkeypatch.setattr(result_module, "tr", fake_tr)
 
     assert result_module.result_context_message("texto original", "Editor") == (
         "result.context_replace", "Editor"
