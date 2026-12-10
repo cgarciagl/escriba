@@ -21,7 +21,7 @@ from escriba.assistant.transforms import (
     local_actions,
     text_stats,
 )
-from escriba.core.config import ConfigManager
+from escriba.core.config import ConfigManager, tr
 from escriba.core.history import History
 from escriba.launcher.queries import parse_launcher_ai_query, parse_launcher_tools_query
 from escriba.launcher.search import filter_launcher_items, get_system_commands, launcher_empty_suggestions
