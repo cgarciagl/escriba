@@ -329,6 +329,38 @@ def parse_launcher_tools_query(query: str, history=None, snippets: list[dict] | 
         return []
     low = clean.lower()
 
+    # Catálogo de ayuda integrado: `help` / `ayuda`, con filtro opcional.
+    if low == "help" or low == "ayuda" or low.startswith(("help ", "ayuda ")):
+        body = clean.split(None, 1)[1].strip().lower() if len(clean.split(None, 1)) > 1 else ""
+        commands = (
+            ("?", "launcher.help.ask"),
+            ("cmd / >", "launcher.help.cmd"),
+            ("tr [idioma]", "launcher.help.translate"),
+            ("def / syn", "launcher.help.dictionary"),
+            ("clip", "launcher.help.clip"),
+            ("/", "launcher.help.actions"),
+            ("g / yt / gh / w", "launcher.help.web"),
+            ("cb", "launcher.help.clipboard"),
+            ("; / ;+nombre", "launcher.help.snippets"),
+            ("hist", "launcher.help.history"),
+            ("note", "launcher.help.notes"),
+            ("sum", "launcher.help.summarize"),
+            ("json / json min", "launcher.help.json"),
+            ("2 + 2", "launcher.help.calc"),
+        )
+        return [
+            {
+                "id": f"help:{syntax}",
+                "kind": "help",
+                "icon": "ⓘ",
+                "name": syntax,
+                "subtitle": tr(description_key),
+                "keywords": f"{syntax} {tr(description_key)}",
+            }
+            for syntax, description_key in commands
+            if not body or body in syntax.lower() or body in tr(description_key).lower()
+        ]
+
     # Snippets: `;` lista, `;texto` filtra y `;+nombre` guarda el portapapeles como snippet.
     if clean.startswith(";"):
         body = clean[1:].strip()
