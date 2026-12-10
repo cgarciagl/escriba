@@ -285,10 +285,10 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 - [ ] Reagrupar acciones superiores por propósito.
 - [ ] Mejorar tooltips, nombres y estado activo de herramientas.
 - [ ] Asegurar que panel y propiedades se adaptan a resoluciones reducidas.
-- [ ] Mejorar visibilidad de selección, documento modificado y estado de guardado.
+- [x] Mejorar visibilidad de selección, documento modificado y estado de guardado.
 - [ ] Homogeneizar confirmaciones de limpiar, descartar y capturar de nuevo.
-- [ ] Mejorar accesibilidad y foco de la paleta de herramientas.
-- [ ] Cubrir copiar/guardar/deshacer/rehacer y descarte con pruebas.
+- [x] Mejorar accesibilidad y foco de la paleta de herramientas.
+- [x] Cubrir copiar/guardar/deshacer/rehacer y descarte con pruebas.
 
 **Criterio de salida:** un usuario puede capturar, anotar y exportar sin perder cambios ni depender exclusivamente del ratón.
 
@@ -299,7 +299,7 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 - Se añadieron pruebas de interfaz para activar herramientas/colores con teclado y comprobar el indicador de modificación.
 - Se añadieron pruebas de exportación al portapapeles/archivo, deshacer, rehacer y limpieza reversible.
 - El primer arranque activa `autostart` por defecto en Windows, macOS y Linux. Los backends existentes usan Registro de Windows, LaunchAgents de macOS y XDG Autostart de Linux; las configuraciones existentes siguen respetándose.
-- Commits iniciales: `585bcbe`, `1c4502c`, `bc53cf6`, `830bfd4`, `a960155`, `933b109`, `be859ef`, `c62e114`, `4c1fc07`. La validación CI consolidada está pendiente; no cerrar todavía la fase.
+- Commits iniciales: `585bcbe`, `1c4502c`, `bc53cf6`, `830bfd4`, `a960155`, `933b109`, `be859ef`, `c62e114`, `4c1fc07`. CI #269 (`48642377780`): tests de lógica, lint y UI real aprobados en Windows/macOS/Linux; builds y pruebas de humo de Windows, Linux, macOS ARM e Intel aprobados. Release omitida por tratarse de una ejecución de validación, no de publicación. La Fase 4 sigue abierta: faltan revisar tooltips/ayudas, adaptación del panel y propiedades a resoluciones reducidas, y consistencia final de confirmaciones.
 
 ### Fase 5 — Configuración y primer uso
 
