@@ -1520,3 +1520,21 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
             assert tab["canvas"].cget("yscrollcommand")
 
         cw._close()
+
+    def test_config_window_marks_pending_changes_without_dirtying_initial_state(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+        from escriba.core.config import tr
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw._settings_dirty is False
+        assert cw.status_var.get() == ""
+        cw.api_key_var.set("test-key")
+        _pump(app.root)
+        assert cw._settings_dirty is True
+        assert cw.status_var.get() == tr("config.unsaved_changes")
+
+        cw._close()
