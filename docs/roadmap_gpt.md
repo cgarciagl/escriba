@@ -336,6 +336,8 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 
 **Criterio de salida:** no hay defectos críticos de interacción; los flujos principales pasan en las tres plataformas y los hallazgos de usuarios quedan documentados.
 
+**Iteración inicial de Fase 6 (10-12-2026):** la inspección de controles interactivos detectó que los cuatro controles de zoom del editor de capturas eran etiquetas clicables sin participación en el orden de foco ni activación por teclado. Ahora admiten Tab, foco visible, Enter y Espacio; la prueba UI verifica los cuatro controles y ejecuta zoom de entrada/salida con teclado. Commits: `a16de2d`, `6a6ecdd`. La revisión integral de foco, lectores de pantalla, contraste y DPI sigue pendiente; no se marca la fase como completada.
+
 ---
 
 ## 5. Matriz de prioridad
