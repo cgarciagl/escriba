@@ -1381,3 +1381,31 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
     editor._dirty = False
     editor._close()
     _pump(tk_root)
+
+def test_capture_editor_controls_have_bilingual_contextual_tooltips(app, tk_root):
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    _pump(tk_root)
+
+    tool = editor._tool_buttons["select"]["row"]
+    assert tool._escriba_tooltip_text.startswith("Mover")
+    assert tool.bind("<Enter>")
+
+    color = editor._color_buttons[next(iter(editor._color_buttons))]
+    assert "COLOR" in color._escriba_tooltip_text
+    assert color.bind("<Enter>")
+
+    stroke = editor._stroke_buttons[next(iter(editor._stroke_buttons))]["widget"]
+    assert "TRAZO" in stroke._escriba_tooltip_text
+    assert stroke.bind("<Enter>")
+
+    undo = editor._history_buttons["undo"]["frame"]
+    assert undo._escriba_tooltip_text == "Deshacer"
+    assert undo.bind("<Enter>")
+
+    editor._close()
+    _pump(tk_root)
