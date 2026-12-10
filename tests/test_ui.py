@@ -1195,3 +1195,36 @@ def test_confirm_replace_selection_is_opt_in_and_only_applies_to_selection(monke
     with patch.object(result_module.messagebox, "askyesno") as ask:
         assert result_module._confirm_replace_selection(object(), "texto original") is True
         ask.assert_not_called()
+
+
+def test_paste_to_origin_reports_failure_without_changing_clipboard(monkeypatch):
+    import escriba.assistant.result as result_module
+
+    app = MagicMock()
+    app.schedule.side_effect = lambda callback, *args: callback(*args)
+    monkeypatch.setattr(result_module.pyperclip, "paste", lambda: "clipboard previo")
+    copied = []
+    monkeypatch.setattr(result_module.pyperclip, "copy", copied.append)
+    monkeypatch.setattr(result_module, "clipboard_has_non_text", lambda: False)
+    monkeypatch.setattr(result_module, "activate_window", lambda hwnd: False)
+
+    assert result_module._paste_to_origin(app, 123, "resultado") is False
+    assert copied == ["clipboard previo"]
+    app.tooltip.show.assert_not_called()
+
+
+def test_paste_to_origin_reports_success_and_restores_clipboard(monkeypatch):
+    import escriba.assistant.result as result_module
+
+    app = MagicMock()
+    app.schedule.side_effect = lambda callback, *args: callback(*args)
+    monkeypatch.setattr(result_module.pyperclip, "paste", lambda: "clipboard previo")
+    copied = []
+    monkeypatch.setattr(result_module.pyperclip, "copy", copied.append)
+    monkeypatch.setattr(result_module, "clipboard_has_non_text", lambda: False)
+    monkeypatch.setattr(result_module, "activate_window", lambda hwnd: True)
+    monkeypatch.setattr(result_module, "send_paste", lambda: None)
+    monkeypatch.setattr(result_module.time, "sleep", lambda seconds: None)
+
+    assert result_module._paste_to_origin(app, 123, "resultado") is True
+    assert copied == ["resultado", "clipboard previo"]
