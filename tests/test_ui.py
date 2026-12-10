@@ -1347,7 +1347,15 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
 
     editor = ImageEditorWindow(app)
     editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    editor.window.geometry("850x540")
     _pump(tk_root)
+
+    palette = editor._tool_panel_canvas
+    bounds = palette.bbox("all")
+    assert bounds is not None
+    assert bounds[3] > palette.winfo_height()
+    assert editor._tool_panel_scrollbar.winfo_ismapped()
+    palette.yview_moveto(0.0)
 
     row = editor._tool_buttons["select"]["row"]
     assert str(row.cget("takefocus")).lower() in ("1", "true")
