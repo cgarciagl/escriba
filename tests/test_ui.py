@@ -195,10 +195,16 @@ class TestResultWindow:
     def test_compose_uses_insert_verb_and_refine_keeps_original(self, app):
         win_compose = _make_result(app, result="nuevo", selected_text="")
         assert "Insertar texto" in win_compose._replace_btn["text"]
+        assert win_compose._original_rb.winfo_manager() == ""
+        assert win_compose._diff_rb.winfo_manager() == ""
+        win_compose._toggle_view()
+        assert win_compose.view_var.get() == "result"
         win_compose.window.destroy()
 
         win = _make_result(app, result="v1", selected_text="original del usuario", prompt="mejora")
         assert "Sustituir texto" in win._replace_btn["text"]
+        assert win._original_rb.winfo_manager() == "pack"
+        assert win._diff_rb.winfo_manager() == "pack"
         win._refine_var.set("más breve")
         with patch("escriba.assistant.result.start_ai_action") as mock_start:
             win._refine()
