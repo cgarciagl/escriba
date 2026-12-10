@@ -177,6 +177,28 @@ def score_launcher_item(item: dict, query: str, usage: dict | None = None) -> in
     return score
 
 
+
+def launcher_empty_suggestions(query: str) -> list[str]:
+    """Devuelve consultas de ejemplo según el prefijo que produjo un estado sin resultados."""
+    clean = (query or "").strip().lower()
+    if clean in ("cmd", ">") or clean.startswith(("cmd ", ">")):
+        keys = ("launcher.example.cmd_files", "launcher.example.cmd_archive")
+    elif clean == "tr" or clean.startswith("tr "):
+        keys = ("launcher.example.translate_en", "launcher.example.translate_fr")
+    elif clean == "hist" or clean.startswith("hist "):
+        keys = ("launcher.example.history", "launcher.example.help")
+    elif clean in ("help", "ayuda") or clean.startswith(("help ", "ayuda ")):
+        keys = ("launcher.example.help", "launcher.example.ask")
+    else:
+        keys = (
+            "launcher.example.help",
+            "launcher.example.ask",
+            "launcher.example.cmd_files",
+            "launcher.example.translate_en",
+        )
+    return [tr(key) for key in keys]
+
+
 def filter_launcher_items(
     apps: list[dict],
     system_commands: list[dict],
