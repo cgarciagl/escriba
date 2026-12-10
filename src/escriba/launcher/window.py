@@ -211,6 +211,11 @@ class LauncherWindow(LauncherInlineAIMixin):
         close.bind("<Button-1>", lambda e: self.hide())
         self._count_lbl = tk.Label(hdr, text="", font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED)
         self._count_lbl.pack(side=RIGHT, padx=(0, 10))
+        self._help_button = tb.Button(
+            hdr, text=tr("launcher.help_button"), style="Escriba.TButton",
+            command=self._open_help,
+        )
+        self._help_button.pack(side=RIGHT, padx=(0, 8))
         self._update_count_badge()
 
         # ── Campo de búsqueda ───────────────────────────────
@@ -333,8 +338,10 @@ class LauncherWindow(LauncherInlineAIMixin):
         self.input.bind("<Control-Shift-Return>", stop(self._on_admin_enter))
         self.input.bind("<Control-Shift-KP_Enter>", stop(self._on_admin_enter))
         self.input.bind("<Tab>", stop(self._on_tab))
+        self.input.bind("<F1>", stop(self._open_help))
         self.input.bind("<Escape>", stop(self._on_escape))
         self.input.bind("<KeyRelease>", lambda e: self._on_query_change())
+        win.bind("<F1>", lambda e: self._open_help())
         win.bind("<Escape>", lambda e: self._on_escape())
 
     def _on_mousewheel(self, event):
@@ -377,6 +384,10 @@ class LauncherWindow(LauncherInlineAIMixin):
             self._cancel_confirm()
             self._dismiss_inline()
             self._refresh_results()
+
+    def _open_help(self):
+        """Abre el catálogo de ayuda desde el acceso visible o F1."""
+        self._apply_query_suggestion("help")
 
     def _apply_query_suggestion(self, query: str):
         """Carga una sugerencia en el campo de búsqueda sin cerrar el lanzador."""
