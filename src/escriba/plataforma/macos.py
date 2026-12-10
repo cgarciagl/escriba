@@ -141,14 +141,18 @@ def get_foreground_app_name(handle=None) -> str:
         return ""
 
 
-def activate_window(handle) -> None:
+def activate_window(handle) -> bool:
     """Vuelve a poner en primer plano la app donde estaba el texto."""
     if handle is None:
-        return
-    from AppKit import NSApplicationActivateIgnoringOtherApps
+        return False
+    try:
+        from AppKit import NSApplicationActivateIgnoringOtherApps
 
-    handle.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
-    time.sleep(0.25)
+        activated = bool(handle.activateWithOptions_(NSApplicationActivateIgnoringOtherApps))
+        time.sleep(0.25)
+        return activated
+    except Exception:
+        return False
 
 
 # ─────────────────────────────────────────────────────────────
