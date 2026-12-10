@@ -37,6 +37,7 @@ from escriba.launcher.core import (
     filter_launcher_items,
     get_system_commands,
     launcher_empty_suggestions,
+    launcher_result_presentation,
     load_custom_launcher_apps,
     load_favorite_folders,
     load_launcher_cache,
@@ -468,29 +469,29 @@ class LauncherWindow(LauncherInlineAIMixin):
         row.pack(fill=X)
 
         kind = item.get("kind")
-        is_sys = kind == "system"
+        presentation = launcher_result_presentation(kind)
         is_calc = kind == "calc"
-        is_util = kind in ("util", "util_json")
-        is_web = kind == "web"
-        is_folder = kind == "folder"
-        is_cb = kind in ("cb", "cb_empty", "snippet", "snippet_new", "note", "history", "noop", "help")
-        is_ai = kind in ("ai_ask", "ai_cmd", "ai_clip", "ai_tr", "ai_action", "ai_def", "ai_syn", "ai_sum")
-        is_mono = is_calc or kind == "util"
         icon = item.get("icon") or "▸"
         icon_fg = item.get("icon_fg") or (
             _FM_DANGER if item.get("confirm")
-            else (_FM_ACCENT if (is_sys or is_calc or is_ai or is_web or is_util or is_folder or is_cb) else _FM_ACCENT_TEXT)
+            else (_FM_ACCENT if presentation["accent"] else _FM_ACCENT_TEXT)
         )
-        icon_lbl = tk.Label(row, text=icon, width=2, font=(UI_FONT, 12, "bold" if is_calc else "normal"),
-                            bg=_FM_BG, fg=icon_fg)
+        icon_lbl = tk.Label(
+            row, text=icon, width=2,
+            font=(UI_FONT, 12, "bold" if is_calc else "normal"),
+            bg=_FM_BG, fg=icon_fg,
+        )
         icon_lbl.pack(side=LEFT)
 
         text_col = tk.Frame(row, bg=_FM_BG)
         text_col.pack(side=LEFT, fill=X, expand=True, padx=(6, 8))
         name_lbl = tk.Label(
             text_col, text=_truncate(item.get("name", ""), 48),
-            font=(MONO_FONT if is_mono else UI_FONT, 11 if is_calc else 10,
-                  "bold" if (is_sys or is_calc or is_ai or is_web) else "normal"),
+            font=(
+                MONO_FONT if presentation["monospace"] else UI_FONT,
+                11 if is_calc else 10,
+                "bold" if presentation["emphasized"] else "normal",
+            ),
             bg=_FM_BG, fg=_FM_TEXT, anchor=W,
         )
         name_lbl.pack(fill=X)
@@ -503,35 +504,10 @@ class LauncherWindow(LauncherInlineAIMixin):
             )
             sub_lbl.pack(fill=X)
 
-        badge_map = {
-            "calc": tr("launcher.badge_calc"),
-            "system": tr("launcher.badge_system"),
-            "custom": tr("launcher.badge_custom"),
-            "folder": tr("launcher.badge_folder"),
-            "web": tr("launcher.badge_web"),
-            "util": tr("launcher.badge_util"),
-            "util_json": tr("launcher.badge_util"),
-            "cb": tr("launcher.badge_cb"),
-            "cb_empty": tr("launcher.badge_cb"),
-            "ai_ask": tr("launcher.badge_ai"),
-            "ai_clip": tr("launcher.badge_ai"),
-            "ai_cmd": tr("launcher.badge_cmd"),
-            "ai_tr": tr("launcher.badge_tr"),
-            "ai_action": tr("launcher.badge_action"),
-            "ai_def": tr("launcher.badge_ai"),
-            "ai_syn": tr("launcher.badge_ai"),
-            "ai_sum": tr("launcher.badge_ai"),
-            "snippet": tr("launcher.badge_snippet"),
-            "snippet_new": tr("launcher.badge_snippet"),
-            "note": tr("launcher.badge_note"),
-            "history": tr("launcher.badge_history"),
-            "noop": "·",
-            "help": tr("launcher.badge_help"),
-        }
-        badge_text = badge_map.get(kind, tr("launcher.badge_app"))
         badge = tk.Label(
-            row, text=badge_text, font=(MONO_FONT, 8), bg=_FM_BADGE, fg=_FM_MUTED,
-            padx=6, pady=1, highlightthickness=1, highlightbackground=_FM_BORDER,
+            row, text=presentation["badge"], font=(MONO_FONT, 8),
+            bg=_FM_BADGE, fg=_FM_MUTED, padx=6, pady=1,
+            highlightthickness=1, highlightbackground=_FM_BORDER,
         )
         badge.pack(side=RIGHT)
 
@@ -539,11 +515,11 @@ class LauncherWindow(LauncherInlineAIMixin):
         if sub_lbl is not None:
             bg_widgets.append(sub_lbl)
         all_widgets = bg_widgets + [badge]
-        for w in all_widgets:
-            w.bind("<Button-1>", lambda e, i=index: self._run_index(i))
-            w.bind("<Enter>", lambda e, i=index: self._set_selection(i))
+        for widget in all_widgets:
+            widget.bind("<Button-1>", lambda e, i=index: self._run_index(i))
+            widget.bind("<Enter>", lambda e, i=index: self._set_selection(i))
             for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-                w.bind(seq, self._on_mousewheel)
+                widget.bind(seq, self._on_mousewheel)
         return bg_widgets
 
     def _highlight(self):
