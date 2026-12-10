@@ -1081,3 +1081,32 @@ def test_result_window_from_media_history_cannot_regenerate():
     assert win.can_regenerate is False
     win.media_missing = False
     assert win.can_regenerate is True
+
+
+
+def test_design_tokens_are_semantic_and_stable():
+    from escriba.ui.common import DESIGN_TOKENS, design_token
+
+    assert design_token("color", "accent") == "#ff5c16"
+    assert design_token("color", "surface") == "#21252c"
+    assert design_token("spacing", "md") == 8
+    assert design_token("typography", "body") == 9
+    assert design_token("control", "default_height") == 34
+    with pytest.raises(TypeError):
+        DESIGN_TOKENS["color"]["accent"] = "#000000"
+
+
+def test_design_token_rejects_unknown_names():
+    from escriba.ui.common import design_token
+
+    with pytest.raises(KeyError):
+        design_token("color", "not-a-token")
+
+
+def test_shared_widget_helpers_validate_variants():
+    from escriba.ui.common import create_action_button, create_status_label
+
+    with pytest.raises(ValueError, match="Variante de botón"):
+        create_action_button(None, "Acción", lambda: None, variant="tertiary")
+    with pytest.raises(ValueError, match="Estado de interfaz"):
+        create_status_label(None, "Estado", state="unknown")
