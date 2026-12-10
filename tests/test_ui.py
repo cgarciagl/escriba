@@ -401,6 +401,14 @@ class TestWindowsBuild:
         _pump(app.root)
         assert cw.window.winfo_exists()
         assert "bienvenida" in cw.status_var.get()
+        assert cw._welcome_window.winfo_exists()
+        guide = cw._welcome_window
+        cw._show_welcome_guide()
+        assert cw._welcome_window is guide  # No abre ventanas duplicadas.
+        cw._close_welcome_guide()
+        assert cw._welcome_window is None
+        cw._show_welcome_guide()  # La guía se puede volver a abrir.
+        assert cw._welcome_window.winfo_exists()
         cw._close()
 
     def test_config_save_persists_dirty_actions(self, app, monkeypatch):
