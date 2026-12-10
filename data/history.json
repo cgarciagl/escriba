@@ -1008,5 +1008,154 @@
       "clones14d": 1171,
       "uniqueCloners14d": 248
     }
+  },
+  {
+    "date": "2026-12-10",
+    "updatedAt": "2026-12-10T22:12:50.235607Z",
+    "total": 108,
+    "platforms": {
+      "windows": 45,
+      "macos": 37,
+      "linux": 26,
+      "other": 0
+    },
+    "updaterChecks": 0,
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "releases": {
+      "v1.7.3": {
+        "total": 13,
+        "windows": 5,
+        "macos": 6,
+        "linux": 2,
+        "updater": 0
+      },
+      "v1.7.2": {
+        "total": 12,
+        "windows": 3,
+        "macos": 6,
+        "linux": 3,
+        "updater": 0
+      },
+      "v1.7.1": {
+        "total": 12,
+        "windows": 4,
+        "macos": 5,
+        "linux": 3,
+        "updater": 0
+      },
+      "v1.7.0": {
+        "total": 8,
+        "windows": 3,
+        "macos": 2,
+        "linux": 3,
+        "updater": 0
+      },
+      "v1.6.0": {
+        "total": 6,
+        "windows": 2,
+        "macos": 2,
+        "linux": 2,
+        "updater": 0
+      },
+      "v1.5.6": {
+        "total": 9,
+        "windows": 5,
+        "macos": 2,
+        "linux": 2,
+        "updater": 0
+      },
+      "v1.5.5": {
+        "total": 5,
+        "windows": 3,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.5.0": {
+        "total": 4,
+        "windows": 2,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.7": {
+        "total": 6,
+        "windows": 3,
+        "macos": 2,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.6": {
+        "total": 5,
+        "windows": 2,
+        "macos": 2,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.5": {
+        "total": 3,
+        "windows": 1,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.4": {
+        "total": 5,
+        "windows": 3,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.3": {
+        "total": 4,
+        "windows": 2,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.2": {
+        "total": 4,
+        "windows": 2,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.1": {
+        "total": 4,
+        "windows": 2,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v1.0.0": {
+        "total": 3,
+        "windows": 1,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v0.0.6": {
+        "total": 3,
+        "windows": 1,
+        "macos": 1,
+        "linux": 1,
+        "updater": 0
+      },
+      "v0.0.5": {
+        "total": 2,
+        "windows": 1,
+        "macos": 1,
+        "linux": 0,
+        "updater": 0
+      }
+    },
+    "traffic": {
+      "views14d": 23,
+      "uniqueVisitors14d": 3,
+      "clones14d": 1171,
+      "uniqueCloners14d": 248
+    }
   }
 ]

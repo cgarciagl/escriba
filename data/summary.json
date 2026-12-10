@@ -1,21 +1,21 @@
 {
   "repo": "cgarciagl/escriba",
   "repoUrl": "https://github.com/cgarciagl/escriba",
-  "updatedAt": "2026-12-09T20:17:50.851633Z",
-  "historyDays": 8,
+  "updatedAt": "2026-12-10T22:12:50.235607Z",
+  "historyDays": 9,
   "firstDate": "2026-12-02",
-  "lastDate": "2026-12-09",
+  "lastDate": "2026-12-10",
   "totals": {
-    "downloads": 67,
+    "downloads": 108,
     "platforms": {
-      "windows": 32,
-      "macos": 20,
-      "linux": 15,
+      "windows": 45,
+      "macos": 37,
+      "linux": 26,
       "other": 0
     },
     "updaterChecks": 0,
     "checksumDownloads": 0,
-    "releasesCount": 16
+    "releasesCount": 18
   },
   "community": {
     "stars": 0,
@@ -250,46 +250,46 @@
   },
   "deltas": {
     "lastDay": {
-      "fromDate": "2026-12-08",
-      "total": 1,
-      "windows": 0,
-      "macos": 1,
-      "linux": 0,
+      "fromDate": "2026-12-09",
+      "total": 41,
+      "windows": 13,
+      "macos": 17,
+      "linux": 11,
       "updaterChecks": 0,
       "stars": 0
     },
     "last7d": {
-      "fromDate": "2026-12-02",
-      "total": 20,
-      "windows": 10,
-      "macos": 6,
-      "linux": 4,
+      "fromDate": "2026-12-03",
+      "total": 55,
+      "windows": 19,
+      "macos": 22,
+      "linux": 14,
       "updaterChecks": 0,
       "stars": 0
     },
     "last30d": {
       "fromDate": "2026-12-02",
-      "total": 20,
-      "windows": 10,
-      "macos": 6,
-      "linux": 4,
+      "total": 61,
+      "windows": 23,
+      "macos": 23,
+      "linux": 15,
       "updaterChecks": 0,
       "stars": 0
     }
   },
   "latestRelease": {
-    "tag": "v1.7.1",
-    "name": "Escriba v1.7.1",
-    "publishedAt": "2026-12-05T23:27:57Z",
-    "ageDays": 4,
-    "downloadsPerDay": 1.5,
+    "tag": "v1.7.3",
+    "name": "Escriba v1.7.3",
+    "publishedAt": "2026-12-10T03:07:42Z",
+    "ageDays": 1,
+    "downloadsPerDay": 13.0,
     "prerelease": false,
-    "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.1",
-    "total": 6,
+    "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.3",
+    "total": 13,
     "platforms": {
-      "windows": 2,
-      "macos": 3,
-      "linux": 1,
+      "windows": 5,
+      "macos": 6,
+      "linux": 2,
       "other": 0
     },
     "updaterChecks": 0,
@@ -297,64 +297,74 @@
     "assets": [
       {
         "name": "Escriba-linux.tar.gz",
-        "downloads": 1,
-        "size": 36091022,
+        "downloads": 2,
+        "size": 36098080,
         "kind": "binary",
         "platform": "linux",
         "format": "Linux (.tar.gz)",
-        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.1/Escriba-linux.tar.gz",
-        "updatedAt": "2026-12-05T23:27:57Z"
+        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba-linux.tar.gz",
+        "updatedAt": "2026-12-10T03:07:41Z"
+      },
+      {
+        "name": "Escriba-macos-intel.zip",
+        "downloads": 3,
+        "size": 21296221,
+        "kind": "binary",
+        "platform": "macos",
+        "format": "macOS (.zip)",
+        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba-macos-intel.zip",
+        "updatedAt": "2026-12-10T03:07:41Z"
       },
       {
         "name": "Escriba-macos.zip",
         "downloads": 3,
-        "size": 19782737,
+        "size": 19785007,
         "kind": "binary",
         "platform": "macos",
         "format": "macOS (.zip)",
-        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.1/Escriba-macos.zip",
-        "updatedAt": "2026-12-05T23:27:56Z"
+        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba-macos.zip",
+        "updatedAt": "2026-12-10T03:07:41Z"
       },
       {
         "name": "Escriba.exe",
-        "downloads": 2,
-        "size": 21397755,
+        "downloads": 5,
+        "size": 21399865,
         "kind": "binary",
         "platform": "windows",
         "format": "Windows (.exe)",
-        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.1/Escriba.exe",
-        "updatedAt": "2026-12-05T23:27:56Z"
+        "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba.exe",
+        "updatedAt": "2026-12-10T03:07:41Z"
       }
     ]
   },
   "formats": [
     {
       "format": "Windows (.exe)",
-      "downloads": 32
+      "downloads": 45
     },
     {
       "format": "macOS (.zip)",
-      "downloads": 20
+      "downloads": 37
     },
     {
       "format": "Linux (.tar.gz)",
-      "downloads": 15
+      "downloads": 26
     }
   ],
   "releases": [
     {
-      "tag": "v1.7.1",
-      "name": "Escriba v1.7.1",
-      "publishedAt": "2026-12-05T23:27:57Z",
-      "ageDays": 4,
-      "downloadsPerDay": 1.5,
+      "tag": "v1.7.3",
+      "name": "Escriba v1.7.3",
+      "publishedAt": "2026-12-10T03:07:42Z",
+      "ageDays": 1,
+      "downloadsPerDay": 13.0,
       "prerelease": false,
-      "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.1",
-      "total": 6,
+      "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.3",
+      "total": 13,
       "platforms": {
-        "windows": 2,
-        "macos": 3,
-        "linux": 1,
+        "windows": 5,
+        "macos": 6,
+        "linux": 2,
         "other": 0
       },
       "updaterChecks": 0,
@@ -362,7 +372,117 @@
       "assets": [
         {
           "name": "Escriba-linux.tar.gz",
-          "downloads": 1,
+          "downloads": 2,
+          "size": 36098080,
+          "kind": "binary",
+          "platform": "linux",
+          "format": "Linux (.tar.gz)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba-linux.tar.gz",
+          "updatedAt": "2026-12-10T03:07:41Z"
+        },
+        {
+          "name": "Escriba-macos-intel.zip",
+          "downloads": 3,
+          "size": 21296221,
+          "kind": "binary",
+          "platform": "macos",
+          "format": "macOS (.zip)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba-macos-intel.zip",
+          "updatedAt": "2026-12-10T03:07:41Z"
+        },
+        {
+          "name": "Escriba-macos.zip",
+          "downloads": 3,
+          "size": 19785007,
+          "kind": "binary",
+          "platform": "macos",
+          "format": "macOS (.zip)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba-macos.zip",
+          "updatedAt": "2026-12-10T03:07:41Z"
+        },
+        {
+          "name": "Escriba.exe",
+          "downloads": 5,
+          "size": 21399865,
+          "kind": "binary",
+          "platform": "windows",
+          "format": "Windows (.exe)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.3/Escriba.exe",
+          "updatedAt": "2026-12-10T03:07:41Z"
+        }
+      ]
+    },
+    {
+      "tag": "v1.7.2",
+      "name": "Escriba v1.7.2",
+      "publishedAt": "2026-12-09T23:59:17Z",
+      "ageDays": 1,
+      "downloadsPerDay": 12.0,
+      "prerelease": false,
+      "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.2",
+      "total": 12,
+      "platforms": {
+        "windows": 3,
+        "macos": 6,
+        "linux": 3,
+        "other": 0
+      },
+      "updaterChecks": 0,
+      "checksumDownloads": 0,
+      "assets": [
+        {
+          "name": "Escriba-linux.tar.gz",
+          "downloads": 3,
+          "size": 36092759,
+          "kind": "binary",
+          "platform": "linux",
+          "format": "Linux (.tar.gz)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.2/Escriba-linux.tar.gz",
+          "updatedAt": "2026-12-09T23:59:17Z"
+        },
+        {
+          "name": "Escriba-macos.zip",
+          "downloads": 6,
+          "size": 19784863,
+          "kind": "binary",
+          "platform": "macos",
+          "format": "macOS (.zip)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.2/Escriba-macos.zip",
+          "updatedAt": "2026-12-09T23:59:17Z"
+        },
+        {
+          "name": "Escriba.exe",
+          "downloads": 3,
+          "size": 21399850,
+          "kind": "binary",
+          "platform": "windows",
+          "format": "Windows (.exe)",
+          "downloadUrl": "https://github.com/cgarciagl/escriba/releases/download/v1.7.2/Escriba.exe",
+          "updatedAt": "2026-12-09T23:59:16Z"
+        }
+      ]
+    },
+    {
+      "tag": "v1.7.1",
+      "name": "Escriba v1.7.1",
+      "publishedAt": "2026-12-05T23:27:57Z",
+      "ageDays": 5,
+      "downloadsPerDay": 2.4,
+      "prerelease": false,
+      "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.1",
+      "total": 12,
+      "platforms": {
+        "windows": 4,
+        "macos": 5,
+        "linux": 3,
+        "other": 0
+      },
+      "updaterChecks": 0,
+      "checksumDownloads": 0,
+      "assets": [
+        {
+          "name": "Escriba-linux.tar.gz",
+          "downloads": 3,
           "size": 36091022,
           "kind": "binary",
           "platform": "linux",
@@ -372,7 +492,7 @@
         },
         {
           "name": "Escriba-macos.zip",
-          "downloads": 3,
+          "downloads": 5,
           "size": 19782737,
           "kind": "binary",
           "platform": "macos",
@@ -382,7 +502,7 @@
         },
         {
           "name": "Escriba.exe",
-          "downloads": 2,
+          "downloads": 4,
           "size": 21397755,
           "kind": "binary",
           "platform": "windows",
@@ -396,15 +516,15 @@
       "tag": "v1.7.0",
       "name": "Escriba v1.7.0",
       "publishedAt": "2026-12-04T19:38:51Z",
-      "ageDays": 5,
-      "downloadsPerDay": 0.8,
+      "ageDays": 6,
+      "downloadsPerDay": 1.33,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.7.0",
-      "total": 4,
+      "total": 8,
       "platforms": {
-        "windows": 2,
-        "macos": 1,
-        "linux": 1,
+        "windows": 3,
+        "macos": 2,
+        "linux": 3,
         "other": 0
       },
       "updaterChecks": 0,
@@ -412,7 +532,7 @@
       "assets": [
         {
           "name": "Escriba-linux.tar.gz",
-          "downloads": 1,
+          "downloads": 3,
           "size": 36084663,
           "kind": "binary",
           "platform": "linux",
@@ -422,7 +542,7 @@
         },
         {
           "name": "Escriba-macos.zip",
-          "downloads": 1,
+          "downloads": 2,
           "size": 19777821,
           "kind": "binary",
           "platform": "macos",
@@ -432,7 +552,7 @@
         },
         {
           "name": "Escriba.exe",
-          "downloads": 2,
+          "downloads": 3,
           "size": 21390923,
           "kind": "binary",
           "platform": "windows",
@@ -446,15 +566,15 @@
       "tag": "v1.6.0",
       "name": "Escriba v1.6.0",
       "publishedAt": "2026-12-03T19:19:09Z",
-      "ageDays": 6,
-      "downloadsPerDay": 0.5,
+      "ageDays": 7,
+      "downloadsPerDay": 0.86,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.6.0",
-      "total": 3,
+      "total": 6,
       "platforms": {
-        "windows": 1,
-        "macos": 1,
-        "linux": 1,
+        "windows": 2,
+        "macos": 2,
+        "linux": 2,
         "other": 0
       },
       "updaterChecks": 0,
@@ -462,7 +582,7 @@
       "assets": [
         {
           "name": "Escriba-linux.tar.gz",
-          "downloads": 1,
+          "downloads": 2,
           "size": 36019324,
           "kind": "binary",
           "platform": "linux",
@@ -472,7 +592,7 @@
         },
         {
           "name": "Escriba-macos.zip",
-          "downloads": 1,
+          "downloads": 2,
           "size": 19713566,
           "kind": "binary",
           "platform": "macos",
@@ -482,7 +602,7 @@
         },
         {
           "name": "Escriba.exe",
-          "downloads": 1,
+          "downloads": 2,
           "size": 21325098,
           "kind": "binary",
           "platform": "windows",
@@ -496,15 +616,15 @@
       "tag": "v1.5.6",
       "name": "Escriba v1.5.6",
       "publishedAt": "2026-12-02T05:49:20Z",
-      "ageDays": 8,
-      "downloadsPerDay": 0.75,
+      "ageDays": 9,
+      "downloadsPerDay": 1.0,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.5.6",
-      "total": 6,
+      "total": 9,
       "platforms": {
-        "windows": 4,
-        "macos": 1,
-        "linux": 1,
+        "windows": 5,
+        "macos": 2,
+        "linux": 2,
         "other": 0
       },
       "updaterChecks": 0,
@@ -512,7 +632,7 @@
       "assets": [
         {
           "name": "Escriba-linux.tar.gz",
-          "downloads": 1,
+          "downloads": 2,
           "size": 35968674,
           "kind": "binary",
           "platform": "linux",
@@ -522,7 +642,7 @@
         },
         {
           "name": "Escriba-macos.zip",
-          "downloads": 1,
+          "downloads": 2,
           "size": 19663169,
           "kind": "binary",
           "platform": "macos",
@@ -532,7 +652,7 @@
         },
         {
           "name": "Escriba.exe",
-          "downloads": 4,
+          "downloads": 5,
           "size": 21290113,
           "kind": "binary",
           "platform": "windows",
@@ -546,8 +666,8 @@
       "tag": "v1.5.5",
       "name": "Escriba v1.5.5",
       "publishedAt": "2026-12-01T20:55:31Z",
-      "ageDays": 8,
-      "downloadsPerDay": 0.62,
+      "ageDays": 9,
+      "downloadsPerDay": 0.56,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.5.5",
       "total": 5,
@@ -596,8 +716,8 @@
       "tag": "v1.5.0",
       "name": "Escriba v1.5.0",
       "publishedAt": "2026-12-01T06:14:00Z",
-      "ageDays": 9,
-      "downloadsPerDay": 0.44,
+      "ageDays": 10,
+      "downloadsPerDay": 0.4,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.5.0",
       "total": 4,
@@ -646,8 +766,8 @@
       "tag": "v1.0.7",
       "name": "Escriba v1.0.7",
       "publishedAt": "2026-11-28T22:38:17Z",
-      "ageDays": 11,
-      "downloadsPerDay": 0.55,
+      "ageDays": 12,
+      "downloadsPerDay": 0.5,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.7",
       "total": 6,
@@ -696,8 +816,8 @@
       "tag": "v1.0.6",
       "name": "Escriba v1.0.6",
       "publishedAt": "2026-11-24T16:54:03Z",
-      "ageDays": 15,
-      "downloadsPerDay": 0.33,
+      "ageDays": 16,
+      "downloadsPerDay": 0.31,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.6",
       "total": 5,
@@ -746,8 +866,8 @@
       "tag": "v1.0.5",
       "name": "Escriba v1.0.5",
       "publishedAt": "2026-11-24T05:56:25Z",
-      "ageDays": 16,
-      "downloadsPerDay": 0.19,
+      "ageDays": 17,
+      "downloadsPerDay": 0.18,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.5",
       "total": 3,
@@ -796,8 +916,8 @@
       "tag": "v1.0.4",
       "name": "Escriba v1.0.4",
       "publishedAt": "2026-11-18T04:24:02Z",
-      "ageDays": 22,
-      "downloadsPerDay": 0.23,
+      "ageDays": 23,
+      "downloadsPerDay": 0.22,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.4",
       "total": 5,
@@ -846,8 +966,8 @@
       "tag": "v1.0.3",
       "name": "Escriba v1.0.3",
       "publishedAt": "2026-11-17T18:20:22Z",
-      "ageDays": 22,
-      "downloadsPerDay": 0.18,
+      "ageDays": 23,
+      "downloadsPerDay": 0.17,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.3",
       "total": 4,
@@ -896,8 +1016,8 @@
       "tag": "v1.0.2",
       "name": "Escriba v1.0.2",
       "publishedAt": "2026-11-17T17:46:06Z",
-      "ageDays": 22,
-      "downloadsPerDay": 0.18,
+      "ageDays": 23,
+      "downloadsPerDay": 0.17,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.2",
       "total": 4,
@@ -946,8 +1066,8 @@
       "tag": "v1.0.1",
       "name": "Escriba v1.0.1",
       "publishedAt": "2026-11-17T17:30:32Z",
-      "ageDays": 22,
-      "downloadsPerDay": 0.18,
+      "ageDays": 23,
+      "downloadsPerDay": 0.17,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.1",
       "total": 4,
@@ -996,8 +1116,8 @@
       "tag": "v1.0.0",
       "name": "Escriba v1.0.0",
       "publishedAt": "2026-11-14T03:28:41Z",
-      "ageDays": 26,
-      "downloadsPerDay": 0.12,
+      "ageDays": 27,
+      "downloadsPerDay": 0.11,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v1.0.0",
       "total": 3,
@@ -1046,8 +1166,8 @@
       "tag": "v0.0.6",
       "name": "Escriba v0.0.6",
       "publishedAt": "2026-11-13T23:45:43Z",
-      "ageDays": 26,
-      "downloadsPerDay": 0.12,
+      "ageDays": 27,
+      "downloadsPerDay": 0.11,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v0.0.6",
       "total": 3,
@@ -1096,7 +1216,7 @@
       "tag": "v0.0.5",
       "name": "Escriba v0.0.5",
       "publishedAt": "2026-11-13T06:16:20Z",
-      "ageDays": 27,
+      "ageDays": 28,
       "downloadsPerDay": 0.07,
       "prerelease": false,
       "htmlUrl": "https://github.com/cgarciagl/escriba/releases/tag/v0.0.5",
