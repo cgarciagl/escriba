@@ -358,7 +358,15 @@ class LauncherWindow(LauncherInlineAIMixin):
         self.input.bind("<Shift-KP_Enter>", stop(self._on_shift_enter))
         self.input.bind("<Control-Shift-Return>", stop(self._on_admin_enter))
         self.input.bind("<Control-Shift-KP_Enter>", stop(self._on_admin_enter))
-        self.input.bind("<Tab>", stop(self._on_tab))
+        def on_tab(event):
+            # Tab conserva la navegación estándar cuando no hay una respuesta inline;
+            # durante una respuesta inline mantiene el atajo para abrir la vista completa.
+            if self._inline_data is not None:
+                self._on_tab()
+                return "break"
+            return None
+
+        self.input.bind("<Tab>", on_tab)
         self.input.bind("<F1>", stop(self._open_help))
         self.input.bind("<Escape>", stop(self._on_escape))
         self.input.bind("<KeyRelease>", lambda e: self._on_query_change())
