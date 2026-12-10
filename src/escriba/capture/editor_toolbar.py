@@ -43,6 +43,7 @@ from escriba.ui.common import (
     UI_FONT,
     apply_dark_style,
     center_window,
+    create_action_button,
     scaled,
 )
 
@@ -212,20 +213,20 @@ class EditorToolbarMixin:
             item["frame"].pack(side=LEFT, padx=(0, 3))
             self._history_buttons[key] = item
 
-        tb.Button(
+        create_action_button(
             top_bar,
             text=f" {tr('editor.btn_copy')}",
             image=self._icon("copy", _FM_ACCENT_FG, 15),
             compound=LEFT,
-            bootstyle="warning",
+            variant="primary",
             command=self._copy_to_clipboard,
         ).pack(side=RIGHT, padx=(6, 0), ipady=2)
-        tb.Button(
+        create_action_button(
             top_bar,
             text=f" {tr('editor.btn_save')}",
             image=self._icon("save", _FM_TEXT, 15),
             compound=LEFT,
-            style="Escriba.TButton",
+            variant="secondary",
             command=self._save_file,
         ).pack(side=RIGHT, ipady=2)
 
