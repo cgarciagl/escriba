@@ -1532,6 +1532,11 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
 
         assert cw._settings_dirty is False
         assert cw.status_var.get() == ""
+        # La selección automática tras descubrir modelos no es una edición del usuario.
+        cw._update_model_combobox(["modelo-descubierto"])
+        _pump(app.root)
+        assert cw._settings_dirty is False
+        assert cw.status_var.get() == ""
         cw.api_key_var.set("test-key")
         _pump(app.root)
         assert cw._settings_dirty is True
