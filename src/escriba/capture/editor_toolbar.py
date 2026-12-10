@@ -321,41 +321,41 @@ class EditorToolbarMixin:
         tk.Frame(win, bg=_FM_SEP, height=1).pack(side=TOP, fill=X)
 
     def _build_prop_bar(self, win: tk.Toplevel):
-        """Barra de propiedades: colores, grosor de trazo, tamaño de fuente y zoom."""
-        prop_bar = tk.Frame(win, bg=_FM_BG, padx=12, pady=6)
+        """Barra de propiedades en dos filas para conservar controles en ventanas estrechas."""
+        prop_bar = tk.Frame(win, bg=_FM_BG, padx=12, pady=5)
         prop_bar.pack(side=TOP, fill=X)
 
+        color_row = tk.Frame(prop_bar, bg=_FM_BG)
+        color_row.pack(side=TOP, fill=X, pady=(0, 3))
+        options_row = tk.Frame(prop_bar, bg=_FM_BG)
+        options_row.pack(side=TOP, fill=X)
+
         tk.Label(
-            prop_bar, text=tr("editor.color_label"), font=(UI_FONT, 7, "bold"),
+            color_row, text=tr("editor.color_label"), font=(UI_FONT, 7, "bold"),
             bg=_FM_BG, fg=_FM_MUTED,
         ).pack(side=LEFT, padx=(0, 8))
 
         self._color_buttons.clear()
         for hex_col in EDITOR_COLORS:
             sw_lbl = tk.Label(
-                prop_bar,
+                color_row,
                 image=self._swatch_photo(hex_col, hex_col == self._color),
                 bg=_FM_BG, bd=0, cursor="hand2",
             )
             sw_lbl.pack(side=LEFT, padx=2)
             sw_lbl.bind("<Button-1>", lambda _e, c=hex_col: self._set_color(c))
-            self._bind_keyboard_action(
-                sw_lbl, lambda c=hex_col: self._set_color(c), _FM_BG
-            )
+            self._bind_keyboard_action(sw_lbl, lambda c=hex_col: self._set_color(c), _FM_BG)
             self._set_tooltip(sw_lbl, f"{tr('editor.color_label')}: {hex_col}")
             self._color_buttons[hex_col] = sw_lbl
 
         self._custom_color_btn = tk.Label(
-            prop_bar,
-            image=self._icon("palette", _FM_MUTED, 16),
+            color_row, image=self._icon("palette", _FM_MUTED, 16),
             bg=_FM_CARD, bd=0, padx=5, pady=3, cursor="hand2",
             highlightthickness=1, highlightbackground=_FM_BORDER,
         )
         self._custom_color_btn.pack(side=LEFT, padx=(6, 0))
         self._custom_color_btn.bind("<Button-1>", lambda _e: self._pick_custom_color())
-        self._bind_keyboard_action(
-            self._custom_color_btn, self._pick_custom_color, _FM_CARD
-        )
+        self._bind_keyboard_action(self._custom_color_btn, self._pick_custom_color, _FM_CARD)
         self._set_tooltip(self._custom_color_btn, tr("editor.custom_color"))
         self._custom_color_btn.bind(
             "<Enter>",
@@ -369,24 +369,20 @@ class EditorToolbarMixin:
             ),
         )
 
-        tk.Frame(prop_bar, bg=_FM_SEP, width=1, height=20).pack(side=LEFT, padx=12)
-
         tk.Label(
-            prop_bar, text=tr("editor.width_label"), font=(UI_FONT, 7, "bold"),
+            options_row, text=tr("editor.width_label"), font=(UI_FONT, 7, "bold"),
             bg=_FM_BG, fg=_FM_MUTED,
         ).pack(side=LEFT, padx=(0, 8))
-
         self._width_var = tk.StringVar(value=f"{self._stroke_width} px")
         stroke_pill = tk.Frame(
-            prop_bar, bg=_FM_CARD, highlightthickness=1, highlightbackground=_FM_BORDER,
+            options_row, bg=_FM_CARD, highlightthickness=1, highlightbackground=_FM_BORDER,
             padx=2, pady=2,
         )
         stroke_pill.pack(side=LEFT)
         self._stroke_buttons.clear()
         for w_val in STROKE_WIDTHS:
             cell = tk.Label(
-                stroke_pill,
-                image=self._stroke_photo(w_val, w_val == self._stroke_width),
+                stroke_pill, image=self._stroke_photo(w_val, w_val == self._stroke_width),
                 bg=_FM_ACCENT if w_val == self._stroke_width else _FM_CARD,
                 padx=5, pady=2, bd=0, cursor="hand2",
             )
@@ -407,24 +403,24 @@ class EditorToolbarMixin:
             self._set_tooltip(cell, f"{tr('editor.width_label')}: {w_val} px")
             self._stroke_buttons[w_val] = {"widget": cell}
 
-        tk.Frame(prop_bar, bg=_FM_SEP, width=1, height=20).pack(side=LEFT, padx=12)
-
+        tk.Frame(options_row, bg=_FM_SEP, width=1, height=20).pack(side=LEFT, padx=12)
         tk.Label(
-            prop_bar, text=tr("editor.font_label"), font=(UI_FONT, 7, "bold"),
+            options_row, text=tr("editor.font_label"), font=(UI_FONT, 7, "bold"),
             bg=_FM_BG, fg=_FM_MUTED,
         ).pack(side=LEFT, padx=(0, 7))
         self._font_var = tk.StringVar(value=f"{self._font_size} pt")
         f_combo = tb.Combobox(
-            prop_bar, textvariable=self._font_var,
-            values=[f"{s} pt" for s in FONT_SIZES],
+            options_row, textvariable=self._font_var,
+            values=[f"{size} pt" for size in FONT_SIZES],
             state="readonly", style="Escriba.TCombobox", width=6, font=(MONO_FONT, 9),
         )
         f_combo.pack(side=LEFT)
         f_combo.bind("<<ComboboxSelected>>", self._on_font_changed)
         self._set_tooltip(f_combo, tr("editor.font_label"))
 
-        self._build_zoom_controls(prop_bar)
-
+        self._build_zoom_controls(options_row)
+        self._prop_color_row = color_row
+        self._prop_options_row = options_row
         tk.Frame(win, bg=_FM_SEP, height=1).pack(side=TOP, fill=X)
 
     def _build_zoom_controls(self, prop_bar: tk.Frame):
