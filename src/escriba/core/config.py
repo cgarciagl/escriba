@@ -183,11 +183,12 @@ class ConfigManager:
                 # Ilegible o no es un objeto JSON: se aparta para no perder claves ni ajustes.
                 cls._backup_unreadable_file()
             # Primer arranque: crear config por defecto.
-            # El inicio automático es opt-in: se activa desde la ventana de Configuración.
+            # En Windows, Escriba se integra al inicio por defecto para estar disponible
+            # como lanzador; el usuario puede desactivarlo desde Configuración.
             default_config = {
                 "api_key": "",
                 "model": GEMINI_DEFAULT_MODEL,
-                "autostart": False,
+                "autostart": sys.platform == "win32",
                 "language": detect_system_language(),
             }
             cls.save(default_config)
