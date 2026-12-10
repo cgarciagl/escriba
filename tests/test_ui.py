@@ -411,6 +411,44 @@ class TestWindowsBuild:
         assert cw._welcome_window.winfo_exists()
         cw._close()
 
+    def test_config_can_test_both_ai_providers_without_saving(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+        from escriba.core.config import tr
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw.test_gemini_btn.winfo_exists()
+        assert cw.test_alt_btn.winfo_exists()
+        cw.api_key_var.set("temporary-gemini-key")
+        cw.model_var.set("gemini-test-model")
+        with (
+            patch("escriba.ui.settings_ai.GeminiClient.test_connection", return_value="OK") as gemini_test,
+            patch("escriba.ui.settings_ai.threading.Thread",
+                  side_effect=lambda target, daemon: MagicMock(start=target)),
+        ):
+            cw._test_ai_connection("gemini")
+        gemini_test.assert_called_once_with("temporary-gemini-key", "gemini-test-model")
+        assert tr("config.test_success", provider="Gemini") in cw.status_var.get()
+
+        cw.alt_url_var.set("http://localhost:11434/v1")
+        cw.alt_model_var.set("llama3.2")
+        cw.alt_key_var.set("temporary-alt-key")
+        with (
+            patch("escriba.ui.settings_ai.OpenAICompatibleClient.test_connection", return_value="OK") as alt_test,
+            patch("escriba.ui.settings_ai.threading.Thread",
+                  side_effect=lambda target, daemon: MagicMock(start=target)),
+        ):
+            cw._test_ai_connection("openai")
+        alt_test.assert_called_once_with(
+            "http://localhost:11434/v1", "llama3.2", "temporary-alt-key"
+        )
+        assert tr("config.test_success", provider=tr("config.openai_compatible")) in cw.status_var.get()
+        assert cw._settings_dirty is True  # Solo por las ediciones manuales, no por ejecutar la prueba.
+        cw._close()
+
     def test_config_save_persists_dirty_actions(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
