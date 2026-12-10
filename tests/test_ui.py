@@ -599,6 +599,23 @@ class TestLauncherWindow:
             res = filter_launcher_items(apps_with_clock, sys_cmds, query)
             assert res[0]["command_id"] == expected_cmd, f"Falló para '{query}'"
 
+    def test_launcher_help_button_opens_catalog(self, app):
+        from escriba.assistant.menu import LauncherWindow
+
+        launcher = LauncherWindow(app)
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        launcher.show()
+        _pump(app.root)
+        assert launcher._help_button is not None
+        launcher._help_button.invoke()
+        _pump(app.root)
+
+        assert launcher.search_var.get() == "help"
+        assert any(item.get("kind") == "help" for item in launcher._items)
+        launcher.hide()
+
     def test_launcher_opens_filters_and_launches_app(self, app):
         from escriba.assistant.menu import LauncherWindow
 
