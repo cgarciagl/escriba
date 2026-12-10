@@ -115,7 +115,8 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
             copy_rich_text(text)
         else:
             pyperclip.copy(text)
-        activate_window(prev_hwnd)
+        if not activate_window(prev_hwnd):
+            raise RuntimeError(tr("result.focus_error"))
         send_paste()
         time.sleep(0.30)
         app.schedule(app.tooltip.show, tr("result.replaced"), "success")
