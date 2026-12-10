@@ -436,7 +436,10 @@ class LauncherWindow(LauncherInlineAIMixin):
             highlightcolor=_FM_ACCENT,
         )
         link.bind("<Button-1>", lambda e, value=text: self._apply_query_suggestion(value))
-        activate = lambda e, value=text: (self._apply_query_suggestion(value), "break")[1]
+        def activate(event, value=text):
+            self._apply_query_suggestion(value)
+            return "break"
+
         link.bind("<Return>", activate)
         link.bind("<KP_Enter>", activate)
         link.bind("<space>", activate)
