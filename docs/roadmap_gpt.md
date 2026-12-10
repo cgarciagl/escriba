@@ -1,0 +1,392 @@
+# Escriba — Auditoría UX/UI y roadmap de producto
+
+**Fecha:** 10 de diciembre de 2026  
+**Rama de referencia:** `main`  
+**Commit auditado:** `07ffa1ecd9318ec2e526f8f09c2eebb0249522cb`  
+**Alcance:** asistente de escritura, lanzador universal, editor de capturas y configuración.
+
+> Este documento registra una auditoría estática del código de interfaz, los flujos y los tests disponibles. No sustituye pruebas moderadas con usuarios ni una validación visual manual en Windows, macOS y Linux. Las propuestas son trabajo pendiente; no implican que el comportamiento actual esté roto.
+
+---
+
+## 1. Diagnóstico ejecutivo
+
+Escriba ya tiene tres experiencias funcionales con una identidad visual reconocible: paleta oscura, acento naranja, tipografía de interfaz y una familia de colores compartida en `ui/common.py`. La separación funcional también es clara: escritura contextual, lanzador y captura/anotación.
+
+El principal reto de UX ya no es añadir capacidades, sino **hacer que las tres herramientas se sientan como partes de un mismo producto, sean fáciles de descubrir y resulten previsibles bajo teclado, ratón y diferentes escalas de pantalla**.
+
+### Fortalezas observadas
+
+- La paleta de escritura y el lanzador usan un patrón familiar de búsqueda, lista de resultados y navegación con flechas, Enter y Escape.
+- El asistente diferencia correctamente el modo con selección del modo de redacción sin selección; también admite instrucciones libres, acciones recientes y acciones contextuales por aplicación.
+- La ventana de resultados ofrece streaming, cancelación, copia, sustitución/insertado, regeneración, refinamiento, encadenamiento y vista del original/cambios.
+- El lanzador admite navegación por teclado, búsqueda incremental, selección, confirmación de acciones sensibles y distintos tipos de resultados.
+- El editor de capturas agrupa herramientas, muestra sus teclas rápidas y dispone de deshacer/rehacer, zoom, abrir, pegar, capturar, copiar y guardar.
+- La configuración separa IA, asistente, acciones, lanzador, captura y opciones generales.
+- Existe una paleta compartida de colores, fuentes y helpers en `ui/common.py`, y hay pruebas reales de Tk para parte de los flujos de resultados.
+
+### Riesgos UX principales
+
+1. **Descubribilidad:** el producto ofrece muchas funciones y prefijos/comandos, pero el usuario nuevo necesita aprender qué existe y cómo invocarlo.
+2. **Consistencia de interacción:** las superficies comparten estilo, pero no todas las acciones se presentan con los mismos patrones de controles, foco, estados y ayudas.
+3. **Accesibilidad por teclado:** algunas filas y herramientas se construyen como widgets visuales clicables (`tk.Label`/`tk.Frame`) en lugar de controles con semántica y foco de botón. Las teclas rápidas ayudan, pero no sustituyen una navegación completa por foco.
+4. **Jerarquía visual:** hay controles densos en el editor y muchas opciones en configuración; la prioridad de la acción principal y el estado actual deben ser inequívocos.
+5. **Resiliencia entre plataformas:** los atajos globales, el portapapeles, los permisos del sistema, la escala DPI y los gestores de ventanas pueden alterar la experiencia aunque el flujo funcione en una plataforma.
+6. **Validación de experiencia:** los tests actuales cubren comportamientos relevantes, pero no constituyen una evaluación de usabilidad, accesibilidad ni regresión visual de todas las superficies.
+
+---
+
+## 2. Auditoría por superficie
+
+## 2.1 Asistente de escritura
+
+**Código principal:** `assistant/menu.py`, `assistant/result.py`, `assistant/actions.py`.
+
+### Lo que funciona bien
+
+- El menú aparece cerca del puntero y conserva contexto de la aplicación y del texto seleccionado.
+- El filtrado incremental y la navegación por teclado reducen la necesidad de usar el ratón.
+- El modo de redacción sin selección evita que la herramienta dependa exclusivamente de transformar texto existente.
+- Las acciones recientes, favoritas por uso y específicas de aplicación aportan personalización.
+- El resultado en streaming permite observar el progreso y detener la generación.
+- La ventana de resultado distingue entre sustituir texto seleccionado e insertar texto nuevo.
+- La vista del original, la comparación de cambios y el refinamiento ayudan a revisar antes de aplicar.
+
+### Fricciones y oportunidades
+
+**A. Explicar el contexto de ejecución.**  
+El usuario debe comprender si está transformando una selección o redactando desde cero, qué aplicación recibirá el texto y qué ocurrirá al confirmar. Mantener un indicador compacto y persistente de contexto reduce errores.
+
+**B. Diferenciar acción, prompt libre y prompt guardado.**  
+Son conceptos cercanos en la lista. Reforzar visualmente sus categorías, etiquetas y acciones secundarias evitará que guardar una instrucción se confunda con ejecutarla.
+
+**C. Mejorar la revisión antes de sustituir.**  
+La sustitución es una acción de alto impacto porque modifica el contenido de otra aplicación. La vista previa debe comunicar claramente qué se reemplazará, el destino y si el portapapeles podrá restaurarse. La acción primaria debe ser explícita, sin ocultar copiar o cancelar.
+
+**D. Estados de generación completos.**  
+Normalizar los estados: preparado, generando, reintentando, detenido, completado, respuesta vacía y error. Cada estado debe indicar qué puede hacer el usuario y conservar el contenido parcial cuando corresponda.
+
+**E. Accesibilidad y foco.**  
+Revisar foco inicial, orden de tabulación, nombres accesibles, contraste, tamaño de objetivos y comportamiento de Escape. La navegación por flechas debe seguir siendo predecible incluso cuando el prompt ocupa varias líneas.
+
+### Cambios propuestos
+
+- Cabecera contextual: selección/redacción, aplicación de origen y longitud aproximada.
+- Etiquetas visuales consistentes para acciones, recientes e instrucciones personalizadas.
+- Ayuda contextual breve para atajos y acciones menos evidentes.
+- Resultado con una jerarquía estable: contenido, estado/proveedor y acciones primarias/secundarias.
+- Confirmación opcional configurable antes de sustituir texto en aplicaciones externas.
+- Pruebas de flujo completo: selección → acción → streaming → revisar → sustituir/copiar/cancelar.
+
+---
+
+## 2.2 Lanzador universal
+
+**Código principal:** `launcher/window.py`, `launcher/core.py`, `launcher/queries.py`, `launcher/inline_ai.py`.
+
+### Lo que funciona bien
+
+- La búsqueda incremental, el ranking y la selección por teclado constituyen una buena base de lanzador.
+- Los resultados muestran icono, nombre, información secundaria y, cuando aplica, distintivos.
+- La lista contempla aplicaciones, carpetas, utilidades, calculadora, conversores, portapapeles, snippets, historial y consultas de IA.
+- Hay una barra de confirmación para determinadas operaciones, en lugar de ejecutar siempre de inmediato.
+- El lanzador incorpora estado inline para algunas acciones, reduciendo cambios de ventana.
+
+### Fricciones y oportunidades
+
+**A. Descubrimiento de comandos.**  
+La amplitud de comandos y prefijos puede resultar opaca. El usuario no debería necesitar memorizar `?`, `cmd`, `tr`, `clip` y otros modos para descubrir capacidades.
+
+**B. Diferenciar tipos de resultado.**  
+Una aplicación, un comando destructivo, una conversión y una respuesta de IA no tienen el mismo riesgo ni el mismo siguiente paso. La lista debe expresar tipo, acción al pulsar Enter y posibles efectos.
+
+**C. Primer uso y estado vacío.**  
+La pantalla inicial debe enseñar ejemplos útiles y mostrar cómo abrir ayuda. Si no hay resultados, ofrecer sugerencias de consulta y no solo una lista vacía.
+
+**D. Confirmaciones.**  
+Las acciones sensibles deben explicar qué se ejecutará y permitir cancelar con Escape. Las operaciones reversibles o de bajo riesgo no deben recibir confirmaciones innecesarias.
+
+**E. Navegación y foco.**  
+Conservar la búsqueda como foco principal, pero documentar y hacer visibles las teclas para moverse, ejecutar, abrir detalles, confirmar y cancelar. Verificar también navegación por lectores de pantalla cuando sea viable.
+
+### Cambios propuestos
+
+- Un modo de ayuda integrado, invocable con `?` o una tecla documentada, que liste comandos, ejemplos y atajos.
+- Agrupar resultados por categorías con iconos y etiquetas consistentes.
+- Ejemplos de consultas contextuales según el texto introducido.
+- Estados vacíos diferenciados: sin consulta, sin resultados, cargando índice, error de proveedor y resultado pendiente de confirmación.
+- Vista de detalle o texto auxiliar para operaciones con consecuencias.
+- Registrar eventos de usabilidad locales y anónimos solo si se habilita expresamente; por defecto, no introducir telemetría.
+
+---
+
+## 2.3 Captura y editor de imágenes
+
+**Código principal:** `capture/overlay.py`, `capture/editor.py`, `capture/editor_toolbar.py`, `capture/editor_canvas.py`, `capture/tools.py`.
+
+### Lo que funciona bien
+
+- El editor tiene una barra superior para abrir, pegar y capturar, además de deshacer/rehacer/limpiar y acciones de copiar/guardar.
+- La paleta lateral agrupa herramientas y muestra sus teclas rápidas.
+- La barra de propiedades concentra color, grosor y opciones relacionadas con la herramienta.
+- El lienzo admite desplazamiento, zoom y operaciones de dibujo.
+- Hay atajos para operaciones frecuentes y teclas para seleccionar herramientas.
+
+### Fricciones y oportunidades
+
+**A. Densidad de controles.**  
+La barra superior, la barra de propiedades y el panel lateral compiten por espacio. En pantallas pequeñas o con escalado alto, el área de trabajo puede quedar reducida.
+
+**B. Descubribilidad de herramientas.**  
+Los iconos y teclas rápidas son útiles, pero los nombres, grupos, estados seleccionados y tooltips deben ser legibles y consistentes. Las herramientas no deberían depender solo del color para indicar selección.
+
+**C. Flujo de salida.**  
+Copiar y guardar son resultados distintos. Deben ser claramente visibles y comunicar si se copió la imagen final, si se guardó el archivo y dónde quedó.
+
+**D. Edición no destructiva.**  
+La selección, eliminación, limpieza, deshacer/rehacer y descarte de cambios necesitan estados y confirmaciones consistentes. Evitar que cerrar o capturar de nuevo provoque pérdida accidental.
+
+**E. Accesibilidad.**  
+Los controles de herramienta creados como filas y etiquetas clicables necesitan foco de teclado, estado accesible y objetivos de interacción adecuados. Los atajos de una letra deben ignorarse correctamente al escribir en campos de texto.
+
+### Cambios propuestos
+
+- Reorganizar la barra en grupos semánticos: archivo/salida, historial, herramientas y propiedades.
+- Mantener copiar como acción primaria cuando el flujo de captura lo sugiera, sin ocultar guardar.
+- Añadir tooltips uniformes con nombre, descripción corta y atajo.
+- Mostrar de forma inequívoca la herramienta activa y el objeto seleccionado.
+- Adaptar el panel de herramientas a tamaños de ventana menores; permitir colapsarlo si es necesario.
+- Revisar estados de documento modificado, descarte, captura nueva y guardado.
+
+---
+
+## 2.4 Configuración y onboarding
+
+**Código principal:** `ui/settings.py`, `ui/settings_ai.py`, `ui/settings_actions.py`, `ui/settings_general.py`, `ui/settings_modules.py`, `ui/settings_dialogs.py`.
+
+### Lo que funciona bien
+
+- Las opciones están separadas por dominio funcional.
+- La configuración de acciones personalizadas permite editar metadatos y prompts, además de importar/exportar.
+- La configuración de IA agrupa proveedor, credenciales y modelos.
+- La ventana tiene estado de guardado y botones explícitos de guardar/cancelar.
+
+### Fricciones y oportunidades
+
+**A. Navegación de seis pestañas.**  
+La separación por pestañas es comprensible, pero el usuario necesita orientación sobre dónde configurar cada tarea. Conviene introducir títulos, descripciones y enlaces cruzados sin crear más niveles de navegación.
+
+**B. Ventana no redimensionable.**  
+La ventana de configuración establece `resizable(False, False)`. Esto puede limitar traducciones largas, escalado DPI y equipos con poca resolución vertical. Evaluar tamaño adaptable y scroll por pestaña.
+
+**C. Guardado y validación.**  
+Distinguir claramente cambios sin guardar, errores de validación, credenciales no verificadas y configuración aplicada. Los errores deben aparecer junto al campo que los causa.
+
+**D. Onboarding.**  
+El primer arranque debe conducir a un resultado útil: elegir proveedor (incluido local), comprobar conexión, ejecutar una acción de prueba y aprender el atajo principal. No convertirlo en un formulario largo.
+
+### Cambios propuestos
+
+- Configuración redimensionable con mínimo razonable y contenido desplazable.
+- Estado de cambios pendientes y validación contextual.
+- Asistente de primer uso breve, omisible y reabrible.
+- Prueba de conexión/modelo con resultados comprensibles.
+- Indicadores visibles para proveedor activo, fallback, modo local y permisos del sistema.
+
+---
+
+## 3. Sistema visual y consistencia transversal
+
+### Base existente
+
+La paleta y tipografías compartidas viven en `ui/common.py`. Se observa un sistema de colores `_FM_*`, fuentes `UI_FONT` y `MONO_FONT`, y helpers de escalado y posicionamiento.
+
+### Dirección recomendada
+
+Conservar la identidad actual de Escriba: **tema oscuro, acento naranja y estética ligera de herramienta de escritorio**. No rediseñar desde cero ni introducir una segunda marca visual para cada módulo.
+
+Formalizar un pequeño sistema de diseño que incluya:
+
+- Tokens semánticos: fondo, superficie, superficie elevada, texto, texto secundario, borde, acento, éxito, aviso y error.
+- Escala tipográfica para título, sección, cuerpo, ayuda y texto monoespaciado.
+- Escala de espaciado y alturas mínimas de controles.
+- Estados comunes: normal, hover, focus, pressed, selected, disabled y loading.
+- Patrones reutilizables: barra de título, campo de búsqueda, fila de resultado, botón primario/secundario, badge, tooltip, notificación, diálogo de confirmación y barra de estado.
+- Iconografía coherente; no depender de emojis como único indicador semántico.
+- Revisión de contraste y legibilidad en cada estado, no solo en reposo.
+
+**Importante:** los tokens deben seguir siendo compatibles con la implementación Tk/ttkbootstrap actual. No migrar de toolkit como parte de este roadmap.
+
+---
+
+## 4. Roadmap priorizado
+
+Las fases son secuenciales por dependencia, pero pueden solaparse cuando no compartan componentes. No se fijan fechas artificiales: cada fase se cierra mediante criterios verificables.
+
+### Fase 0 — Línea base y evaluación
+
+**Objetivo:** establecer cómo se comporta la experiencia actual antes de cambiarla.
+
+- [ ] Crear inventario de ventanas, estados, controles y atajos de los tres módulos.
+- [ ] Capturar flujos completos en Windows, macOS y Linux.
+- [ ] Revisar ventanas con DPI 100 %, 125 %, 150 % y pantallas de resolución reducida.
+- [ ] Documentar diferencias de interacción por plataforma.
+- [ ] Definir tareas de prueba: transformar texto, redactar, encontrar y ejecutar un comando, capturar/anotar/copiar, configurar proveedor.
+- [ ] Establecer métricas base: tiempo hasta primera acción útil, errores de ejecución, cancelaciones, pasos para completar tarea y problemas de foco.
+
+**Criterio de salida:** inventario y capturas de referencia revisados; tareas reproducibles; problemas clasificados por severidad y plataforma.
+
+### Fase 1 — Fundamentos del sistema de diseño
+
+**Objetivo:** unificar patrones sin alterar la identidad ni el comportamiento funcional.
+
+- [ ] Auditar todos los colores y reemplazar valores duplicados por tokens semánticos donde aporte claridad.
+- [ ] Definir tipografía, espaciado, alturas de control y radios/bordes.
+- [ ] Definir estados hover/focus/selected/disabled/loading.
+- [ ] Crear helpers o componentes Tk reutilizables para botones, filas, campos, tooltips y estados.
+- [ ] Normalizar iconos y etiquetas de acciones.
+- [ ] Validar contraste y legibilidad en todas las superficies.
+
+**Criterio de salida:** los tres módulos utilizan los mismos patrones y tokens; no hay regresiones funcionales ni diferencias involuntarias de estilo.
+
+### Fase 2 — Asistente de escritura
+
+**Objetivo:** optimizar el ciclo selección/redacción → acción → revisión → aplicación.
+
+- [ ] Hacer más evidente el contexto de selección o redacción.
+- [ ] Mejorar jerarquía entre acciones, recientes y prompt libre.
+- [ ] Estandarizar estados de generación y error.
+- [ ] Mejorar revisión de original/resultado/cambios.
+- [ ] Clarificar copiar, sustituir, insertar, refinar y regenerar.
+- [ ] Añadir confirmación configurable para sustituciones sensibles.
+- [ ] Añadir ayuda contextual y navegación por teclado completa.
+- [ ] Cubrir el flujo de extremo a extremo en pruebas.
+
+**Criterio de salida:** un usuario nuevo puede transformar y revisar texto sin memorizar instrucciones; ninguna acción destructiva carece de contexto y salida segura.
+
+### Fase 3 — Lanzador y descubribilidad
+
+**Objetivo:** hacer visible la potencia del lanzador sin exigir memorizar comandos.
+
+- [ ] Añadir ayuda integrada y catálogo de comandos.
+- [ ] Incorporar ejemplos dinámicos y sugerencias para consultas vacías o sin resultados.
+- [ ] Unificar la presentación por tipo de resultado.
+- [ ] Explicar acciones sensibles antes de confirmarlas.
+- [ ] Estandarizar estados de carga, error, sin resultados y resultado inline.
+- [ ] Revisar navegación por teclado, foco y accesibilidad.
+- [ ] Medir la facilidad para descubrir funciones sin documentación externa.
+
+**Criterio de salida:** las tareas frecuentes se completan con teclado; los comandos disponibles se pueden descubrir desde el propio lanzador.
+
+### Fase 4 — Editor de capturas
+
+**Objetivo:** reducir densidad y hacer más claro el flujo de anotación y salida.
+
+- [ ] Reagrupar acciones superiores por propósito.
+- [ ] Mejorar tooltips, nombres y estado activo de herramientas.
+- [ ] Asegurar que panel y propiedades se adaptan a resoluciones reducidas.
+- [ ] Mejorar visibilidad de selección, documento modificado y estado de guardado.
+- [ ] Homogeneizar confirmaciones de limpiar, descartar y capturar de nuevo.
+- [ ] Mejorar accesibilidad y foco de la paleta de herramientas.
+- [ ] Cubrir copiar/guardar/deshacer/rehacer y descarte con pruebas.
+
+**Criterio de salida:** un usuario puede capturar, anotar y exportar sin perder cambios ni depender exclusivamente del ratón.
+
+### Fase 5 — Configuración y primer uso
+
+**Objetivo:** convertir la configuración en un recorrido guiado, no en una barrera inicial.
+
+- [ ] Hacer adaptable la ventana y desplazable su contenido.
+- [ ] Mostrar cambios pendientes y validación junto a los campos.
+- [ ] Diseñar onboarding breve y reabrible.
+- [ ] Incorporar prueba de proveedor/modelo y diagnóstico accionable.
+- [ ] Explicar permisos de sistema y almacenamiento de credenciales.
+- [ ] Revisar textos y consistencia ES/EN.
+
+**Criterio de salida:** una instalación nueva llega a una primera acción útil con instrucciones claras y puede corregir errores sin buscar documentación externa.
+
+### Fase 6 — Accesibilidad, robustez y validación
+
+**Objetivo:** verificar que la experiencia consolidada resiste distintas plataformas y condiciones.
+
+- [ ] Revisar orden de foco y navegación completa por teclado.
+- [ ] Revisar nombres/roles accesibles de controles y compatibilidad con lectores de pantalla donde Tk lo permita.
+- [ ] Revisar contraste, tamaño de texto y objetivos interactivos.
+- [ ] Validar DPI, monitores múltiples, ventana fuera de pantalla y escalas del sistema.
+- [ ] Ejecutar pruebas de regresión de flujos completos en Windows, macOS y Linux.
+- [ ] Realizar pruebas moderadas con usuarios nuevos y frecuentes.
+- [ ] Resolver problemas críticos antes de declarar finalizada la iniciativa.
+
+**Criterio de salida:** no hay defectos críticos de interacción; los flujos principales pasan en las tres plataformas y los hallazgos de usuarios quedan documentados.
+
+---
+
+## 5. Matriz de prioridad
+
+| Prioridad | Área | Motivo |
+|---|---|---|
+| P0 | Accesibilidad de teclado y foco | Afecta la operabilidad de controles y flujos completos |
+| P0 | Estados y feedback | Evita incertidumbre durante acciones, errores y guardado |
+| P1 | Descubribilidad del lanzador | Reduce la curva de aprendizaje de una funcionalidad amplia |
+| P1 | Jerarquía del asistente | Protege el flujo principal de transformación y sustitución |
+| P1 | Densidad del editor | Preserva espacio de trabajo y claridad de herramientas |
+| P1 | Configuración adaptable/onboarding | Reduce fricción en el primer uso y en pantallas pequeñas |
+| P2 | Refinamiento visual | Eleva consistencia y percepción de calidad después de resolver usabilidad |
+
+---
+
+## 6. Reglas de implementación
+
+1. **No reescribir por estética.** Antes de modificar un componente, identificar el problema observable y el resultado esperado.
+2. **No eliminar funciones existentes.** El roadmap consolida la experiencia; no recorta capacidades para simplificar artificialmente.
+3. **No migrar de Tk/ttkbootstrap** como parte de este trabajo.
+4. **Preservar identidad visual:** tema oscuro, acento naranja y tokens actuales como punto de partida.
+5. **Mantener ES/EN** en cada texto nuevo o modificado.
+6. **No introducir telemetría por defecto.** Cualquier medición fuera de pruebas locales requeriría consentimiento explícito.
+7. **Cambios pequeños y verificables:** una superficie o flujo por iteración.
+8. **Pruebas antes y después:** ejecutar tests existentes y añadir pruebas de regresión para cada cambio de interacción.
+9. **Validar las tres plataformas:** no dar por terminado un cambio de UX global tras probar solo Windows.
+10. **Conservar atajos existentes** salvo que haya conflicto demostrado; documentar cualquier cambio.
+11. **Evitar regresiones de foco:** probar apertura, cierre, cambio de ventana y retorno a la aplicación de origen.
+12. **No confundir rediseño visual con mejora UX:** cada cambio debe tener una hipótesis y un criterio de aceptación.
+
+---
+
+## 7. Definition of Done para cada mejora UX
+
+Una tarea de UX/UI se considera terminada únicamente cuando:
+
+- [ ] El problema y la hipótesis de mejora están documentados.
+- [ ] El comportamiento esperado está definido antes de implementar.
+- [ ] El diseño conserva la identidad visual de Escriba.
+- [ ] Los textos están disponibles en español e inglés.
+- [ ] Se contemplan estados normal, hover, focus, disabled, loading y error cuando apliquen.
+- [ ] La operación se puede completar con teclado si es una acción interactiva.
+- [ ] Los controles tienen etiquetas comprensibles y feedback inmediato.
+- [ ] Se validó en los sistemas operativos afectados.
+- [ ] Los tests existentes pasan y se añadieron pruebas donde corresponde.
+- [ ] Se revisaron escalado DPI, tamaños mínimos y ventanas fuera de pantalla.
+- [ ] No se perdió ninguna funcionalidad ni atajo sin decisión explícita.
+- [ ] La documentación y capturas se actualizaron si cambió el flujo visible.
+
+---
+
+## 8. Instrucciones para agentes de implementación
+
+Este documento es un plan de trabajo, no una autorización para ejecutar todas las fases en un solo cambio.
+
+Al implementar con un agente de código:
+
+1. Leer este roadmap y revisar el estado actual de la rama antes de tocar código.
+2. Seleccionar una tarea concreta y enumerar archivos y flujos afectados.
+3. Describir el cambio propuesto y los riesgos de regresión.
+4. Implementar el alcance mínimo que resuelva el problema.
+5. Añadir o actualizar pruebas automatizadas.
+6. Ejecutar lint, pruebas de lógica y pruebas UI pertinentes.
+7. Revisar visualmente la interfaz en la plataforma disponible y dejar explícito qué plataformas no pudieron validarse.
+8. Actualizar los checkboxes de este roadmap solo cuando los criterios estén demostrados.
+9. No marcar una fase completa si quedan criterios de salida pendientes.
+10. No modificar el sistema de versiones, el proceso de releases ni funcionalidades ajenas al alcance de la tarea.
+
+**Orden recomendado de ejecución:** Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5 → Fase 6.  
+Las correcciones P0 de accesibilidad, foco y feedback pueden adelantarse cuando se identifique un defecto concreto.
