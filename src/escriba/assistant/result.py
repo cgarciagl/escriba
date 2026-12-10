@@ -21,6 +21,7 @@ import re
 import threading
 import time
 import tkinter as tk
+from tkinter import messagebox
 from typing import TYPE_CHECKING
 
 import pyperclip
@@ -83,6 +84,19 @@ def result_context_message(selected_text: str, app_name: str = "") -> str:
     destination = app_name.strip() or tr("result.original_app")
     key = "result.context_replace" if (selected_text or "").strip() else "result.context_insert"
     return tr(key, app=destination)
+
+
+def _confirm_replace_selection(parent, selected_text: str) -> bool:
+    """Solicita confirmación solo para sustituir una selección existente, si está configurado."""
+    if not (selected_text or "").strip():
+        return True
+    if not ConfigManager.get("confirm_replace_selection", False):
+        return True
+    return messagebox.askyesno(
+        tr("result.confirm_replace_title"),
+        tr("result.confirm_replace_message"),
+        parent=parent,
+    )
 
 
 def _word_count_text(original: str, result: str, elapsed_s: float | None = None) -> str:
@@ -837,6 +851,8 @@ class ResultWindow:
         self.app.tooltip.show(tr("result.copied"), "success", 2000)
 
     def _replace(self):
+        if not _confirm_replace_selection(self.window, self.selected_text):
+            return
         text = self.text_widget.get("1.0", "end-1c")
         self.window.destroy()
         threading.Thread(target=self._do_replace, args=(text,), daemon=True).start()
