@@ -135,8 +135,10 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
         send_paste()
         time.sleep(0.30)
         app.schedule(app.tooltip.show, tr("result.replaced"), "success")
+        return True
     except Exception as e:
         app.schedule(app.tooltip.show, tr("result.replace_error", error=e), "danger")
+        return False
     finally:
         if restore:
             try:
@@ -851,14 +853,27 @@ class ResultWindow:
         self.app.tooltip.show(tr("result.copied"), "success", 2000)
 
     def _replace(self):
+        if not self._actions_enabled or not self.can_replace:
+            return
         if not _confirm_replace_selection(self.window, self.selected_text):
             return
         text = self.text_widget.get("1.0", "end-1c")
-        self.window.destroy()
+        self._replace_btn.configure(state="disabled")
         threading.Thread(target=self._do_replace, args=(text,), daemon=True).start()
 
     def _do_replace(self, text: str):
-        _paste_to_origin(self.app, self.prev_hwnd, text)
+        success = _paste_to_origin(self.app, self.prev_hwnd, text)
+        self.app.schedule(self._finish_replace, success)
+
+    def _finish_replace(self, success: bool):
+        """Cierra la ventana solo tras un pegado correcto; si falla, conserva el resultado."""
+        if not self._alive():
+            return
+        if success:
+            self.window.destroy()
+            return
+        if self._actions_enabled and self.can_replace:
+            self._replace_btn.configure(state="normal")
 
     def _open_chain_menu(self):
         if not self._actions_enabled:
