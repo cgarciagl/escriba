@@ -311,7 +311,11 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         """Detecta cambios en las variables editables sin marcar la carga inicial como modificación."""
         seen = set()
         for value in self.__dict__.values():
-            if not isinstance(value, tk.Variable) or id(value) in seen:
+            if (
+                not isinstance(value, tk.Variable)
+                or value is self.status_var
+                or id(value) in seen
+            ):
                 continue
             seen.add(id(value))
             token = value.trace_add("write", self._mark_settings_dirty)
