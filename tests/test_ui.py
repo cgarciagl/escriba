@@ -1174,3 +1174,24 @@ def test_result_context_message_distinguishes_replace_and_insert(monkeypatch):
         "result.context_insert", "result.original_app"
     )
 
+
+
+def test_confirm_replace_selection_is_opt_in_and_only_applies_to_selection(monkeypatch):
+    import escriba.assistant.result as result_module
+
+    monkeypatch.setattr(
+        result_module.ConfigManager, "get",
+        lambda key, default=None: key == "confirm_replace_selection",
+    )
+    with patch.object(result_module.messagebox, "askyesno", return_value=False) as ask:
+        assert result_module._confirm_replace_selection(object(), "texto original") is False
+        ask.assert_called_once()
+        assert result_module._confirm_replace_selection(object(), "   ") is True
+        ask.assert_called_once()
+
+    monkeypatch.setattr(
+        result_module.ConfigManager, "get", lambda key, default=None: default
+    )
+    with patch.object(result_module.messagebox, "askyesno") as ask:
+        assert result_module._confirm_replace_selection(object(), "texto original") is True
+        ask.assert_not_called()
