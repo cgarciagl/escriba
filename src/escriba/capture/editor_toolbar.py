@@ -28,6 +28,8 @@ from escriba.core.constants import APP_NAME
 from escriba.plataforma import IS_MAC, tk_shortcut
 from escriba.ui.common import (
     _FM_ACCENT,
+    _FM_ACCENT_PRESSED,
+    _FM_DISABLED,
     _FM_ACCENT_FG,
     _FM_BADGE,
     _FM_BG,
@@ -48,8 +50,8 @@ from escriba.ui.common import (
 class EditorToolbarMixin:
     """Ventana, barras y controles de `ImageEditorWindow` (requiere el estado definido en su `__init__`)."""
 
-    _KEYCAP_ACTIVE_BG = "#c84108"
-    _DISABLED_FG = "#5a6170"
+    _KEYCAP_ACTIVE_BG = _FM_ACCENT_PRESSED
+    _DISABLED_FG = _FM_DISABLED
 
     def _icon(self, name: str, color: str, size: int = 16) -> ImageTk.PhotoImage:
         px = scaled(self.window, size) if self._alive() else size
