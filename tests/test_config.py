@@ -43,7 +43,7 @@ class TestConfigManagerLoad:
         assert data == {
             "api_key": "",
             "model": "gemini-3.5-flash-lite",
-            "autostart": False,
+            "autostart": sys.platform == "win32",
             "language": "es",
         }
 
