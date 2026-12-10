@@ -77,6 +77,8 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
         self._preview_ids: list[int] = []
         self._icon_cache: dict[tuple, ImageTk.PhotoImage] = {}
         self._tool_buttons: dict[str, dict] = {}
+        self._tool_panel_canvas: tk.Canvas | None = None
+        self._tool_panel_scrollbar = None
         self._color_buttons: dict[str, tk.Label] = {}
         self._stroke_buttons: dict[int, dict] = {}
         self._history_buttons: dict[str, dict] = {}
