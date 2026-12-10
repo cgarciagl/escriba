@@ -24,7 +24,7 @@ from escriba.assistant.transforms import (
 from escriba.core.config import ConfigManager
 from escriba.core.history import History
 from escriba.launcher.queries import parse_launcher_ai_query, parse_launcher_tools_query
-from escriba.launcher.search import filter_launcher_items, get_system_commands
+from escriba.launcher.search import filter_launcher_items, get_system_commands, launcher_empty_suggestions
 from escriba.launcher.storage import (
     append_note,
     delete_snippet,
@@ -332,6 +332,21 @@ class TestLauncherTools:
     def test_filter_launcher_routes_tools_first(self):
         items = filter_launcher_items([], get_system_commands(), ";", snippets=[{"name": "a", "text": "b"}])
         assert items[0]["kind"] == "snippet"
+
+    def test_empty_state_suggestions_follow_query_context(self):
+        assert launcher_empty_suggestions("cmd") == [
+            tr("launcher.example.cmd_files"), tr("launcher.example.cmd_archive")
+        ]
+        assert launcher_empty_suggestions("tr") == [
+            tr("launcher.example.translate_en"), tr("launcher.example.translate_fr")
+        ]
+        assert launcher_empty_suggestions("hist gatos") == [
+            tr("launcher.example.history"), tr("launcher.example.help")
+        ]
+        assert launcher_empty_suggestions("aplicacion inexistente") == [
+            tr("launcher.example.help"), tr("launcher.example.ask"),
+            tr("launcher.example.cmd_files"), tr("launcher.example.translate_en")
+        ]
 
     def test_extra_system_commands_hidden_from_default_list_but_searchable(self):
         cmds = get_system_commands()
