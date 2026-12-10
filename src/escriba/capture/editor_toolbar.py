@@ -275,48 +275,66 @@ class EditorToolbarMixin:
         self._select_tool(self._tool)
 
     def _build_top_bar(self, win: tk.Toplevel):
-        """Barra superior: abrir/pegar/capturar, deshacer/rehacer/limpiar y copiar/guardar."""
-        top_bar = tk.Frame(win, bg=_FM_CARD, padx=12, pady=7)
+        """Barra superior agrupada por flujo: entrada, edición e intercambio."""
+        top_bar = tk.Frame(win, bg=_FM_CARD, padx=12, pady=6)
         top_bar.pack(side=TOP, fill=X)
 
-        for key, icon_name, tr_key, cmd in (
-            ("open", "open", "editor.btn_open", self._open_file),
-            ("paste", "paste", "editor.btn_paste", self._paste_clipboard),
-            ("capture", "capture", "editor.btn_capture", self._capture_new),
+        self._top_groups = {}
+
+        def make_group(parent, key, title, side=LEFT):
+            group = tk.Frame(parent, bg=_FM_CARD)
+            group.pack(side=side, padx=(0, 10) if side == LEFT else (0, 0))
+            caption = tk.Label(
+                group, text=tr(title), font=(UI_FONT, 7, "bold"),
+                bg=_FM_CARD, fg=_FM_MUTED, anchor=W,
+            )
+            caption.pack(side=TOP, anchor=W, padx=(2, 0), pady=(0, 2))
+            actions = tk.Frame(group, bg=_FM_CARD)
+            actions.pack(side=TOP, fill=X)
+            self._top_groups[key] = {"frame": group, "label": caption, "actions": actions}
+            return actions
+
+        input_actions = make_group(top_bar, "input", "editor.group_input")
+        for icon_name, tr_key, cmd in (
+            ("open", "editor.btn_open", self._open_file),
+            ("paste", "editor.btn_paste", self._paste_clipboard),
+            ("capture", "editor.btn_capture", self._capture_new),
         ):
-            item = self._make_flat_action(top_bar, icon_name, tr(tr_key), cmd)
+            item = self._make_flat_action(input_actions, icon_name, tr(tr_key), cmd)
             item["frame"].pack(side=LEFT, padx=(0, 3))
             self._set_tooltip(item["frame"], tr(tr_key))
 
-        tk.Frame(top_bar, bg=_FM_SEP, width=1, height=22).pack(side=LEFT, padx=8)
+        tk.Frame(top_bar, bg=_FM_SEP, width=1, height=30).pack(side=LEFT, padx=(0, 10), pady=(8, 0))
 
+        history_actions = make_group(top_bar, "history", "editor.group_history")
         self._history_buttons.clear()
         for key, icon_name, tr_key, cmd in (
             ("undo", "undo", "editor.btn_undo", self._undo),
             ("redo", "redo", "editor.btn_redo", self._redo),
             ("clear", "clear", "editor.btn_clear", self._clear_annotations),
         ):
-            item = self._make_flat_action(top_bar, icon_name, tr(tr_key), cmd)
+            item = self._make_flat_action(history_actions, icon_name, tr(tr_key), cmd)
             item["frame"].pack(side=LEFT, padx=(0, 3))
             self._set_tooltip(item["frame"], tr(tr_key))
             self._history_buttons[key] = item
 
+        output_actions = make_group(top_bar, "output", "editor.group_output", side=RIGHT)
         create_action_button(
-            top_bar,
+            output_actions,
             text=f" {tr('editor.btn_copy')}",
             image=self._icon("copy", _FM_ACCENT_FG, 15),
             compound=LEFT,
             variant="primary",
             command=self._copy_to_clipboard,
-        ).pack(side=RIGHT, padx=(6, 0), ipady=2)
+        ).pack(side=LEFT, padx=(0, 5), ipady=2)
         create_action_button(
-            top_bar,
+            output_actions,
             text=f" {tr('editor.btn_save')}",
             image=self._icon("save", _FM_TEXT, 15),
             compound=LEFT,
             variant="secondary",
             command=self._save_file,
-        ).pack(side=RIGHT, ipady=2)
+        ).pack(side=LEFT, ipady=2)
 
         tk.Frame(win, bg=_FM_SEP, height=1).pack(side=TOP, fill=X)
 
