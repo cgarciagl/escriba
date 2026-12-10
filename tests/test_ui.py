@@ -1122,8 +1122,8 @@ def test_shared_action_button_variants_are_usable(tk_root):
         tk_root, "Guardar", lambda: calls.append("save"), variant="secondary"
     )
 
-    assert primary.cget("takefocus") is True
-    assert secondary.cget("takefocus") is True
+    assert str(primary.cget("takefocus")).lower() in ("1", "true")
+    assert str(secondary.cget("takefocus")).lower() in ("1", "true")
     primary.invoke()
     secondary.invoke()
     assert calls == ["copy", "save"]
