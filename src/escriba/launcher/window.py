@@ -448,6 +448,32 @@ class LauncherWindow(LauncherInlineAIMixin):
             return
 
         grouped = not self._query.strip()
+        if grouped:
+            tk.Label(
+                self._inner_list, text=tr("launcher.quick_title"),
+                font=(UI_FONT, 8, "bold"), bg=_FM_BG, fg=_FM_MUTED,
+            ).pack(anchor=W, padx=8, pady=(5, 2))
+            quick_row = tk.Frame(self._inner_list, bg=_FM_BG)
+            quick_row.pack(fill=X, padx=4, pady=(0, 5))
+            for key in (
+                "launcher.example.help",
+                "launcher.example.ask",
+                "launcher.example.translate_en",
+            ):
+                suggestion = tr(key)
+                link = tk.Label(
+                    quick_row, text=suggestion, font=(UI_FONT, 8),
+                    bg=_FM_BG, fg=_FM_ACCENT_TEXT, cursor="hand2",
+                    padx=5, pady=3,
+                )
+                link.pack(side=LEFT, padx=(0, 4))
+                link.bind(
+                    "<Button-1>",
+                    lambda e, value=suggestion: self._apply_query_suggestion(value),
+                )
+                link.bind("<Enter>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT))
+                link.bind("<Leave>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT_TEXT))
+
         last_section = None
         for index, item in enumerate(self._items):
             if grouped:
