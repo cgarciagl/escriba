@@ -1,5 +1,4 @@
 import json
-import sys
 
 import pytest
 
@@ -16,7 +15,7 @@ class TestConfigManagerLoad:
         assert data == {
             "api_key": "",
             "model": "gemini-3.5-flash-lite",
-            "autostart": sys.platform == "win32",
+            "autostart": True,
             "language": "es",
         }
         assert config_file.exists()
