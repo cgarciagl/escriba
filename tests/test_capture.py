@@ -230,3 +230,73 @@ class TestEditorDiscardConfirmation:
         ):
             ed._paste_clipboard()
         assert ed._base_image is current
+
+
+class TestEditorOutputAndHistoryActions:
+    @staticmethod
+    def _editor():
+        from unittest.mock import MagicMock
+
+        from escriba.capture.editor import ImageEditorWindow
+
+        editor = ImageEditorWindow(MagicMock())
+        editor.window = MagicMock()
+        editor.window.winfo_exists.return_value = True
+        editor._base_image = Image.new("RGBA", (24, 16), (255, 255, 255, 255))
+        editor._dirty = True
+        return editor
+
+    def test_copy_exports_composed_image_and_clears_modified_state(self):
+        from unittest.mock import patch
+
+        editor = self._editor()
+        with patch("escriba.capture.editor.copy_image_to_clipboard", return_value=True) as copy:
+            editor._copy_to_clipboard()
+
+        copy.assert_called_once()
+        assert copy.call_args.args[0].size == (24, 16)
+        assert editor._dirty is False
+        editor.app.tooltip.show.assert_called_once()
+
+    def test_save_exports_composed_image_and_clears_modified_state(self):
+        from unittest.mock import patch
+
+        editor = self._editor()
+        with patch(
+            "escriba.capture.editor.save_image_dialog",
+            return_value="/tmp/escriba-test.png",
+        ) as save:
+            editor._save_file()
+
+        save.assert_called_once()
+        assert save.call_args.args[1].size == (24, 16)
+        assert editor._dirty is False
+        editor.app.tooltip.show.assert_called_once()
+
+    def test_undo_and_redo_restore_image_and_annotation_history(self):
+        editor = self._editor()
+        editor._base_image = Image.new("RGBA", (40, 30), (0, 0, 0, 255))
+        previous = Image.new("RGBA", (20, 10), (255, 255, 255, 255))
+        editor._undo_stack = [(previous, [{"kind": "step", "x1": 2, "y1": 2}], 2)]
+        editor._refresh_canvas = lambda: None
+
+        editor._undo()
+        assert editor._base_image.size == (20, 10)
+        assert len(editor._annotations) == 1
+        assert len(editor._redo_stack) == 1
+
+        editor._redo()
+        assert editor._base_image.size == (40, 30)
+        assert editor._annotations == []
+        assert len(editor._undo_stack) == 1
+
+    def test_clear_annotations_is_undoable(self):
+        editor = self._editor()
+        editor._annotations = [{"kind": "rect", "x1": 1, "y1": 1, "x2": 8, "y2": 8}]
+        editor._refresh_canvas = lambda: None
+
+        editor._clear_annotations()
+
+        assert editor._annotations == []
+        assert editor._dirty is True
+        assert len(editor._undo_stack) == 1
