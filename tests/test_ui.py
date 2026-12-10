@@ -744,7 +744,8 @@ class TestLauncherWindow:
         launcher.input.focus_force()
         launcher.input.event_generate("<Tab>")
         _pump(app.root)
-        assert app.root.focus_get() is not launcher.input
+        focused_widget = app.root.focus_get()
+        assert focused_widget is not None and str(focused_widget) != str(launcher.input)
         link.focus_force()
         _pump(app.root)
         link.event_generate("<Return>")
