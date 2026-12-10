@@ -400,6 +400,6 @@ Las correcciones P0 de accesibilidad, foco y feedback pueden adelantarse cuando 
 |---|---|---|
 | 0 — Línea base | Parcial: inventario y guiones estáticos completados; validación de escritorio pendiente | `docs/ux_baseline.md` |
 | 1 — Sistema de diseño | Fundamentos iniciales e integración de acciones principales del editor; migración transversal y validación visual pendientes | `DESIGN_TOKENS`, `create_action_button()` con variantes válidas, barra superior de `capture/editor_toolbar.py` migrada y pruebas de contrato/uso |
-| 2 — Asistente de escritura | En curso: contexto de aplicación y efecto de aplicación visibles en la ventana de resultado; flujo completo y demás criterios pendientes | `result_context_message()`, traducciones ES/EN y pruebas en `tests/test_ui.py` |
+| 2 — Asistente de escritura | En curso: contexto de aplicación y efecto de aplicación visibles; vistas Original/Cambios condicionadas a que exista texto de origen, incluso al navegar por el historial; flujo completo y demás criterios pendientes | `result_context_message()`, pestañas de comparación sincronizadas con el texto de origen, traducciones ES/EN y pruebas en `tests/test_ui.py` |
 
 No marcar una fase como terminada hasta completar sus criterios de salida. La inspección estática y los tests automatizados no sustituyen la validación visual manual en las plataformas objetivo.
