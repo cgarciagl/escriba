@@ -158,7 +158,12 @@ class AiTabMixin:
             return
         self.model_cb["values"] = models
         if self.model_var.get() not in models:
-            self.model_var.set(models[0] if models else GEMINI_DEFAULT_MODEL)
+            previous = self._settings_tracking_suspended
+            self._settings_tracking_suspended = True
+            try:
+                self.model_var.set(models[0] if models else GEMINI_DEFAULT_MODEL)
+            finally:
+                self._settings_tracking_suspended = previous
 
     # ── Modelos del proveedor alternativo ───────────────────
     def _refresh_alt_models(self):
@@ -185,7 +190,12 @@ class AiTabMixin:
             return
         self.alt_model_cb["values"] = models
         if self.alt_model_var.get() not in models:
-            self.alt_model_var.set(models[0])
+            previous = self._settings_tracking_suspended
+            self._settings_tracking_suspended = True
+            try:
+                self.alt_model_var.set(models[0])
+            finally:
+                self._settings_tracking_suspended = previous
         self._status(tr("config.alt_models_ok", count=len(models)), _FM_ACCENT_TEXT)
 
     # ── Guardar (pestaña IA) ────────────────────────────────
