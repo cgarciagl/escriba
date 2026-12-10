@@ -1338,3 +1338,32 @@ def test_paste_to_origin_reports_success_and_restores_clipboard(monkeypatch):
 
     assert result_module._paste_to_origin(app, 123, "resultado") is True
     assert copied == ["resultado", "clipboard previo"]
+
+
+def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_root):
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    _pump(tk_root)
+
+    row = editor._tool_buttons["select"]["row"]
+    assert str(row.cget("takefocus")).lower() in ("1", "true")
+    row.focus_force()
+    _pump(tk_root)
+    row.event_generate("<Return>")
+    _pump(tk_root)
+    assert editor._tool == "select"
+
+    color_control = editor._color_buttons[next(iter(editor._color_buttons))]
+    assert str(color_control.cget("takefocus")).lower() in ("1", "true")
+
+    editor._dirty = True
+    editor._refresh_canvas()
+    assert "Modificado" in editor._status_var.get()
+
+    editor._dirty = False
+    editor._close()
+    _pump(tk_root)
