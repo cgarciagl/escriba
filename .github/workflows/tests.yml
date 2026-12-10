@@ -39,10 +39,20 @@ jobs:
         shell: bash
 
   build-macos:
-    # Comprueba que la .app se genera (sin firmar). Se publica como artefacto.
+    # Comprueba que la .app se genera (sin firmar) para Apple Silicon e Intel. Se publica como artefacto.
     timeout-minutes: 20
     needs: test
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: Escriba-macos
+            zip: Escriba-macos.zip
+          - os: macos-15-intel
+            artifact: Escriba-macos-intel
+            zip: Escriba-macos-intel.zip
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -70,11 +80,11 @@ jobs:
             done
             exit 1
           fi
-      - run: ditto -c -k --keepParent dist/Escriba.app Escriba-macos.zip
+      - run: ditto -c -k --keepParent dist/Escriba.app ${{ matrix.zip }}
       - uses: actions/upload-artifact@v7
         with:
-          name: Escriba-macos
-          path: Escriba-macos.zip
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.zip }}
 
   build-windows:
     # Compila Escriba.exe, comprueba que arranca y lo publica como artefacto.
@@ -179,6 +189,10 @@ jobs:
           path: release-assets/macos
       - uses: actions/download-artifact@v8
         with:
+          name: Escriba-macos-intel
+          path: release-assets/macos-intel
+      - uses: actions/download-artifact@v8
+        with:
           name: Escriba-linux
           path: release-assets/linux
       - name: Publicar Release en GitHub
@@ -193,6 +207,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             release-assets/windows/Escriba.exe \
             release-assets/macos/Escriba-macos.zip \
+            release-assets/macos-intel/Escriba-macos-intel.zip \
             release-assets/linux/Escriba-linux.tar.gz \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Escriba ${GITHUB_REF_NAME}" \
@@ -203,7 +218,7 @@ jobs:
         run: |
           # El actualizador solo instala automáticamente si el asset trae `digest: sha256:...`.
           # Si GitHub no lo publica, los usuarios tendrían que descargar a mano: avisar aquí.
-          for asset in Escriba.exe Escriba-macos.zip Escriba-linux.tar.gz; do
+          for asset in Escriba.exe Escriba-macos.zip Escriba-macos-intel.zip Escriba-linux.tar.gz; do
             digest=$(gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets \
               --jq ".assets[] | select(.name == \"${asset}\") | .digest // \"\"")
             if ! echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then

@@ -23,6 +23,11 @@ def test_classify_asset_escriba_and_common_formats():
         "platform": "macos",
         "format": "macOS (.zip)",
     }
+    assert collect_stats.classify_asset("Escriba-macos-intel.zip") == {
+        "kind": "binary",
+        "platform": "macos",
+        "format": "macOS (.zip)",
+    }
     assert collect_stats.classify_asset("Escriba-linux.tar.gz") == {
         "kind": "binary",
         "platform": "linux",

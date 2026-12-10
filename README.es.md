@@ -293,7 +293,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 Descarga la última versión desde [GitHub Releases](https://github.com/cgarciagl/escriba/releases/latest):
 
 * **Windows:** `Escriba.exe` (ejecutable autónomo sin consola ni instalación previa de Python).
-* **macOS:** `Escriba-macos.zip` (contiene `Escriba.app` para barra de menús).
+* **macOS:** `Escriba-macos.zip` (Apple Silicon) o `Escriba-macos-intel.zip` (Intel); contiene `Escriba.app` para barra de menús.
 * **Linux (X11):** `Escriba-linux.tar.gz` (extrae con `tar -xzf Escriba-linux.tar.gz && ./Escriba`; requiere `xclip` y `xdotool`).
 
 ### Opción 2: Desde código fuente

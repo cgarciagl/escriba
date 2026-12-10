@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import platform as _platform
 import re
 import shlex
 import shutil
@@ -70,12 +71,18 @@ def is_newer_version(remote_tag: str, current_version: str = APP_VERSION) -> boo
     return remote > local
 
 
-def platform_asset_name(platform: str | None = None) -> str:
+def platform_asset_name(
+    platform: str | None = None,
+    machine: str | None = None,
+) -> str:
     """Nombre esperado del artefacto en GitHub Releases para la plataforma actual."""
     plat = platform or sys.platform
     if plat == "win32":
         return "Escriba.exe"
     if plat == "darwin":
+        arch = machine if machine is not None else (_platform.machine() if platform is None else "")
+        if arch.lower() in ("x86_64", "amd64", "i386"):
+            return "Escriba-macos-intel.zip"
         return "Escriba-macos.zip"
     return "Escriba-linux.tar.gz"
 

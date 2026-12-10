@@ -44,7 +44,16 @@ class TestPlatformAssetName:
     def test_assets_by_platform(self):
         assert platform_asset_name("win32") == "Escriba.exe"
         assert platform_asset_name("darwin") == "Escriba-macos.zip"
+        assert platform_asset_name("darwin", "arm64") == "Escriba-macos.zip"
+        assert platform_asset_name("darwin", "x86_64") == "Escriba-macos-intel.zip"
         assert platform_asset_name("linux") == "Escriba-linux.tar.gz"
+
+    def test_darwin_autodetects_machine(self, monkeypatch):
+        monkeypatch.setattr(updater.sys, "platform", "darwin")
+        monkeypatch.setattr(updater._platform, "machine", lambda: "x86_64")
+        assert platform_asset_name() == "Escriba-macos-intel.zip"
+        monkeypatch.setattr(updater._platform, "machine", lambda: "arm64")
+        assert platform_asset_name() == "Escriba-macos.zip"
 
 
 class TestShouldAutoCheck:

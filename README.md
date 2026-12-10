@@ -294,7 +294,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 Download the latest release from [GitHub Releases](https://github.com/cgarciagl/escriba/releases/latest):
 
 * **Windows:** `Escriba.exe` (standalone executable, no console window or Python installation required).
-* **macOS:** `Escriba-macos.zip` (contains `Escriba.app` for the menu bar).
+* **macOS:** `Escriba-macos.zip` (Apple Silicon) or `Escriba-macos-intel.zip` (Intel); contains `Escriba.app` for the menu bar.
 * **Linux (X11):** `Escriba-linux.tar.gz` (extract with `tar -xzf Escriba-linux.tar.gz && ./Escriba`; requires `xclip` and `xdotool`).
 
 ### Option 2: From source
