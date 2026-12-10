@@ -13,6 +13,7 @@ import ttkbootstrap as tb
 from ttkbootstrap.constants import *
 
 import os
+from types import MappingProxyType
 from escriba.core.config import tr
 from escriba.core.constants import APP_NAME, APP_VERSION, BASE_DIR, GITHUB_REPO, RESOURCE_DIR
 from escriba.plataforma import IS_LINUX, IS_MAC, active_hotkey_label, clamp_to_area, monitor_workarea
@@ -52,6 +53,95 @@ _STYLE_COLORS = {
     "danger": _FM_DANGER,
     "success": _FM_SUCCESS,
 }
+
+
+# ─────────────────────────────────────────────────────────────
+# Sistema de diseño: tokens semánticos y escalas
+# ─────────────────────────────────────────────────────────────
+# Los nombres semánticos son la API nueva. Los alias _FM_* se mantienen
+# para no romper los módulos que todavía están migrando gradualmente.
+DESIGN_TOKENS = MappingProxyType({
+    "color": MappingProxyType({
+        "background": _FM_BG,
+        "surface": _FM_CARD,
+        "surface_hover": _FM_HOVER,
+        "surface_deep": _FM_BADGE,
+        "text": _FM_TEXT,
+        "text_muted": _FM_MUTED,
+        "text_disabled": _FM_DISABLED,
+        "border": _FM_BORDER,
+        "separator": _FM_SEP,
+        "accent": _FM_ACCENT,
+        "accent_hover": _FM_ACCENT_HOVER,
+        "accent_pressed": _FM_ACCENT_PRESSED,
+        "accent_text": _FM_ACCENT_FG,
+        "accent_link": _FM_ACCENT_TEXT,
+        "success": _FM_SUCCESS,
+        "warning": _FM_WARNING,
+        "danger": _FM_DANGER,
+        "info": _FM_INFO,
+        "disabled_surface": _FM_DISABLED_BG,
+    }),
+    "spacing": MappingProxyType({
+        "none": 0, "xxs": 2, "xs": 4, "sm": 6, "md": 8,
+        "lg": 12, "xl": 16, "2xl": 20, "3xl": 24, "4xl": 32,
+    }),
+    "typography": MappingProxyType({
+        "caption": 8, "body": 9, "body_large": 10,
+        "section": 11, "title": 14, "display": 16,
+    }),
+    "control": MappingProxyType({
+        "compact_height": 28, "default_height": 34, "large_height": 40,
+        "border_width": 1, "focus_border_width": 2,
+    }),
+})
+
+
+def design_token(group: str, name: str):
+    """Obtiene un token semántico; KeyError señala nombres inválidos."""
+    return DESIGN_TOKENS[group][name]
+
+
+def create_action_button(
+    parent,
+    text: str,
+    command,
+    variant: str = "secondary",
+    **kwargs,
+):
+    """Crea un botón ttk con estilo compartido y foco de teclado habilitado."""
+    styles = {
+        "primary": "Escriba.Primary.TButton",
+        "secondary": "Escriba.TButton",
+    }
+    try:
+        style = styles[variant]
+    except KeyError as exc:
+        raise ValueError(f"Variante de botón no soportada: {variant}") from exc
+    kwargs.setdefault("takefocus", True)
+    return tb.Button(parent, text=text, command=command, style=style, **kwargs)
+
+
+def create_section_label(parent, text: str, **kwargs):
+    """Crea una etiqueta de sección con la jerarquía tipográfica común."""
+    kwargs.setdefault("takefocus", False)
+    return tb.Label(parent, text=text, style="Escriba.Section.TLabel", **kwargs)
+
+
+def create_status_label(parent, text: str, state: str = "info", **kwargs):
+    """Crea una etiqueta de estado semántica (info/success/warning/danger)."""
+    styles = {
+        "info": "Escriba.Status.Info.TLabel",
+        "success": "Escriba.Status.Success.TLabel",
+        "warning": "Escriba.Status.Warning.TLabel",
+        "danger": "Escriba.Status.Danger.TLabel",
+    }
+    try:
+        style = styles[state]
+    except KeyError as exc:
+        raise ValueError(f"Estado de interfaz no soportado: {state}") from exc
+    kwargs.setdefault("takefocus", False)
+    return tb.Label(parent, text=text, style=style, **kwargs)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -495,8 +585,6 @@ class UpdateDialog:
 # ─────────────────────────────────────────────────────────────
 # Estilos ttk con la paleta "Forja" (PyroStudio)
 # ─────────────────────────────────────────────────────────────
-_FM_DISABLED = "#6b7280"
-
 _FORJA_THEME_COLORS = {
     "primary": _FM_ACCENT,
     "secondary": _FM_BORDER,
@@ -541,6 +629,24 @@ def configure_styles(root):
               background=[("disabled", _FM_BG), ("pressed", _FM_HOVER), ("active", _FM_HOVER)],
               foreground=[("disabled", _FM_DISABLED)],
               bordercolor=[("disabled", _FM_SEP), ("active", _FM_ACCENT), ("focus", _FM_ACCENT)])
+
+    # Acciones primarias y jerarquía tipográfica común
+    style.configure("Escriba.Primary.TButton", background=_FM_ACCENT, foreground=_FM_ACCENT_FG,
+                    focuscolor=_FM_ACCENT, padding=(12, 6), font=(UI_FONT, 9, "bold"),
+                    bordercolor=_FM_ACCENT, darkcolor=_FM_ACCENT, lightcolor=_FM_ACCENT, relief="flat")
+    style.map("Escriba.Primary.TButton",
+              background=[("disabled", _FM_BG), ("pressed", _FM_ACCENT_PRESSED),
+                          ("active", _FM_ACCENT_HOVER)],
+              foreground=[("disabled", _FM_DISABLED)],
+              bordercolor=[("disabled", _FM_SEP), ("focus", _FM_ACCENT_FG)])
+
+    style.configure("Escriba.Section.TLabel", background=_FM_BG, foreground=_FM_TEXT,
+                    font=(UI_FONT, 11, "bold"), padding=(0, 2))
+
+    for state_name, state_color in _STYLE_COLORS.items():
+        style.configure(f"Escriba.Status.{state_name.title()}.TLabel",
+                        background=_FM_CARD, foreground=state_color,
+                        font=(UI_FONT, 9), padding=(6, 3))
 
     # Selector segmentado (Resultado / Original)
     style.configure("Escriba.Toolbutton", background=_FM_CARD, foreground=_FM_MUTED,
