@@ -99,7 +99,8 @@ class EditorToolbarMixin:
         """Crea un botón plano con icono vectorial PIL y hover suave."""
         frame = tk.Frame(
             parent, bg=_FM_CARD, padx=9, pady=5, cursor="hand2",
-            highlightthickness=1, highlightbackground=_FM_CARD,
+            takefocus=True, highlightthickness=1, highlightbackground=_FM_CARD,
+            highlightcolor=_FM_ACCENT,
         )
         ico = tk.Label(
             frame, image=self._icon(icon_name, _FM_MUTED, icon_size),
@@ -142,6 +143,17 @@ class EditorToolbarMixin:
             w.bind("<Enter>", _on_enter)
             w.bind("<Leave>", _on_leave)
             w.bind("<Button-1>", _on_click)
+
+        def _activate(_event=None):
+            if info["enabled"]:
+                command()
+            return "break"
+
+        frame.bind("<Return>", _activate)
+        frame.bind("<KP_Enter>", _activate)
+        frame.bind("<space>", _activate)
+        frame.bind("<FocusIn>", lambda _e: _set_bg(_FM_HOVER, _FM_ACCENT, _FM_TEXT, _FM_TEXT))
+        frame.bind("<FocusOut>", lambda _e: _set_bg(_FM_CARD, _FM_CARD, _FM_MUTED, _FM_TEXT))
         return info
 
     def _set_flat_action_enabled(self, info: dict, enabled: bool):
@@ -391,7 +403,11 @@ class EditorToolbarMixin:
 
             for tool_id in tool_ids:
                 label_key, shortcut = _TOOL_BY_ID[tool_id]
-                row = tk.Frame(left_panel, bg=_FM_CARD, padx=6, pady=5, cursor="hand2")
+                row = tk.Frame(
+                    left_panel, bg=_FM_CARD, padx=6, pady=5, cursor="hand2",
+                    takefocus=True, highlightthickness=1,
+                    highlightbackground=_FM_CARD, highlightcolor=_FM_ACCENT,
+                )
                 row.pack(fill=X, pady=1)
 
                 ico_box = tk.Frame(
@@ -430,6 +446,22 @@ class EditorToolbarMixin:
                     widget.bind("<Button-1>", lambda _e, t=tool_id: self._select_tool(t))
                     widget.bind("<Enter>", lambda _e, t=tool_id: self._on_tool_hover(t, True))
                     widget.bind("<Leave>", lambda _e, t=tool_id: self._on_tool_hover(t, False))
+
+                def _activate_tool(_event=None, selected=tool_id):
+                    self._select_tool(selected)
+                    return "break"
+
+                row.bind("<Return>", _activate_tool)
+                row.bind("<KP_Enter>", _activate_tool)
+                row.bind("<space>", _activate_tool)
+                row.bind(
+                    "<FocusIn>",
+                    lambda _e, selected=tool_id: self._on_tool_focus(selected, True),
+                )
+                row.bind(
+                    "<FocusOut>",
+                    lambda _e, selected=tool_id: self._on_tool_focus(selected, False),
+                )
 
         self._update_tool_buttons()
         self._update_history_buttons()
@@ -495,6 +527,17 @@ class EditorToolbarMixin:
             return
         self._select_tool(tool_id)
 
+    def _on_tool_focus(self, tool_id: str, focused: bool):
+        parts = self._tool_buttons.get(tool_id)
+        if not parts:
+            return
+        parts["focused"] = focused
+        parts["row"].configure(
+            highlightbackground=_FM_ACCENT if focused else (
+                _FM_ACCENT if tool_id == self._tool else _FM_CARD
+            )
+        )
+
     def _on_tool_hover(self, tool_id: str, entering: bool):
         if entering:
             self._hovered_tool = tool_id
@@ -530,7 +573,10 @@ class EditorToolbarMixin:
             cap_bg = _FM_BADGE
             cap_fg = _FM_MUTED
 
-        parts["row"].configure(bg=row_bg)
+        parts["row"].configure(
+            bg=row_bg,
+            highlightbackground=_FM_ACCENT if active or parts.get("focused") else _FM_CARD,
+        )
         parts["ico_box"].configure(bg=row_bg)
         parts["ico_lbl"].configure(bg=row_bg, image=self._icon(tool_id, ico_col, 15))
         parts["text_lbl"].configure(bg=row_bg, fg=txt_fg, font=(UI_FONT, 9, txt_weight))
