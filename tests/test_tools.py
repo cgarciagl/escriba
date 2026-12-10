@@ -263,6 +263,14 @@ class TestSnippetsAndNotes:
 # Consultas nuevas del lanzador
 # ─────────────────────────────────────────────────────────────
 class TestLauncherTools:
+    def test_help_catalog_is_available_in_both_languages_and_filterable(self):
+        all_items = parse_launcher_tools_query("help")
+        assert len(all_items) >= 10
+        assert all(item["kind"] == "help" for item in all_items)
+        assert any(item["name"] == "cmd / >" for item in all_items)
+        assert [item["name"] for item in parse_launcher_tools_query("ayuda cmd")] == ["cmd / >"]
+        assert parse_launcher_tools_query("help inexistente") == []
+
     def test_snippet_listing_and_filter(self):
         snips = [{"name": "firma", "text": "Saludos"}, {"name": "dir", "text": "Calle firme"}]
         all_items = parse_launcher_tools_query(";", snippets=snips)
