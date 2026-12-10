@@ -434,7 +434,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         is_util = kind in ("util", "util_json")
         is_web = kind == "web"
         is_folder = kind == "folder"
-        is_cb = kind in ("cb", "cb_empty", "snippet", "snippet_new", "note", "history", "noop")
+        is_cb = kind in ("cb", "cb_empty", "snippet", "snippet_new", "note", "history", "noop", "help")
         is_ai = kind in ("ai_ask", "ai_cmd", "ai_clip", "ai_tr", "ai_action", "ai_def", "ai_syn", "ai_sum")
         is_mono = is_calc or kind == "util"
         icon = item.get("icon") or "▸"
@@ -487,6 +487,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             "note": tr("launcher.badge_note"),
             "history": tr("launcher.badge_history"),
             "noop": "·",
+            "help": tr("launcher.badge_help"),
         }
         badge_text = badge_map.get(kind, tr("launcher.badge_app"))
         badge = tk.Label(
@@ -650,6 +651,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         "ai_syn": "_exec_ai_query",
         "ai_sum": "_exec_ai_summarize_url",
         "noop": "_exec_noop",
+        "help": "_exec_noop",
         "snippet": "_exec_snippet",
         "snippet_new": "_exec_snippet_new",
         "note": "_exec_note",
