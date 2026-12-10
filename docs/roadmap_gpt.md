@@ -390,3 +390,15 @@ Al implementar con un agente de código:
 
 **Orden recomendado de ejecución:** Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5 → Fase 6.  
 Las correcciones P0 de accesibilidad, foco y feedback pueden adelantarse cuando se identifique un defecto concreto.
+
+
+---
+
+## Seguimiento de implementación — 10 de diciembre de 2026
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| 0 — Línea base | Parcial: inventario y guiones estáticos completados; validación de escritorio pendiente | `docs/ux_baseline.md` |
+| 1 — Sistema de diseño | Fundamentos iniciales implementados; integración transversal y validación visual pendientes | `DESIGN_TOKENS`, helpers y estilos en `src/escriba/ui/common.py`; pruebas de contrato |
+
+No marcar una fase como terminada hasta completar sus criterios de salida. La inspección estática y los tests automatizados no sustituyen la validación visual manual en las plataformas objetivo.
