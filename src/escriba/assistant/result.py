@@ -78,6 +78,13 @@ def _used_model(provider: str, custom_model: str = "") -> str:
     return ConfigManager.get("model") or ConfigManager.get_model()
 
 
+def result_context_message(selected_text: str, app_name: str = "") -> str:
+    """Describe el destino y el efecto de aplicar el resultado."""
+    destination = app_name.strip() or tr("result.original_app")
+    key = "result.context_replace" if (selected_text or "").strip() else "result.context_insert"
+    return tr(key, app=destination)
+
+
 def _word_count_text(original: str, result: str, elapsed_s: float | None = None) -> str:
     res_words = len((result or "").split())
     if (original or "").strip():
@@ -430,6 +437,19 @@ class ResultWindow:
             font=(UI_FONT, 8, "bold"), bg=_FM_ACCENT, fg=_FM_ACCENT_FG, padx=7, pady=3,
         )
         self._badge.pack()
+
+        # Indica el destino y el efecto antes de aplicar el resultado.
+        if prev_hwnd:
+            origin_app = get_foreground_app_name(prev_hwnd)
+            context = tk.Label(
+                frame,
+                text=result_context_message(selected_text, origin_app),
+                font=(UI_FONT, 8),
+                bg=_FM_BG,
+                fg=_FM_MUTED,
+                anchor=W,
+            )
+            context.pack(fill=X, pady=(0, 7))
 
         # ── Selector Resultado / Original / Cambios + Historial + Detener ──
         bar = tk.Frame(frame, bg=_FM_BG)
