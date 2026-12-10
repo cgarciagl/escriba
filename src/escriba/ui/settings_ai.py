@@ -94,6 +94,11 @@ class AiTabMixin:
             command=self._refresh_models,
         )
         self.refresh_btn.pack(side=LEFT, ipady=1)
+        self.test_gemini_btn = tb.Button(
+            model_row, text=tr("config.test_connection"), style="Card.Escriba.TButton",
+            command=lambda: self._test_ai_connection("gemini"),
+        )
+        self.test_gemini_btn.pack(side=LEFT, padx=(6, 0), ipady=1)
 
         # Tarjeta: Proveedor alternativo (OpenAI-compatible)
         alt_card = self._card(tab, tr("config.ai_alt_card"), subtitle=tr("config.alt_hint"), pady=(0, 0))
@@ -121,6 +126,11 @@ class AiTabMixin:
             command=self._refresh_alt_models,
         )
         self.alt_refresh_btn.pack(side=LEFT, ipady=1)
+        self.test_alt_btn = tb.Button(
+            alt_row, text=tr("config.test_connection"), style="Card.Escriba.TButton",
+            command=lambda: self._test_ai_connection("openai"),
+        )
+        self.test_alt_btn.pack(side=LEFT, padx=(6, 0), ipady=1)
 
     # ── Modelos de Gemini ───────────────────────────────────
     def _async_fetch_models(self):
@@ -232,3 +242,52 @@ class AiTabMixin:
         ConfigManager.set("openai_model", self.alt_model_var.get().strip())
         ConfigManager.set("fallback_enabled", bool(self.fallback_var.get()))
         return True
+
+    # ── Prueba explícita de conexión y generación ──────────
+    def _test_ai_connection(self, provider: str):
+        """Prueba el proveedor seleccionado usando los valores visibles, aunque no estén guardados."""
+        if provider == "gemini":
+            api_key = self.api_key_var.get().strip()
+            model = self.model_var.get().strip()
+            if not api_key:
+                self._status(tr("config.test_missing_gemini_key"), _WARN)
+                return
+            if not model:
+                self._status(tr("config.test_missing_model"), _WARN)
+                return
+            button = self.test_gemini_btn
+            self._status(tr("config.test_running", provider="Gemini"))
+            worker = lambda: GeminiClient.test_connection(api_key, model)
+        else:
+            base = self.alt_url_var.get().strip()
+            model = self.alt_model_var.get().strip()
+            api_key = self.alt_key_var.get().strip()
+            if not base or not model:
+                self._status(tr("config.need_alt_fields"), _WARN)
+                return
+            button = self.test_alt_btn
+            self._status(tr("config.test_running", provider=tr("config.openai_compatible")))
+            worker = lambda: OpenAICompatibleClient.test_connection(base, model, api_key)
+
+        button.configure(state="disabled")
+
+        def task():
+            try:
+                worker()
+                error = None
+            except Exception as exc:
+                error = str(exc)
+            self.app.schedule(self._on_ai_connection_tested, provider, error)
+
+        threading.Thread(target=task, daemon=True).start()
+
+    def _on_ai_connection_tested(self, provider: str, error: str | None):
+        if not self._alive():
+            return
+        button = self.test_gemini_btn if provider == "gemini" else self.test_alt_btn
+        button.configure(state="normal")
+        if error:
+            self._status(tr("config.test_failed", error=error), _WARN)
+        else:
+            label = "Gemini" if provider == "gemini" else tr("config.openai_compatible")
+            self._status(tr("config.test_success", provider=label), _FM_ACCENT_TEXT)
