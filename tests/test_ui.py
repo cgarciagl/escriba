@@ -1410,3 +1410,30 @@ def test_capture_editor_controls_have_bilingual_contextual_tooltips(app, tk_root
 
     editor._close()
     _pump(tk_root)
+
+def test_capture_editor_property_bar_uses_two_accessible_rows(app, tk_root):
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    editor.window.geometry("820x540")
+    _pump(tk_root)
+
+    color_row = editor._prop_color_row
+    options_row = editor._prop_options_row
+    assert color_row.winfo_ismapped()
+    assert options_row.winfo_ismapped()
+    assert color_row.winfo_rooty() + color_row.winfo_height() <= options_row.winfo_rooty()
+
+    for control in (*editor._color_buttons.values(), editor._custom_color_btn):
+        assert control.winfo_ismapped()
+        assert str(control.cget("takefocus")).lower() in ("1", "true")
+    for item in editor._stroke_buttons.values():
+        control = item["widget"]
+        assert control.winfo_ismapped()
+        assert str(control.cget("takefocus")).lower() in ("1", "true")
+
+    editor._close()
+    _pump(tk_root)
