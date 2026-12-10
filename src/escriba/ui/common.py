@@ -113,16 +113,16 @@ def create_action_button(
     **kwargs,
 ):
     """Crea un botón ttk con estilo compartido y foco de teclado habilitado."""
-    styles = {
-        "primary": "Escriba.Primary.TButton",
-        "secondary": "Escriba.TButton",
-    }
-    try:
-        style = styles[variant]
-    except KeyError as exc:
-        raise ValueError(f"Variante de botón no soportada: {variant}") from exc
+    if variant not in ("primary", "secondary"):
+        raise ValueError(f"Variante de botón no soportada: {variant}")
     kwargs.setdefault("takefocus", True)
-    return tb.Button(parent, text=text, command=command, style=style, **kwargs)
+    if variant == "primary":
+        # ttkbootstrap ya proporciona el estilo warning; no dependemos de un
+        # estilo Escriba.Primary.TButton que no está registrado globalmente.
+        kwargs.setdefault("bootstyle", "warning")
+    else:
+        kwargs.setdefault("style", "Escriba.TButton")
+    return tb.Button(parent, text=text, command=command, **kwargs)
 
 
 def create_section_label(parent, text: str, **kwargs):
