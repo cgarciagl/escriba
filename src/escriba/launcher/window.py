@@ -77,6 +77,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         self._cache_path = cache_path
         self._apps_cache, self._apps_loaded_at = load_launcher_cache(cache_path)
         self._indexing: bool = False
+        self._index_error: str | None = None
         self._items: list[dict] = []
         self._rows: list[list[tk.Widget]] = []
         self._sel: int = 0
@@ -122,29 +123,48 @@ class LauncherWindow(LauncherInlineAIMixin):
         if not force and self._cache_is_fresh():
             return
         self._indexing = True
+        self._index_error = None
+        if self.window and self.window.winfo_exists():
+            self._update_count_badge()
+            self._render()
 
         def task():
+            error = None
             try:
                 apps = discover_installed_apps()
-                save_launcher_cache(apps, self._cache_path)
             except Exception:
                 apps = list(self._apps_cache)
+                error = "discovery"
 
-            def finish():
-                self._apps_cache = apps
-                self._apps_loaded_at = time.time()
-                self._indexing = False
-                if self.window and self.window.winfo_exists():
-                    self._update_count_badge()
-                    self._refresh_results()
-                if notify:
-                    self.app.tooltip.show(
-                        tr("launcher.refreshed", count=len(self._all_apps())), "success", 2500
-                    )
+            if error is None:
+                try:
+                    save_launcher_cache(apps, self._cache_path)
+                except Exception:
+                    # El índice en memoria sigue siendo válido aunque no pueda persistirse.
+                    pass
 
-            self.app.schedule(finish)
+            self.app.schedule(lambda: self._finish_app_indexing(apps, error, notify))
 
         threading.Thread(target=task, daemon=True).start()
+
+    def _finish_app_indexing(self, apps: list[dict], error: str | None, notify: bool):
+        """Aplica en el hilo de Tk el resultado del indexado y actualiza su estado visible."""
+        self._indexing = False
+        self._index_error = error
+        if error is None:
+            self._apps_cache = apps
+            self._apps_loaded_at = time.time()
+        if self.window and self.window.winfo_exists():
+            self._update_count_badge()
+            self._refresh_results()
+        if notify and error is None:
+            self.app.tooltip.show(
+                tr("launcher.refreshed", count=len(self._all_apps())), "success", 2500
+            )
+
+    def _retry_app_indexing(self):
+        """Reintenta el descubrimiento tras un fallo, ignorando el caché caducado."""
+        self.preload_apps(force=True)
 
     def toggle(self):
         """Alterna la visibilidad del lanzador (igual que Ueli / Spotlight)."""
@@ -421,6 +441,23 @@ class LauncherWindow(LauncherInlineAIMixin):
         for child in self._inner_list.winfo_children():
             child.destroy()
         self._rows = []
+
+        if self._indexing:
+            tk.Label(
+                self._inner_list, text=tr("launcher.indexing_status"),
+                font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED, pady=4,
+            ).pack(anchor=W, padx=8)
+        elif self._index_error:
+            status = tk.Frame(self._inner_list, bg=_FM_BG)
+            status.pack(fill=X, padx=6, pady=(3, 5))
+            tk.Label(
+                status, text=tr("launcher.index_error"),
+                font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_DANGER,
+            ).pack(side=LEFT, padx=(0, 8))
+            tb.Button(
+                status, text=tr("launcher.retry"), style="Escriba.TButton",
+                command=self._retry_app_indexing,
+            ).pack(side=LEFT)
 
         if not self._items:
             tk.Label(
