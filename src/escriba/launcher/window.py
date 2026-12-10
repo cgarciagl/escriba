@@ -36,6 +36,7 @@ from escriba.launcher.core import (
     save_snippet,
     filter_launcher_items,
     get_system_commands,
+    launcher_empty_suggestions,
     load_custom_launcher_apps,
     load_favorite_folders,
     load_launcher_cache,
@@ -377,6 +378,18 @@ class LauncherWindow(LauncherInlineAIMixin):
             self._dismiss_inline()
             self._refresh_results()
 
+    def _apply_query_suggestion(self, query: str):
+        """Carga una sugerencia en el campo de búsqueda sin cerrar el lanzador."""
+        if not self.window or not self.window.winfo_exists():
+            return
+        self.search_var.set(query)
+        self._placeholder.place_forget()
+        self._query = query
+        self._cancel_confirm()
+        self._dismiss_inline()
+        self._refresh_results()
+        self.input.focus_set()
+
     def _refresh_results(self):
         usage = ConfigManager.get("launcher_usage", {}) or {}
         cb_hist = getattr(self.app, "clipboard_history", None)
@@ -401,8 +414,23 @@ class LauncherWindow(LauncherInlineAIMixin):
             tk.Label(
                 self._inner_list,
                 text=tr("launcher.empty", query=_truncate(self._query, 32)),
-                font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED, pady=12,
+                font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_MUTED, pady=10,
             ).pack(anchor=W, padx=6)
+            tk.Label(
+                self._inner_list,
+                text=tr("launcher.empty_hint"),
+                font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED,
+            ).pack(anchor=W, padx=6, pady=(0, 5))
+            for suggestion in launcher_empty_suggestions(self._query):
+                link = tk.Label(
+                    self._inner_list, text=f"↳  {suggestion}",
+                    font=(UI_FONT, 9), bg=_FM_BG, fg=_FM_ACCENT_TEXT,
+                    cursor="hand2", padx=6, pady=3, anchor=W,
+                )
+                link.pack(anchor=W, fill=X)
+                link.bind("<Button-1>", lambda e, value=suggestion: self._apply_query_suggestion(value))
+                link.bind("<Enter>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT))
+                link.bind("<Leave>", lambda e, widget=link: widget.configure(fg=_FM_ACCENT_TEXT))
             self.window.update_idletasks()
             self._sync_scroll_region()
             return
