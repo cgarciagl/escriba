@@ -333,6 +333,44 @@ class TestLauncherTools:
         items = filter_launcher_items([], get_system_commands(), ";", snippets=[{"name": "a", "text": "b"}])
         assert items[0]["kind"] == "snippet"
 
+    def test_launcher_result_presentation_covers_supported_result_types(self):
+        from escriba.launcher.search import launcher_result_presentation
+
+        expected_badges = {
+            "app": "launcher.badge_app",
+            "custom": "launcher.badge_custom",
+            "system": "launcher.badge_system",
+            "calc": "launcher.badge_calc",
+            "util": "launcher.badge_util",
+            "util_json": "launcher.badge_util",
+            "web": "launcher.badge_web",
+            "folder": "launcher.badge_folder",
+            "cb": "launcher.badge_cb",
+            "cb_empty": "launcher.badge_cb",
+            "snippet": "launcher.badge_snippet",
+            "snippet_new": "launcher.badge_snippet",
+            "note": "launcher.badge_note",
+            "history": "launcher.badge_history",
+            "help": "launcher.badge_help",
+            "ai_ask": "launcher.badge_ai",
+            "ai_cmd": "launcher.badge_cmd",
+            "ai_clip": "launcher.badge_ai",
+            "ai_tr": "launcher.badge_tr",
+            "ai_action": "launcher.badge_action",
+            "ai_def": "launcher.badge_ai",
+            "ai_syn": "launcher.badge_ai",
+            "ai_sum": "launcher.badge_ai",
+        }
+        for kind, translation_key in expected_badges.items():
+            assert launcher_result_presentation(kind)["badge"] == tr(translation_key)
+
+        assert launcher_result_presentation("unknown") == launcher_result_presentation("app")
+        assert launcher_result_presentation("calc")["monospace"] is True
+        assert launcher_result_presentation("system")["emphasized"] is True
+        assert launcher_result_presentation("system")["accent"] is True
+        assert launcher_result_presentation("app")["accent"] is False
+
+
     def test_empty_state_suggestions_follow_query_context(self):
         assert launcher_empty_suggestions("cmd") == [
             tr("launcher.example.cmd_files"), tr("launcher.example.cmd_archive")
