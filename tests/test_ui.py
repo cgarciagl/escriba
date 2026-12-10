@@ -1110,3 +1110,21 @@ def test_shared_widget_helpers_validate_variants():
         create_action_button(None, "Acción", lambda: None, variant="tertiary")
     with pytest.raises(ValueError, match="Estado de interfaz"):
         create_status_label(None, "Estado", state="unknown")
+
+def test_shared_action_button_variants_are_usable(tk_root):
+    from escriba.ui.common import create_action_button
+
+    calls = []
+    primary = create_action_button(
+        tk_root, "Copiar", lambda: calls.append("copy"), variant="primary"
+    )
+    secondary = create_action_button(
+        tk_root, "Guardar", lambda: calls.append("save"), variant="secondary"
+    )
+
+    assert primary.cget("takefocus") is True
+    assert secondary.cget("takefocus") is True
+    primary.invoke()
+    secondary.invoke()
+    assert calls == ["copy", "save"]
+
