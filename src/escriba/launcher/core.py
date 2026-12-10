@@ -33,6 +33,7 @@ from escriba.launcher.search import (  # noqa: F401
     _is_subsequence,
     filter_launcher_items,
     get_system_commands,
+    launcher_empty_suggestions,
     score_launcher_item,
 )
 from escriba.launcher.storage import (  # noqa: F401
