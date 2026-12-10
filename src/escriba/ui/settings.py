@@ -193,6 +193,8 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         win.minsize(600, 480)
         self.window = win
         self._tab_scrollables = []
+        self._settings_dirty = False
+        self._settings_trace_tokens = []
 
         # Estilos sobre fondo base (_FM_BG) y sobre tarjetas (_FM_CARD)
         style = tb.Style()
@@ -285,6 +287,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         self._build_launcher_tab(self._tab(notebook, tr("config.tab_launcher")))
         self._build_capture_tab(self._tab(notebook, tr("config.tab_capture")))
         self._build_general_tab(self._tab(notebook, tr("config.tab_general")))
+        self._track_settings_changes()
 
         self.key_entry.focus_set()
         if welcome:
@@ -303,6 +306,25 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
             threading.Thread(target=self._async_fetch_models, daemon=True).start()
 
     # ── Estado ──────────────────────────────────────────────
+    def _track_settings_changes(self):
+        """Detecta cambios en las variables editables sin marcar la carga inicial como modificación."""
+        seen = set()
+        for value in self.__dict__.values():
+            if not isinstance(value, tk.Variable) or id(value) in seen:
+                continue
+            seen.add(id(value))
+            token = value.trace_add("write", self._mark_settings_dirty)
+            self._settings_trace_tokens.append((value, token))
+
+    def _mark_settings_dirty(self, *_args):
+        if not self._alive() or self._settings_dirty:
+            return
+        self._settings_dirty = True
+        self._status(tr("config.unsaved_changes"), _WARN)
+
+    def _clear_settings_dirty(self):
+        self._settings_dirty = False
+
     def _status(self, text: str, color: str = _FM_MUTED):
         self.status_var.set(text)
         self.status_lbl.configure(fg=color)
@@ -329,6 +351,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         if not self._save_general_settings():
             return
 
+        self._clear_settings_dirty()
         if note:
             self._status(tr("config.saved_warn") + note, _WARN)
             return  # se deja abierta para que el aviso se pueda leer
