@@ -271,6 +271,31 @@ class TestGeminiClient:
             assert models == GEMINI_FALLBACK_MODELS
 
 
+    def test_connection_uses_unsaved_credentials_and_model(self):
+        with patch("escriba.assistant.ai_clients.requests.post") as mock_post:
+            response = MagicMock()
+            response.raise_for_status.return_value = None
+            response.json.return_value = {
+                "candidates": [{"content": {"parts": [{"text": "OK"}]}}]
+            }
+            mock_post.return_value = response
+            assert GeminiClient.test_connection("new-key", "gemini-test") == "OK"
+            args, kwargs = mock_post.call_args
+            assert "gemini-test" in args[0]
+            assert kwargs["headers"]["x-goog-api-key"] == "new-key"
+            assert kwargs["json"]["generationConfig"]["temperature"] == 0
+
+    def test_connection_does_not_expose_http_response_body_or_api_key(self):
+        with patch("escriba.assistant.ai_clients.requests.post") as mock_post:
+            response = requests.Response()
+            response.status_code = 403
+            response._content = b'{"error":"secret-value"}'
+            mock_post.side_effect = requests.exceptions.HTTPError(response=response)
+            with pytest.raises(RuntimeError, match="Autenticación rechazada") as exc:
+                GeminiClient.test_connection("secret-value", "gemini-test")
+            assert "secret-value" not in str(exc.value)
+
+
 class TestIsRetryableError:
     def test_connection_and_timeout(self):
         is_ret, reason = is_retryable_error(requests.exceptions.ConnectionError())
@@ -544,6 +569,34 @@ class TestOpenAICompatibleClient:
 
 def _config(values):
     return patch("escriba.assistant.ai_clients.ConfigManager.get", side_effect=lambda k, d=None: values.get(k, d))
+
+
+    def test_connection_uses_unsaved_endpoint_model_and_key(self):
+        with patch("escriba.assistant.ai_clients.requests.post") as mock_post:
+            response = MagicMock()
+            response.raise_for_status.return_value = None
+            response.json.return_value = {"choices": [{"message": {"content": "OK"}}]}
+            mock_post.return_value = response
+            result = OpenAICompatibleClient.test_connection(
+                "http://localhost:11434/v1", "llama3.2", "optional-key"
+            )
+            assert result == "OK"
+            args, kwargs = mock_post.call_args
+            assert args[0] == "http://localhost:11434/v1/chat/completions"
+            assert kwargs["json"]["model"] == "llama3.2"
+            assert kwargs["headers"]["Authorization"] == "Bearer optional-key"
+
+    def test_connection_reports_auth_failure_without_echoing_credentials(self):
+        with patch("escriba.assistant.ai_clients.requests.post") as mock_post:
+            response = requests.Response()
+            response.status_code = 401
+            response._content = b'{"error":"secret-value"}'
+            mock_post.side_effect = requests.exceptions.HTTPError(response=response)
+            with pytest.raises(RuntimeError, match="Autenticación rechazada") as exc:
+                OpenAICompatibleClient.test_connection(
+                    "http://localhost:11434/v1", "llama3.2", "secret-value"
+                )
+            assert "secret-value" not in str(exc.value)
 
 
 class TestProviderSelection:
