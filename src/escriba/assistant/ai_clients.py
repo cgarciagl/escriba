@@ -452,17 +452,50 @@ class OpenAICompatibleClient:
         return headers
 
     @classmethod
-    def fetch_available_models(cls, base_url: str, api_key: str = "") -> list[str]:
-        """Lista los modelos del servidor (GET /models). Lista vacía si falla."""
+    def fetch_models_with_status(
+        cls, base_url: str, api_key: str = ""
+    ) -> tuple[list[str], str | None]:
+        """Lista modelos y devuelve un diagnóstico seguro, sin incluir credenciales."""
         base = (base_url or "").strip().rstrip("/")
         if not base:
-            return []
+            return [], tr("config.need_alt_url")
         try:
             response = requests.get(f"{base}/models", headers=cls._headers(api_key), timeout=10)
             response.raise_for_status()
-            return sorted(m["id"] for m in response.json().get("data", []) if m.get("id"))
-        except Exception:
-            return []
+            payload = response.json()
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                return [], tr("config.alt_models_invalid_response")
+            models = sorted({
+                item["id"].strip()
+                for item in payload["data"]
+                if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+            })
+            if not models:
+                return [], tr("config.alt_models_empty")
+            return models, None
+        except (requests.exceptions.MissingSchema, requests.exceptions.InvalidSchema, requests.exceptions.InvalidURL):
+            return [], tr("config.alt_models_invalid_url")
+        except requests.exceptions.Timeout:
+            return [], tr("config.alt_models_timeout")
+        except requests.exceptions.ConnectionError:
+            return [], tr("config.alt_models_connection")
+        except requests.exceptions.HTTPError as exc:
+            status = getattr(exc.response, "status_code", 0)
+            if status in (401, 403):
+                return [], tr("config.alt_models_unauthorized")
+            if status == 404:
+                return [], tr("config.alt_models_not_found")
+            return [], tr("config.alt_models_http", status=status)
+        except (ValueError, TypeError, KeyError):
+            return [], tr("config.alt_models_invalid_response")
+        except requests.exceptions.RequestException:
+            return [], tr("config.alt_models_connection")
+
+    @classmethod
+    def fetch_available_models(cls, base_url: str, api_key: str = "") -> list[str]:
+        """Compatibilidad: devuelve solo la lista, sin el diagnóstico."""
+        models, _error = cls.fetch_models_with_status(base_url, api_key)
+        return models
 
     @staticmethod
     def build_payload(
