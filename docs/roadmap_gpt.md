@@ -292,6 +292,8 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 
 **Criterio de salida:** un usuario puede capturar, anotar y exportar sin perder cambios ni depender exclusivamente del ratón.
 
+**Estado: implementación cerrada.** Las siete tareas de esta fase están implementadas y cubiertas por pruebas automatizadas; CI #284 y #286–#289 aprobadas en la matriz disponible. La validación visual/manual en Windows, macOS y Linux, incluidos DPI y pantallas compactas, se traslada a la Fase 6. Esto no se considera validación visual ya realizada.
+
 **Iteración en curso (10-12-2026):**
 - Se habilitó foco de teclado y activación con Enter/Espacio en las acciones superiores y la paleta de herramientas.
 - Los selectores de color y grosor de trazo también aceptan foco y activación por teclado.
@@ -301,13 +303,13 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 - La paleta lateral se convirtió en un panel desplazable cuando la altura disponible es reducida; conserva la navegación por teclado y muestra la barra de desplazamiento solo cuando hace falta. Se añadió una prueba de interfaz con ventana compacta.
 - Se añadieron tooltips contextuales con retardo para las herramientas, acciones de historial, colores, grosor de trazo, selector de fuente y controles de zoom; los textos se localizan en español e inglés. Una prueba de interfaz verifica que las ayudas estén registradas en controles representativos. Commits: `8af9403`, `4072946`, `f78f8fa`, `0d2ffe7`. CI #278 (`48644856709`): tests de lógica y UI real aprobados en Windows/macOS/Linux; builds de las cuatro plataformas en ejecución al registrar. La primera CI de código (`48644766360`) falló porque se ejecutó antes de incorporar las traducciones; la ejecución posterior con traducciones y pruebas (`48644856709`) pasó su matriz de tests.
 - El primer arranque activa `autostart` por defecto en Windows, macOS y Linux. Los backends existentes usan Registro de Windows, LaunchAgents de macOS y XDG Autostart de Linux; las configuraciones existentes siguen respetándose.
-- Commits iniciales: `585bcbe`, `1c4502c`, `bc53cf6`, `830bfd4`, `a960155`, `933b109`, `be859ef`, `c62e114`, `4c1fc07`. CI #269 (`48642377780`): tests de lógica, lint y UI real aprobados en Windows/macOS/Linux; builds y pruebas de humo de Windows, Linux, macOS ARM e Intel aprobados. Release omitida por tratarse de una ejecución de validación, no de publicación. La Fase 4 sigue abierta: la paleta ya se desplaza en ventanas compactas (CI #273 `48643326439` y #274 `48643368078`: tests de lógica/UI aprobados en Windows/macOS/Linux; builds de esta última iteración en cola al registrar). La paleta lateral ya se desplaza en ventanas compactas y la barra de propiedades se organiza en dos filas independientes (colores; grosor/fuente/zoom), evitando que el ancho de la ventana comprima controles. Se añadió prueba UI a 820 px para verificar filas y controles accesibles. Las confirmaciones de descarte están centralizadas en `_confirm_discard()` y se aplican al cerrar, abrir, pegar y capturar. Se añadió una prueba UI para cancelar cierre y captura nueva, confirmar descarte y comprobar que no se pregunta cuando no hay cambios. Limpiar anotaciones conserva deshacer/rehacer por ser reversible y no requiere diálogo destructivo. La barra superior ahora separa visualmente entrada de imagen, edición/historial y salida con rótulos localizados ES/EN; se añadió prueba UI para comprobar los grupos y sus etiquetas. Pendiente: validar visualmente el editor en plataformas y DPI reales.
+- Commits iniciales: `585bcbe`, `1c4502c`, `bc53cf6`, `830bfd4`, `a960155`, `933b109`, `be859ef`, `c62e114`, `4c1fc07`. CI #269 (`48642377780`): tests de lógica, lint y UI real aprobados en Windows/macOS/Linux; builds y pruebas de humo de Windows, Linux, macOS ARM e Intel aprobados. Release omitida por tratarse de una ejecución de validación, no de publicación. La implementación de la Fase 4 queda cerrada; la paleta ya se desplaza en ventanas compactas (CI #273 `48643326439` y #274 `48643368078`: tests de lógica/UI aprobados en Windows/macOS/Linux; builds de esta última iteración en cola al registrar). La paleta lateral ya se desplaza en ventanas compactas y la barra de propiedades se organiza en dos filas independientes (colores; grosor/fuente/zoom), evitando que el ancho de la ventana comprima controles. Se añadió prueba UI a 820 px para verificar filas y controles accesibles. Las confirmaciones de descarte están centralizadas en `_confirm_discard()` y se aplican al cerrar, abrir, pegar y capturar. Se añadió una prueba UI para cancelar cierre y captura nueva, confirmar descarte y comprobar que no se pregunta cuando no hay cambios. Limpiar anotaciones conserva deshacer/rehacer por ser reversible y no requiere diálogo destructivo. La barra superior ahora separa visualmente entrada de imagen, edición/historial y salida con rótulos localizados ES/EN; se añadió prueba UI para comprobar los grupos y sus etiquetas. Pendiente para Fase 6: validar visualmente el editor en plataformas y DPI reales.
 
 ### Fase 5 — Configuración y primer uso
 
 **Objetivo:** convertir la configuración en un recorrido guiado, no en una barrera inicial.
 
-- [ ] Hacer adaptable la ventana y desplazable su contenido.
+- [x] Hacer adaptable la ventana y desplazable su contenido.
 - [ ] Mostrar cambios pendientes y validación junto a los campos.
 - [ ] Diseñar onboarding breve y reabrible.
 - [ ] Incorporar prueba de proveedor/modelo y diagnóstico accionable.
@@ -315,6 +317,8 @@ Las fases son secuenciales por dependencia, pero pueden solaparse cuando no comp
 - [ ] Revisar textos y consistencia ES/EN.
 
 **Criterio de salida:** una instalación nueva llega a una primera acción útil con instrucciones claras y puede corregir errores sin buscar documentación externa.
+
+**Iteración inicial (10-12-2026):** la ventana de configuración ahora puede redimensionarse, conserva un mínimo de 600×480 y cada una de sus seis pestañas dispone de un área desplazable con scrollbar vertical. Se añadió una prueba UI que comprueba la geometría, la capacidad de redimensionado y la infraestructura desplazable de las seis pestañas. Pendiente: probar el contenido largo en distintas escalas y revisar el onboarding/diagnóstico del proveedor.
 
 ### Fase 6 — Accesibilidad, robustez y validación
 
