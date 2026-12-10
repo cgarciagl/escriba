@@ -616,6 +616,35 @@ class TestLauncherWindow:
         assert any(item.get("kind") == "help" for item in launcher._items)
         launcher.hide()
 
+    def test_launcher_initial_screen_shows_quick_suggestions(self, app):
+        import tkinter
+        from escriba.assistant.menu import LauncherWindow
+        from escriba.core.config import tr
+
+        launcher = LauncherWindow(app)
+        launcher._apps_cache = list(self.SAMPLE_APPS)
+        launcher._apps_loaded_at = 10**12
+
+        launcher.show()
+        _pump(app.root)
+
+        labels = {}
+        pending = list(launcher._inner_list.winfo_children())
+        while pending:
+            widget = pending.pop()
+            if isinstance(widget, tkinter.Label):
+                labels[widget.cget("text")] = widget
+            pending.extend(widget.winfo_children())
+
+        assert tr("launcher.quick_title") in labels
+        suggestion = tr("launcher.example.ask")
+        assert suggestion in labels
+        labels[suggestion].event_generate("<Button-1>")
+        _pump(app.root)
+        assert launcher.search_var.get() == suggestion
+        assert launcher._query == suggestion
+        launcher.hide()
+
     def test_launcher_opens_filters_and_launches_app(self, app):
         from escriba.assistant.menu import LauncherWindow
 
