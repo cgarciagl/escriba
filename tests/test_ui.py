@@ -1437,3 +1437,44 @@ def test_capture_editor_property_bar_uses_two_accessible_rows(app, tk_root):
 
     editor._close()
     _pump(tk_root)
+
+def test_capture_editor_discard_confirmation_protects_close_and_new_capture(app, tk_root):
+    from unittest.mock import patch
+
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (120, 80), (255, 255, 255, 255)))
+    editor._dirty = True
+
+    with patch("escriba.capture.editor.messagebox.askyesno", return_value=False) as ask:
+        assert editor._confirm_discard(replace=True) is False
+        ask.assert_called_once()
+        assert ask.call_args.args[1]
+        ask.reset_mock()
+
+        window = editor.window
+        editor._close()
+        assert editor.window is window
+        assert window.winfo_exists()
+        ask.assert_called_once()
+
+        ask.reset_mock()
+        with patch.object(window, "withdraw") as withdraw:
+            editor._capture_new()
+            withdraw.assert_not_called()
+        ask.assert_called_once()
+
+    with patch("escriba.capture.editor.messagebox.askyesno", return_value=True) as ask:
+        assert editor._confirm_discard() is True
+        ask.assert_called_once()
+
+    editor._dirty = False
+    with patch("escriba.capture.editor.messagebox.askyesno") as ask:
+        assert editor._confirm_discard() is True
+        ask.assert_not_called()
+
+    editor._close()
+    _pump(tk_root)
