@@ -46,6 +46,9 @@ _FM_DANGER       = "#f43f5e"   # peligro/error (--pyro-danger)
 _FM_SUCCESS      = "#34d399"   # éxito (--pyro-success)
 _FM_WARNING      = "#fbbf24"   # aviso (--pyro-warning)
 _FM_INFO         = "#38bdf8"   # informativo (--pyro-info)
+_FM_ACCENT_PRESSED = "#c84108" # acento presionado
+_FM_DISABLED    = "#6b7280"   # texto y controles deshabilitados
+_FM_DISABLED_BG = "#1b1e24"   # superficie deshabilitada
 
 _STYLE_COLORS = {
     "info": _FM_INFO,
