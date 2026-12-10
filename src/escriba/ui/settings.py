@@ -194,6 +194,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         self.window = win
         self._tab_scrollables = []
         self._settings_dirty = False
+        self._settings_tracking_suspended = False
         self._settings_trace_tokens = []
 
         # Estilos sobre fondo base (_FM_BG) y sobre tarjetas (_FM_CARD)
@@ -317,7 +318,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
             self._settings_trace_tokens.append((value, token))
 
     def _mark_settings_dirty(self, *_args):
-        if not self._alive() or self._settings_dirty:
+        if not self._alive() or self._settings_tracking_suspended or self._settings_dirty:
             return
         self._settings_dirty = True
         self._status(tr("config.unsaved_changes"), _WARN)
