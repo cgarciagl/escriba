@@ -37,8 +37,8 @@ def test_cross_platform_printscreen_parsing():
     assert linux_platform._to_pynput("PrintScreen") == "<print_screen>"
     assert linux_platform._to_pynput("Alt+PrintScreen") == "<alt>+<print_screen>"
     assert linux_platform._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
-    assert macos._to_pynput("Alt+PrintScreen") == "<alt>+<print_screen>"
-    assert macos._to_pynput("Ctrl+PrintScreen") == "<ctrl>+<print_screen>"
+    assert macos._parse_hotkey("Alt+PrintScreen") == (macos._FLAG_ALTERNATE, macos._KVK_MAP["printscreen"])
+    assert macos._parse_hotkey("Ctrl+PrintScreen") == (macos._FLAG_CONTROL, macos._KVK_MAP["printscreen"])
     assert plataforma.format_hotkey_label("PrintScreen") == "ImprPant"
     # macOS muestra los modificadores con símbolos (⌥), el resto con texto.
     alt = "⌥" if plataforma.IS_MAC else "Alt"

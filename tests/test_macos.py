@@ -120,17 +120,103 @@ class TestForegroundApp:
 
 
 class TestHotkeyManager:
-    def test_registers_ctrl_cmd_e(self):
-        pynput = MagicMock()
-        with patch.dict(sys.modules, {"pynput": pynput, "pynput.keyboard": pynput.keyboard}):
-            hm = macos.HotkeyManager(MagicMock(), MagicMock())
-            hm.start()
-            mapping = pynput.keyboard.GlobalHotKeys.call_args[0][0]
-            hm.stop()
+    @pytest.fixture(autouse=True)
+    def reset_tap(self):
+        macos._HOTKEY_TAP._entries.clear()
+        macos._HOTKEY_TAP._by_combo.clear()
+        macos._HOTKEY_TAP._tap = None
+        macos._HOTKEY_TAP._source = None
+        macos._HOTKEY_TAP._run_loop = None
+        macos._HOTKEY_TAP._quartz = None
+        yield
+        macos._HOTKEY_TAP._entries.clear()
+        macos._HOTKEY_TAP._by_combo.clear()
+        macos._HOTKEY_TAP._tap = None
+        macos._HOTKEY_TAP._source = None
+        macos._HOTKEY_TAP._run_loop = None
+        macos._HOTKEY_TAP._quartz = None
 
-        assert list(mapping) == ["<ctrl>+<cmd>+e"]
-        pynput.keyboard.GlobalHotKeys.return_value.start.assert_called_once()
-        pynput.keyboard.GlobalHotKeys.return_value.stop.assert_called_once()
+    @staticmethod
+    def _fake_quartz(tap_obj=None):
+        q = MagicMock()
+        q.kCGSessionEventTap = 1
+        q.kCGHeadInsertEventTap = 0
+        q.kCGEventTapOptionListenOnly = 1
+        q.kCGEventKeyDown = 10
+        q.kCGEventTapDisabledByTimeout = 0xFFFFFFFE
+        q.kCGEventTapDisabledByUserInput = 0xFFFFFFFF
+        q.kCGKeyboardEventAutorepeat = 8
+        q.kCGKeyboardEventKeycode = 9
+        q.kCFRunLoopCommonModes = "common"
+        q.CGEventTapCreate.return_value = tap_obj if tap_obj is not None else MagicMock()
+        return q
+
+    def test_parse_hotkey_defaults_and_combos(self):
+        assert macos._parse_hotkey(None) == macos._DEFAULT_HOTKEY_COMBO
+        assert macos._parse_hotkey("") == macos._DEFAULT_HOTKEY_COMBO
+        assert macos._parse_hotkey("E") == macos._DEFAULT_HOTKEY_COMBO
+        assert macos._parse_hotkey("Ctrl+Unknown") == macos._DEFAULT_HOTKEY_COMBO
+        assert macos._parse_hotkey("Ctrl+Cmd+E") == (
+            macos._FLAG_CONTROL | macos._FLAG_COMMAND, macos._KVK_MAP["e"],
+        )
+        assert macos._parse_hotkey("Alt+Space") == (macos._FLAG_ALTERNATE, macos._KVK_MAP["space"])
+        assert macos._parse_hotkey("Ctrl+Shift+4") == (
+            macos._FLAG_CONTROL | macos._FLAG_SHIFT, macos._KVK_MAP["4"],
+        )
+        assert macos._parse_hotkey("Option+Command+F5") == (
+            macos._FLAG_ALTERNATE | macos._FLAG_COMMAND, macos._KVK_MAP["f5"],
+        )
+
+    def test_registers_and_dispatches_via_quartz_main_runloop(self):
+        quartz = self._fake_quartz()
+        cb1, cb2 = MagicMock(), MagicMock()
+        with patch.dict(sys.modules, {"Quartz": quartz}), \
+             patch("escriba.plataforma.macos.threading.Thread") as thread:
+            hm1 = macos.HotkeyManager(MagicMock(), cb1, "Ctrl+Cmd+E")
+            hm2 = macos.HotkeyManager(MagicMock(), cb2, "Alt+Space", hotkey_id=3)
+            hm1.start()
+            hm2.start()
+
+            # Un solo tap compartido en CFRunLoopGetMain
+            quartz.CGEventTapCreate.assert_called_once()
+            quartz.CFRunLoopAddSource.assert_called_once()
+
+            tap_cb = quartz.CGEventTapCreate.call_args.args[4]
+            event = object()
+            quartz.CGEventGetIntegerValueField.side_effect = (
+                lambda ev, field: 0 if field == quartz.kCGKeyboardEventAutorepeat else macos._KVK_MAP["space"]
+            )
+            quartz.CGEventGetFlags.return_value = macos._FLAG_ALTERNATE | (1 << 16)  # con CapsLock ignorado
+            assert tap_cb(None, quartz.kCGEventKeyDown, event, None) is event
+
+            # Autorrepetición se ignora
+            quartz.CGEventGetIntegerValueField.side_effect = (
+                lambda ev, field: 1 if field == quartz.kCGKeyboardEventAutorepeat else macos._KVK_MAP["space"]
+            )
+            tap_cb(None, quartz.kCGEventKeyDown, event, None)
+
+            # Timeout reactiva el tap
+            tap_cb(None, quartz.kCGEventTapDisabledByTimeout, event, None)
+            assert quartz.CGEventTapEnable.call_count == 2
+
+            # Al detener el primero sigue activo; al detener el último se invalida
+            hm1.stop()
+            quartz.CFMachPortInvalidate.assert_not_called()
+            hm2.stop()
+            quartz.CFMachPortInvalidate.assert_called_once()
+
+        thread.assert_called_once_with(target=cb2, daemon=True)
+
+    def test_missing_accessibility_permission_does_not_crash(self):
+        quartz = self._fake_quartz()
+        quartz.CGEventTapCreate.return_value = None
+        root, callback = MagicMock(), MagicMock()
+        with patch.dict(sys.modules, {"Quartz": quartz}):
+            hm = macos.HotkeyManager(root, callback)
+            hm.start()
+            hm.stop()
+        root.after.assert_not_called()
+        quartz.CFRunLoopAddSource.assert_not_called()
 
     def test_fire_runs_callback_in_thread(self):
         callback = MagicMock()
@@ -142,7 +228,7 @@ class TestHotkeyManager:
     def test_start_failure_reports_error(self):
         root = MagicMock()
         callback = MagicMock()
-        with patch.dict(sys.modules, {"pynput": None}):
+        with patch.dict(sys.modules, {"Quartz": None}):
             macos.HotkeyManager(root, callback).start()
         root.after.assert_called_once()
         root.after.call_args[0][1]()
