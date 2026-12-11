@@ -1595,7 +1595,7 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
     for item in editor._history_buttons.values():
         assert str(item["frame"].cget("takefocus")).lower() in ("0", "false")
 
-    editor._undo_stack.append({"annotations": [], "base_image": None})
+    editor._undo_stack.append((None, [], 1))
     editor._update_history_buttons()
     assert str(editor._history_buttons["undo"]["frame"].cget("takefocus")).lower() in ("1", "true")
     assert str(editor._history_buttons["redo"]["frame"].cget("takefocus")).lower() in ("0", "false")
