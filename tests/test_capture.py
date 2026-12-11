@@ -290,6 +290,40 @@ class TestEditorOutputAndHistoryActions:
         assert editor._annotations == []
         assert len(editor._undo_stack) == 1
 
+    def test_undo_back_to_saved_state_clears_modified_state(self):
+        editor = self._editor()
+        editor._push_undo()
+        editor._base_image = Image.new("RGBA", (30, 20), (0, 0, 0, 255))
+
+        editor._undo()
+
+        assert editor._dirty is False
+
+    def test_undo_after_save_marks_document_modified(self):
+        from unittest.mock import patch
+
+        editor = self._editor()
+        editor._push_undo()
+        editor._base_image = Image.new("RGBA", (30, 20), (0, 0, 0, 255))
+        with patch("escriba.capture.editor.save_image_dialog", return_value="/tmp/saved.png"):
+            editor._save_file()
+        assert editor._dirty is False
+
+        editor._undo()
+
+        assert editor._dirty is True
+
+    def test_redo_after_undoing_to_saved_state_marks_document_modified(self):
+        editor = self._editor()
+        editor._push_undo()
+        editor._base_image = Image.new("RGBA", (30, 20), (0, 0, 0, 255))
+        editor._undo()
+        assert editor._dirty is False
+
+        editor._redo()
+
+        assert editor._dirty is True
+
     def test_clear_annotations_is_undoable(self):
         editor = self._editor()
         editor._annotations = [{"kind": "rect", "x1": 1, "y1": 1, "x2": 8, "y2": 8}]
