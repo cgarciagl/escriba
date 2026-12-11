@@ -261,8 +261,7 @@ def copy_image_to_clipboard(image) -> bool:
             data = NSData.dataWithBytes_length_(png_buf.getvalue(), len(png_buf.getvalue()))
             pb = NSPasteboard.generalPasteboard()
             pb.clearContents()
-            pb.setData_forType_(data, NSPasteboardTypePNG)
-            return True
+            return bool(pb.setData_forType_(data, NSPasteboardTypePNG))
         except Exception:
             return False
 
