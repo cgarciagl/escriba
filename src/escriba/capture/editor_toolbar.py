@@ -328,22 +328,26 @@ class EditorToolbarMixin:
             self._history_buttons[key] = item
 
         output_actions = make_group(top_bar, "output", "editor.group_output", side=RIGHT)
-        create_action_button(
-            output_actions,
-            text=f" {tr('editor.btn_copy')}",
-            image=self._icon("copy", _FM_ACCENT_FG, 15),
-            compound=LEFT,
-            variant="primary",
-            command=self._copy_to_clipboard,
-        ).pack(side=LEFT, padx=(0, 5), ipady=2)
-        create_action_button(
-            output_actions,
-            text=f" {tr('editor.btn_save')}",
-            image=self._icon("save", _FM_TEXT, 15),
-            compound=LEFT,
-            variant="secondary",
-            command=self._save_file,
-        ).pack(side=LEFT, ipady=2)
+        self._output_buttons = {
+            "copy": create_action_button(
+                output_actions,
+                text=f" {tr('editor.btn_copy')}",
+                image=self._icon("copy", _FM_ACCENT_FG, 15),
+                compound=LEFT,
+                variant="primary",
+                command=self._copy_to_clipboard,
+            ),
+            "save": create_action_button(
+                output_actions,
+                text=f" {tr('editor.btn_save')}",
+                image=self._icon("save", _FM_TEXT, 15),
+                compound=LEFT,
+                variant="secondary",
+                command=self._save_file,
+            ),
+        }
+        self._output_buttons["copy"].pack(side=LEFT, padx=(0, 5), ipady=2)
+        self._output_buttons["save"].pack(side=LEFT, ipady=2)
 
         tk.Frame(win, bg=_FM_SEP, height=1).pack(side=TOP, fill=X)
 
