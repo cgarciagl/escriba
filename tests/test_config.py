@@ -48,9 +48,16 @@ class TestConfigManagerLoad:
     def test_load_handles_corrupted_file(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
         config_file.write_text("not valid json", encoding="utf-8")
+        if os.name != "nt":
+            config_file.chmod(0o644)
         monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
 
         data = ConfigManager.load()
+
+        if os.name != "nt":
+            backups = list(tmp_path.glob("config.json.corrupt-*"))
+            assert len(backups) == 1
+            assert stat.S_IMODE(backups[0].stat().st_mode) == 0o600
 
         assert data == {
             "api_key": "",
