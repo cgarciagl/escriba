@@ -178,6 +178,11 @@ class ConfigManager:
                     with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                         data = json.load(f)
                     if isinstance(data, dict):
+                        if os.name != "nt":
+                            try:
+                                os.chmod(CONFIG_FILE, 0o600)
+                            except OSError:
+                                pass
                         cls._cache = data
                         return dict(cls._cache)
                 except Exception:
