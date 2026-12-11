@@ -14,6 +14,7 @@ import platform as _platform
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -237,6 +238,60 @@ def download_and_prepare(
         raise
 
 
+def _safe_archive_target(root: str, member_name: str) -> str:
+    """Resuelve una ruta de archivo sin permitir salir del directorio de extracción."""
+    normalized = (member_name or "").replace("\\\\", "/")
+    if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+        raise RuntimeError(tr("update.err.unsafe_archive"))
+    parts = [part for part in normalized.split("/") if part not in ("", ".")]
+    if not parts or any(part == ".." for part in parts):
+        raise RuntimeError(tr("update.err.unsafe_archive"))
+    root_abs = os.path.abspath(root)
+    target = os.path.abspath(os.path.join(root_abs, *parts))
+    if os.path.commonpath((root_abs, target)) != root_abs:
+        raise RuntimeError(tr("update.err.unsafe_archive"))
+    return target
+
+
+def _safe_extract_zip(archive: zipfile.ZipFile, destination: str):
+    """Extrae archivos ZIP ordinarios; rechaza rutas externas y enlaces simbólicos."""
+    for info in archive.infolist():
+        target = _safe_archive_target(destination, info.filename)
+        mode = (info.external_attr >> 16) & 0xFFFF
+        file_type = stat.S_IFMT(mode)
+        if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+            raise RuntimeError(tr("update.err.unsafe_archive"))
+        if info.is_dir() or file_type == stat.S_IFDIR:
+            os.makedirs(target, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with archive.open(info, "r") as source, open(target, "wb") as output:
+            shutil.copyfileobj(source, output)
+        permissions = stat.S_IMODE(mode)
+        if permissions:
+            os.chmod(target, permissions & 0o755)
+
+
+def _safe_extract_tar(archive: tarfile.TarFile, destination: str):
+    """Extrae únicamente directorios y archivos regulares, sin enlaces ni dispositivos."""
+    for member in archive.getmembers():
+        target = _safe_archive_target(destination, member.name)
+        if member.isdir():
+            os.makedirs(target, exist_ok=True)
+            continue
+        if not member.isfile():
+            raise RuntimeError(tr("update.err.unsafe_archive"))
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        source = archive.extractfile(member)
+        if source is None:
+            raise RuntimeError(tr("update.err.unsafe_archive"))
+        with source, open(target, "wb") as output:
+            shutil.copyfileobj(source, output)
+        permissions = stat.S_IMODE(member.mode)
+        if permissions:
+            os.chmod(target, permissions & 0o755)
+
+
 def _extract_prepared_target(download_path: str, staging_dir: str) -> str:
     """Devuelve la ruta del nuevo binario o .app listo para reemplazar al actual."""
     if sys.platform == "win32":
@@ -249,7 +304,7 @@ def _extract_prepared_target(download_path: str, staging_dir: str) -> str:
             subprocess.run(["ditto", "-xk", download_path, extract_dir], check=True)
         else:
             with zipfile.ZipFile(download_path, "r") as zf:
-                zf.extractall(extract_dir)
+                _safe_extract_zip(zf, extract_dir)
         app_path = os.path.join(extract_dir, "Escriba.app")
         if not os.path.isdir(app_path):
             raise RuntimeError(tr("update.err.no_mac_app"))
@@ -259,10 +314,7 @@ def _extract_prepared_target(download_path: str, staging_dir: str) -> str:
     extract_dir = os.path.join(staging_dir, "extracted")
     os.makedirs(extract_dir, exist_ok=True)
     with tarfile.open(download_path, "r:gz") as tf:
-        try:
-            tf.extractall(extract_dir, filter="data")
-        except TypeError:
-            tf.extractall(extract_dir)
+        _safe_extract_tar(tf, extract_dir)
     bin_path = os.path.join(extract_dir, "Escriba")
     if not os.path.isfile(bin_path):
         raise RuntimeError(tr("update.err.no_linux_bin"))
