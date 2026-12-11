@@ -197,7 +197,7 @@ class ConfigManager:
     @classmethod
     def save(cls, data: dict):
         with cls._lock:
-            cls._cache = dict(data)
+            new_cache = dict(data)
             directory = os.path.dirname(CONFIG_FILE)
             if directory:
                 os.makedirs(directory, exist_ok=True)
@@ -206,7 +206,7 @@ class ConfigManager:
             )
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(cls._cache, f, indent=2, ensure_ascii=False)
+                    json.dump(new_cache, f, indent=2, ensure_ascii=False)
                 if os.name != "nt":
                     os.chmod(tmp_path, 0o600)
                 os.replace(tmp_path, CONFIG_FILE)
@@ -216,6 +216,8 @@ class ConfigManager:
                 except OSError:
                     pass
                 raise
+            # La caché solo refleja cambios que ya llegaron al archivo definitivo.
+            cls._cache = new_cache
 
     @classmethod
     def get(cls, key: str, default=None):
