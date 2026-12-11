@@ -266,9 +266,9 @@ def clipboard_paste() -> str | None:
     return None
 
 
-if not IS_WINDOWS:
+if IS_MAC:
     def clipboard_has_non_text() -> bool:
-        """Indica si el portapapeles contiene datos no textuales."""
+        """En macOS no se inspecciona el portapapeles por la limitación documentada de NSPasteboard."""
         return False
 
 
