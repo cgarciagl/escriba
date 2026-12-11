@@ -308,7 +308,11 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         win.protocol("WM_DELETE_WINDOW", self._close)
 
         if self.api_key_var.get().strip():
-            threading.Thread(target=self._async_fetch_models, daemon=True).start()
+            threading.Thread(
+                target=self._async_fetch_models,
+                args=(self.api_key_var.get().strip(),),
+                daemon=True,
+            ).start()
 
     # ── Estado ──────────────────────────────────────────────
     def _track_settings_changes(self):
