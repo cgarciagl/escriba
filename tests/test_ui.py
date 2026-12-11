@@ -1589,6 +1589,13 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
         assert group["frame"].winfo_ismapped()
         assert group["label"].winfo_ismapped()
     assert set(editor._history_buttons) == {"undo", "redo", "clear"}
+    for item in editor._history_buttons.values():
+        assert str(item["frame"].cget("takefocus")).lower() in ("0", "false")
+
+    editor._undo_stack.append({"annotations": [], "base_image": None})
+    editor._update_history_buttons()
+    assert str(editor._history_buttons["undo"]["frame"].cget("takefocus")).lower() in ("1", "true")
+    assert str(editor._history_buttons["redo"]["frame"].cget("takefocus")).lower() in ("0", "false")
 
     editor._close()
     _pump(tk_root)
