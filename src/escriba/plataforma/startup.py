@@ -26,7 +26,7 @@ class StartupManager:
             key = winreg.OpenKey(
                 winreg.HKEY_CURRENT_USER, STARTUP_KEY, 0, winreg.KEY_READ
             )
-        except FileNotFoundError:
+        except OSError:
             return False
         try:
             winreg.QueryValueEx(key, APP_NAME)
