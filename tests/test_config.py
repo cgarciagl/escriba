@@ -84,6 +84,22 @@ class TestConfigManagerSave:
             "autostart": True,
         }
 
+    def test_failed_save_does_not_update_cache(self, tmp_path, monkeypatch):
+        config_file = tmp_path / "config.json"
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
+
+        ConfigManager.save({"api_key": "persistida"})
+        monkeypatch.setattr(
+            "escriba.core.config.os.replace",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("disco lleno")),
+        )
+
+        with pytest.raises(OSError, match="disco lleno"):
+            ConfigManager.save({"api_key": "no persistida"})
+
+        assert ConfigManager.get("api_key") == "persistida"
+        assert json.loads(config_file.read_text(encoding="utf-8"))["api_key"] == "persistida"
+
     def test_save_updates_cache(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
         monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
