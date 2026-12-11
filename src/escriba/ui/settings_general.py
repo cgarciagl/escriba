@@ -49,10 +49,9 @@ class GeneralTabMixin:
             width=22,
         ).pack(side=LEFT)
 
-        autostart = ConfigManager.get("autostart")
-        if autostart is None:
-            autostart = StartupManager.is_enabled()
-        self.autostart_var = tk.BooleanVar(value=bool(autostart))
+        # Las configuraciones antiguas sin esta clave siguen el mismo valor por defecto
+        # que el arranque de la aplicación: inicio automático activado.
+        self.autostart_var = tk.BooleanVar(value=bool(ConfigManager.get("autostart", True)))
         tb.Checkbutton(
             sys_card, text=tr("config.autostart"),
             variable=self.autostart_var, style="Card.warning.TCheckbutton",
