@@ -21,6 +21,10 @@ class TestStartupManagerIsEnabled:
     def test_is_enabled_returns_false(self, mock_open):
         assert StartupManager.is_enabled() is False
 
+    @patch("escriba.plataforma.startup.winreg.OpenKey", side_effect=PermissionError)
+    def test_is_enabled_returns_false_when_registry_is_not_accessible(self, mock_open):
+        assert StartupManager.is_enabled() is False
+
 
 class TestStartupManagerEnable:
     @patch("escriba.plataforma.startup.winreg.OpenKey")
