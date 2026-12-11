@@ -534,7 +534,11 @@ class TestWindowsBuild:
              patch("escriba.assistant.menu.bring_app_to_front"), \
              patch("escriba.assistant.menu.is_ready", return_value=True):
             menu.show("Un texto de prueba")
-        _pump(app.root)
+        # El fixture verifica widgets y atajos, no el comportamiento real de
+        # cierre por pérdida de foco. Evita que el FocusOut del runner macOS
+        # destruya la ventana durante el bombeo del event loop.
+        with patch.object(menu, "_check_focus"):
+            _pump(app.root)
         yield menu
         menu.hide()
 
