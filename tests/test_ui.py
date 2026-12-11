@@ -1406,6 +1406,9 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
 
     row = editor._tool_buttons["select"]["row"]
     assert str(row.cget("takefocus")).lower() in ("1", "true")
+    editor._tool_buttons["select"]["text_lbl"].event_generate("<Button-1>")
+    _pump(tk_root)
+    assert str(editor.window.focus_get()) == str(row)
     row.focus_force()
     _pump(tk_root)
     row.event_generate("<Return>")
