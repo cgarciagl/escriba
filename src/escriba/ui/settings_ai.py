@@ -133,11 +133,10 @@ class AiTabMixin:
         self.test_alt_btn.pack(side=LEFT, padx=(6, 0), ipady=1)
 
     # ── Modelos de Gemini ───────────────────────────────────
-    def _async_fetch_models(self):
-        key = self.api_key_var.get().strip()
+    def _async_fetch_models(self, key: str):
+        """Descubre modelos fuera del hilo UI; el acceso a Tk queda en el callback."""
         models = GeminiClient.fetch_available_models(key)
-        if self._alive():
-            self.app.schedule(self._update_model_combobox, models)
+        self.app.schedule(self._update_model_combobox, models)
 
     def _refresh_models(self):
         key = self.api_key_var.get().strip()
