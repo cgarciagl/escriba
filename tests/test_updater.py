@@ -240,7 +240,7 @@ class TestDownloadAndPrepare:
     def test_rejects_zip_path_traversal(self, tmp_path):
         archive_path = tmp_path / "malicious.zip"
         with zipfile.ZipFile(archive_path, "w") as archive:
-            archive.writestr("..\\\\outside.txt", b"must not escape")
+            archive.writestr("..\\outside.txt", b"must not escape")
 
         stage = tmp_path / "stage"
         stage.mkdir()
