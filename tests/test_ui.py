@@ -395,7 +395,10 @@ class TestWindowsBuild:
     def test_autostart_checkbox_uses_saved_preference_on_first_run(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
-        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr(
+            "escriba.ui.settings_general.StartupManager.is_enabled",
+            lambda: (_ for _ in ()).throw(AssertionError("No debe consultar el sistema si existe preferencia guardada")),
+        )
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)
