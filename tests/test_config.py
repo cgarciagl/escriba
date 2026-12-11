@@ -34,6 +34,17 @@ class TestConfigManagerLoad:
 
         assert data == {"api_key": "abc123", "model": "gemini-2.5-flash", "autostart": False}
 
+    @pytest.mark.skipif(os.name == "nt", reason="Los permisos POSIX no aplican en Windows")
+    def test_existing_config_permissions_are_restricted_on_load(self, tmp_path, monkeypatch):
+        config_file = tmp_path / "config.json"
+        config_file.write_text(json.dumps({"api_key": "secreta"}), encoding="utf-8")
+        config_file.chmod(0o644)
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(config_file))
+
+        ConfigManager.load()
+
+        assert stat.S_IMODE(config_file.stat().st_mode) == 0o600
+
     def test_load_handles_corrupted_file(self, tmp_path, monkeypatch):
         config_file = tmp_path / "config.json"
         config_file.write_text("not valid json", encoding="utf-8")
