@@ -433,10 +433,10 @@ class StartupManager:
         """Escapa un argumento según Desktop Entry Exec (no según sintaxis de shell)."""
         escaped = (
             str(argument)
-            .replace("\\\\", "\\\\\\\\")
-            .replace('"', '\\\\"')
-            .replace("`", "\\\\`")
-            .replace("$", "\\\\$")
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("`", "\\`")
+            .replace("$", "\\$")
             .replace("%", "%%")
         )
         return f'"{escaped}"'
