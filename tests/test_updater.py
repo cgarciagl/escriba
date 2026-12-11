@@ -256,7 +256,8 @@ class TestDownloadAndPrepare:
         executable = tmp_path / "stage" / "extracted" / "Escriba.app" / "Contents" / "MacOS" / "Escriba"
         assert target == str(executable.parent.parent.parent)
         assert executable.read_bytes() == b"application-binary"
-        assert executable.stat().st_mode & 0o111
+        if os.name != "nt":
+            assert executable.stat().st_mode & 0o111
 
     def test_rejects_zip_symlink_entries(self, tmp_path):
         archive_path = tmp_path / "linked.zip"
