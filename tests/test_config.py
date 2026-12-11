@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 
 import pytest
 
@@ -260,6 +262,20 @@ class TestApiKeyStorage:
 
 
 class TestLegacyMigration:
+    @pytest.mark.skipif(os.name == "nt", reason="Los permisos POSIX no aplican en Windows")
+    def test_copied_legacy_config_is_restricted_to_current_user(self, tmp_path, monkeypatch):
+        legacy = tmp_path / "old" / "config.json"
+        legacy.parent.mkdir()
+        legacy.write_text(json.dumps({"api_key": "secreta"}), encoding="utf-8")
+        legacy.chmod(0o644)
+        target = tmp_path / "new" / "config.json"
+        monkeypatch.setattr("escriba.core.config.CONFIG_FILE", str(target))
+        monkeypatch.setattr("escriba.core.config.LEGACY_CONFIG_FILE", str(legacy))
+
+        ConfigManager.load()
+
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
     def test_copies_legacy_config(self, tmp_path, monkeypatch):
         legacy = tmp_path / "old" / "config.json"
         legacy.parent.mkdir()
