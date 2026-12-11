@@ -436,3 +436,6 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Ampliación de foco en la paleta (10-12-2026):** se aplicó la misma regla de interacción mixta a las herramientas del panel lateral: al pulsar icono, nombre o tecla de acceso, el foco se transfiere a la fila de herramienta antes de seleccionarla. La prueba UI verifica la transferencia desde el texto de una herramienta. Esto evita que una activación de teclado posterior se dirija a un control que el usuario no acaba de pulsar. Commits: `3677cb7`, `2a743a8`. CI pendiente.
+
+
+**Ajuste de foco validado en Windows (11-12-2026):** CI reveló que `focus_set()` no asigna el foco cuando la ventana Toplevel aún no está activa en el entorno de pruebas de Windows. Las acciones compuestas y filas de herramientas ahora usan `focus_force()` al recibir un clic, que es una interacción explícita del usuario. La prueba de historial también usa una instantánea válida de tres elementos, evitando un error de fixture al ejecutar Deshacer. Commits pendientes de CI.
