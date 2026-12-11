@@ -254,7 +254,7 @@ class TestDownloadAndPrepare:
             target = updater._extract_prepared_target(str(archive_path), str(stage))
 
         executable = tmp_path / "stage" / "extracted" / "Escriba.app" / "Contents" / "MacOS" / "Escriba"
-        assert target == str(executable.parent.parent.parent.parent)
+        assert target == str(executable.parent.parent.parent)
         assert executable.read_bytes() == b"application-binary"
         assert executable.stat().st_mode & 0o111
 
