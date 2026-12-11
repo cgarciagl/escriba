@@ -445,3 +445,6 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Atajos y controles de selección del editor (10-12-2026):** se detectó que los atajos de una tecla para cambiar de herramienta podían activarse mientras el foco estaba en el selector de tamaño de fuente. Esto interfería con la selección del valor del desplegable. El manejador ahora ignora los eventos originados en Entry, Text, Spinbox y Combobox (Tk/ttk), además de conservar la protección para modificadores. Se expuso la referencia del selector de fuente para probar el caso con el widget real y se añadió una prueba de regresión. Commits: `ccb294f`, `04728f0`. CI pendiente.
+
+
+**Acciones de entrada/salida y foco de teclado (10-12-2026):** se añadieron referencias internas a las acciones Copiar y Guardar para verificar su estado de foco sin invocar operaciones externas en las pruebas. La prueba de UI comprueba que las tres acciones de entrada (Abrir, Pegar, Capturar) y las dos de salida (Copiar, Guardar) están visibles y participan en la navegación por teclado. Commits: `0a71e58`, `cfe7aa4`. CI pendiente.
