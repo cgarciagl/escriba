@@ -442,3 +442,6 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Iteración de foco en propiedades del editor (10-12-2026):** se detectó que los selectores de color y grosor, así como los controles de zoom, podían ejecutarse con ratón sin transferir el foco al control activado. Esto dejaba el foco en un elemento anterior y podía hacer que la siguiente pulsación de Enter/Espacio actuara sobre otro control. Los controles de propiedades ahora transfieren el foco al recibir el clic; los controles de zoom lo hacen dentro de su activador común. Se amplió la prueba UI para comprobar clic y foco en color, grosor y zoom. Commits: `688a46b`, `6b7d2f6`. Validación CI pendiente.
+
+
+**Atajos y controles de selección del editor (10-12-2026):** se detectó que los atajos de una tecla para cambiar de herramienta podían activarse mientras el foco estaba en el selector de tamaño de fuente. Esto interfería con la selección del valor del desplegable. El manejador ahora ignora los eventos originados en Entry, Text, Spinbox y Combobox (Tk/ttk), además de conservar la protección para modificadores. Se expuso la referencia del selector de fuente para probar el caso con el widget real y se añadió una prueba de regresión. Commits: `ccb294f`, `04728f0`. CI pendiente.
