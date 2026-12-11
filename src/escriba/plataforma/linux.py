@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -430,11 +429,25 @@ class StartupManager:
         return os.path.join(cls._autostart_dir(), "escriba.desktop")
 
     @staticmethod
-    def _exec_line() -> str:
+    def _desktop_quote(argument: str) -> str:
+        """Escapa un argumento según Desktop Entry Exec (no según sintaxis de shell)."""
+        escaped = (
+            str(argument)
+            .replace("\\\\", "\\\\\\\\")
+            .replace('"', '\\\\"')
+            .replace("`", "\\\\`")
+            .replace("$", "\\\\$")
+            .replace("%", "%%")
+        )
+        return f'"{escaped}"'
+
+    @classmethod
+    def _exec_line(cls) -> str:
         if getattr(sys, "frozen", False):
-            return shlex.quote(sys.executable)
-        main_script = MAIN_SCRIPT
-        return f"{shlex.quote(sys.executable)} {shlex.quote(main_script)}"
+            arguments = [sys.executable]
+        else:
+            arguments = [sys.executable, MAIN_SCRIPT]
+        return " ".join(cls._desktop_quote(argument) for argument in arguments)
 
     @classmethod
     def is_enabled(cls) -> bool:
