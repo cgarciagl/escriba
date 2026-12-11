@@ -126,8 +126,13 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
         pass
     restore = bool(original_clip) or not clipboard_has_non_text()
     try:
-        if not activate_window(prev_hwnd):
+        activated = activate_window(prev_hwnd)
+        if activated is False:
             raise RuntimeError(tr("result.focus_error"))
+        if activated is None:
+            # La plataforma no puede cambiar ni confirmar el foco (p. ej. Linux sin
+            # xdotool): se pega como antes, tras dar margen al gestor de ventanas.
+            time.sleep(0.15)
         if ConfigManager.get("rich_paste", False):
             copy_rich_text(text)
         else:
@@ -860,6 +865,12 @@ class ResultWindow:
             return
         text = self.text_widget.get("1.0", "end-1c")
         self._replace_btn.configure(state="disabled")
+        # Se oculta (sin destruir) para que el foco vuelva a la app de origen y el
+        # pegado no caiga en esta ventana, que es topmost; si falla, se vuelve a mostrar.
+        try:
+            self.window.withdraw()
+        except tk.TclError:
+            pass
         threading.Thread(target=self._do_replace, args=(text,), daemon=True).start()
 
     def _do_replace(self, text: str):
@@ -873,6 +884,8 @@ class ResultWindow:
         if success:
             self.window.destroy()
             return
+        self.window.deiconify()
+        self.window.lift()
         if self._actions_enabled and self.can_replace:
             self._replace_btn.configure(state="normal")
 

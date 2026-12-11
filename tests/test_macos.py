@@ -102,6 +102,20 @@ class TestForegroundApp:
         assert handle is front
         front.activateWithOptions_.assert_called_once_with(appkit.NSApplicationActivateIgnoringOtherApps)
 
+    def test_activate_confirms_frontmost_pid(self):
+        appkit = MagicMock()
+        handle, other = MagicMock(), MagicMock()
+        handle.processIdentifier.return_value = 100
+        other.processIdentifier.return_value = 200
+        handle.activateWithOptions_.return_value = True
+        appkit.NSWorkspace.sharedWorkspace.return_value.frontmostApplication.return_value = other
+        with patch.dict(sys.modules, {"AppKit": appkit}), patch("escriba.plataforma.macos.time.sleep"):
+            # macOS aceptó la petición pero otra app sigue al frente: no se debe pegar.
+            assert macos.activate_window(handle) is False
+            appkit.NSWorkspace.sharedWorkspace.return_value.frontmostApplication.return_value = handle
+            handle.activateWithOptions_.return_value = False  # retorno deprecado poco fiable
+            assert macos.activate_window(handle) is True
+
     def test_activate_none_is_noop(self):
         macos.activate_window(None)
 
@@ -207,7 +221,7 @@ class TestHotkeyManager:
 
         thread.assert_called_once_with(target=cb2, daemon=True)
 
-    def test_missing_accessibility_permission_does_not_crash(self):
+    def test_missing_input_monitoring_permission_reports_error_without_crashing(self):
         quartz = self._fake_quartz()
         quartz.CGEventTapCreate.return_value = None
         root, callback = MagicMock(), MagicMock()
@@ -215,8 +229,11 @@ class TestHotkeyManager:
             hm = macos.HotkeyManager(root, callback)
             hm.start()
             hm.stop()
-        root.after.assert_not_called()
         quartz.CFRunLoopAddSource.assert_not_called()
+        # El atajo no quedó activo: se avisa en lugar de fallar en silencio.
+        root.after.assert_called_once()
+        root.after.call_args.args[1]()
+        callback.assert_called_once_with(error=True)
 
     def test_fire_runs_callback_in_thread(self):
         callback = MagicMock()

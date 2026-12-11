@@ -146,13 +146,21 @@ def activate_window(handle) -> bool:
     if handle is None:
         return False
     try:
-        from AppKit import NSApplicationActivateIgnoringOtherApps
+        from AppKit import NSApplicationActivateIgnoringOtherApps, NSWorkspace
 
-        activated = bool(handle.activateWithOptions_(NSApplicationActivateIgnoringOtherApps))
+        requested = bool(handle.activateWithOptions_(NSApplicationActivateIgnoringOtherApps))
         time.sleep(0.25)
-        return activated
     except Exception:
         return False
+    # `activateWithOptions_` está deprecado desde macOS 14 y su valor de retorno no
+    # es fiable: se confirma comparando el PID de la app que quedó en primer plano.
+    try:
+        front = NSWorkspace.sharedWorkspace().frontmostApplication()
+        if front is not None:
+            return int(front.processIdentifier()) == int(handle.processIdentifier())
+    except Exception:
+        pass
+    return requested
 
 
 # ─────────────────────────────────────────────────────────────
@@ -194,13 +202,15 @@ class _MacHotkeyTap:
         self._source = None
         self._run_loop = None
 
-    def register(self, key: int, combo: tuple[int, int], callback):
+    def register(self, key: int, combo: tuple[int, int], callback) -> bool:
+        """Registra el atajo; devuelve False si macOS no permitió crear el event tap."""
         import Quartz
 
         self._quartz = Quartz
         self._entries[key] = (combo, callback)
         self._rebuild_index()
         self._ensure_tap()
+        return self._tap is not None
 
     def unregister(self, key: int):
         if key not in self._entries:
@@ -293,11 +303,15 @@ class HotkeyManager:
             self.hotkey = hotkey
         try:
             combo = _parse_hotkey(self.hotkey)
-            _HOTKEY_TAP.register(id(self), combo, self._fire)
+            tap_ready = _HOTKEY_TAP.register(id(self), combo, self._fire)
             self._active = True
         except Exception:
-            if self.callback:
-                self.root.after(0, lambda: self.callback(error=True))
+            tap_ready = False
+        if not tap_ready and self.callback:
+            # Sin permiso de Monitorización de entrada el tap no se crea: se avisa en vez
+            # de dejar el atajo muerto en silencio. Si el registro llegó a guardarse, se
+            # conserva para que funcione en cuanto otro start() consiga crear el tap.
+            self.root.after(0, lambda: self.callback(error=True))
 
     def stop(self):
         if self._active:

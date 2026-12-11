@@ -314,35 +314,36 @@ def get_foreground_app_name(handle=None) -> str:
         return ""
 
 
-def activate_window(handle) -> bool:
-    """Activa la ventana de origen; devuelve False si el sistema no confirma el foco."""
+def activate_window(handle) -> bool | None:
+    """Activa la ventana de origen.
+
+    Devuelve True si el sistema confirmó el foco, False si lo rechazó y None si no
+    hay herramienta para cambiarlo (xdotool/hyprctl/swaymsg ausentes): en ese caso
+    quien llama decide si intenta pegar igualmente.
+    """
     if not handle:
         return False
     raw = str(handle)
+    if raw.startswith("hyprland:"):
+        if not shutil.which("hyprctl"):
+            return None
+        cmd = ["hyprctl", "dispatch", "focuswindow", f"address:{raw.split(':', 1)[1]}"]
+    elif raw.startswith("sway:"):
+        if not shutil.which("swaymsg"):
+            return None
+        cmd = ["swaymsg", f"[con_id={raw.split(':', 1)[1]}]", "focus"]
+    else:
+        cmd = ["xdotool", "windowactivate", "--sync", raw]
     try:
-        if raw.startswith("hyprland:") and shutil.which("hyprctl"):
-            addr = raw.split(":", 1)[1]
-            result = subprocess.run(
-                ["hyprctl", "dispatch", "focuswindow", f"address:{addr}"],
-                capture_output=True, text=True, timeout=2,
-            )
-        elif raw.startswith("sway:") and shutil.which("swaymsg"):
-            con_id = raw.split(":", 1)[1]
-            result = subprocess.run(
-                ["swaymsg", f"[con_id={con_id}]", "focus"],
-                capture_output=True, text=True, timeout=2,
-            )
-        else:
-            result = subprocess.run(
-                ["xdotool", "windowactivate", "--sync", raw],
-                capture_output=True, text=True, timeout=2,
-            )
-        if result.returncode != 0:
-            return False
-        time.sleep(0.20)
-        return True
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=2)
+    except FileNotFoundError:
+        return None
     except Exception:
         return False
+    if result.returncode != 0:
+        return False
+    time.sleep(0.20)
+    return True
 
 
 # ─────────────────────────────────────────────────────────────

@@ -401,3 +401,24 @@ def test_wl_copy_does_not_wait_for_background_server(tmp_path, monkeypatch):
     assert linux_platform.wl_copy("hola") is True
     assert time.monotonic() - start < 1.5
 
+
+
+class TestActivateWindowWithoutTools:
+    def test_returns_none_when_xdotool_is_missing(self, monkeypatch):
+        def raise_fnf(*_a, **_kw):
+            raise FileNotFoundError("xdotool")
+
+        monkeypatch.setattr(subprocess, "run", raise_fnf)
+        assert linux_platform.activate_window("999") is None
+
+    def test_returns_none_when_hyprctl_is_missing(self, monkeypatch):
+        monkeypatch.setattr(linux_platform.shutil, "which", lambda _cmd: None)
+        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("no debe ejecutar nada"))
+        assert linux_platform.activate_window("hyprland:0xdeadbeef") is None
+
+    def test_returns_false_when_activation_is_rejected(self, monkeypatch):
+        monkeypatch.setattr(
+            subprocess, "run",
+            lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="BadWindow"),
+        )
+        assert linux_platform.activate_window("999") is False
