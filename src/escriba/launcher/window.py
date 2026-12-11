@@ -367,7 +367,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             # En la pantalla inicial, el foco debe poder salir del Entry hacia
             # las sugerencias del Canvas de forma consistente entre plataformas.
             if not self._query.strip() and self._quick_suggestions:
-                self._quick_suggestions[0].focus_set()
+                self._quick_suggestions[0].focus_force()
                 return "break"
             return None
 
@@ -544,7 +544,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             if self._quick_suggestions:
                 self._quick_suggestions[0].bind(
                     "<Shift-Tab>",
-                    lambda _event: (self.input.focus_set(), "break")[1],
+                    lambda _event: (self.input.focus_force(), "break")[1],
                 )
 
         last_section = None
