@@ -211,6 +211,10 @@ class EditorToolbarMixin:
 
         def _on_click(_e):
             if info["enabled"]:
+                # Las etiquetas hijas no reciben foco por defecto; al hacer
+                # clic deben transferirlo al botón compuesto para que la
+                # siguiente acción de teclado corresponda al control pulsado.
+                frame.focus_set()
                 command()
 
         for w in (frame, ico, lbl):
