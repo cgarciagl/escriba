@@ -465,3 +465,13 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 - Actualizador: se sustituyó la extracción ZIP/TAR permisiva del fallback por extracción controlada. Se rechazan rutas absolutas, rutas con segmentos `..`, rutas con separadores Windows que intenten escapar, enlaces simbólicos y entradas TAR que no sean directorios o archivos regulares. Se conservan permisos ejecutables seguros en los archivos extraídos. Se añadieron traducciones ES/EN y pruebas de traversal TAR/ZIP, enlaces TAR/ZIP y extracción ZIP válida de bundle macOS. Commits de implementación/pruebas: `30e1779`, `51b624a`, `bb25ff0`, `17bdd54`, `3998360`, `019604f`, `f27e477`. CI de las pruebas base #359 y #361: Windows/macOS/Ubuntu aprobadas; la ejecución ampliada #362 está en curso.
 
 La corrección del lanzador ya cuenta con CI multiplataforma aprobada. La hardening del actualizador queda sujeta a la finalización de CI #362 y de los builds correspondientes antes de considerarse validada.
+
+
+**Auditoría de robustez adicional (11-12-2026):**
+
+- **Lanzador / teclado:** la pantalla inicial permite pasar con Tab desde la búsqueda a la primera sugerencia rápida y volver con Shift+Tab. La prueba valida el orden de foco y la activación por Enter. CI #356 aprobó tests Windows/macOS/Ubuntu y builds multiplataforma.
+- **Actualizador / extracción segura:** se reemplazó la extracción permisiva de ZIP/TAR por extracción controlada. Se rechazan rutas absolutas, traversal con `..` (incluidos separadores Windows), enlaces simbólicos y entradas TAR especiales. Se preservan permisos ejecutables seguros. Las pruebas cubren traversal TAR/ZIP, enlaces TAR/ZIP y extracción ZIP válida de bundle macOS. CI #365 aprobó tests Windows/macOS/Ubuntu y builds Windows, Linux, macOS ARM e Intel.
+- **Inicio automático Linux:** el campo `Exec` ahora usa el escape del estándar Desktop Entry, no el de shell; se escapan comillas, barras, metacaracteres y `%` como campo literal. Un `XDG_CONFIG_HOME` relativo se ignora y se usa `~/.config`, conforme a la especificación. Se añadieron pruebas para rutas con espacios, comillas, porcentajes y fallback XDG.
+- **Ciclo de vida Tk:** `EscribaApp.schedule()` devuelve `False` si el bucle Tk ya terminó y `root.after` lanza `TclError` o `RuntimeError`; así se evita que workers terminen con excepciones no controladas durante el cierre. Hay pruebas para ambos casos.
+
+CI #376: tests Windows/macOS/Ubuntu y builds Windows/Linux/macOS ARM/Intel aprobados. CI #377: los tres jobs de tests aprobados; builds Windows, Linux y macOS ARM aprobados, build macOS Intel pendiente en el último sondeo. La matriz de validación manual visual, DPI, lectores de pantalla y recorrido de foco sigue pendiente; no se declara cerrada la Fase 6 hasta realizarla.
