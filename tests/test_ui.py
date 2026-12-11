@@ -411,6 +411,23 @@ class TestWindowsBuild:
         assert cw._welcome_window.winfo_exists()
         cw._close()
 
+    def test_async_model_fetch_does_not_access_tk_from_worker(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+        with (
+            patch("escriba.ui.settings_ai.GeminiClient.fetch_available_models", return_value=["modelo-a"]) as fetch,
+            patch.object(cw, "_alive", side_effect=AssertionError("Tk access from worker")),
+            patch.object(app, "schedule") as schedule,
+        ):
+            cw._async_fetch_models("temporary-key")
+        fetch.assert_called_once_with("temporary-key")
+        schedule.assert_called_once_with(cw._update_model_combobox, ["modelo-a"])
+        cw._close()
+
     def test_config_can_test_both_ai_providers_without_saving(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
         from escriba.core.config import tr
