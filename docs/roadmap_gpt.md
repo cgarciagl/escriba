@@ -475,3 +475,18 @@ La corrección del lanzador quedó validada en CI #356 y la extracción segura d
 - **Ciclo de vida Tk:** `EscribaApp.schedule()` devuelve `False` si el bucle Tk ya terminó y `root.after` lanza `TclError` o `RuntimeError`; así se evita que workers terminen con excepciones no controladas durante el cierre. Hay pruebas para ambos casos.
 
 CI #376: tests Windows/macOS/Ubuntu y builds Windows/Linux/macOS ARM/Intel aprobados. CI #377: tests Windows/macOS/Ubuntu y builds Windows, Linux, macOS ARM e Intel aprobados. La matriz de validación manual visual, DPI, lectores de pantalla y recorrido de foco sigue pendiente; no se declara cerrada la Fase 6 hasta realizarla.
+
+
+**Auditoría de concurrencia y portapapeles (10-12-2026):**
+
+- **Portapapeles macOS:** las escrituras de texto enriquecido verifican declareTypes_owner_ y cada setString_forType_; la copia de imágenes comprueba el resultado de setData_forType_. Si falla el formato enriquecido, se informa del fallo y se conserva el fallback de texto plano. Se añadieron pruebas para resultados positivos y negativos. CI #382–#385 aprobadas.
+- **Portapapeles Windows:** _win_set_clipboard() comprueba EmptyClipboard() antes de escribir formatos y cierra correctamente la apertura del portapapeles si el vaciado falla. CI #386–#387 aprobadas.
+- **Portapapeles Linux/Wayland:** se añadió detección de formatos de imagen y archivos (image/*, URI lists y formatos de archivos de GNOME/KDE), sin confundir HTML con contenido no textual. Esto evita vaciar imágenes/archivos al capturar texto seleccionado. CI #391–#394 aprobadas.
+- **Configuración / workers:** la clave de Gemini se captura en el hilo UI antes de iniciar la consulta de modelos. _async_fetch_models() ya no consulta variables Tk desde el worker; todos los resultados se devuelven mediante EscribaApp.schedule(). CI #388–#390 aprobadas.
+- **Actualizador:** el callback de progreso de descarga se programa en el hilo Tk. Se añadió una prueba que verifica que el porcentaje no actualiza directamente la interfaz desde el worker. CI #395 aprobada; la prueba de interfaz que falló inicialmente en CI #396 se estabilizó en el fixture del menú flotante y quedó validada en CI #397.
+- **Asistente de IA:** los callbacks de reintento y cambio de proveedor (on_retry y on_status) ahora envían las actualizaciones de ThinkingWindow a través de EscribaApp.schedule(). Se añadió una prueba que comprueba ambos callbacks y la finalización de la sesión. CI #398–#399 aprobadas.
+- **Atajos globales:** los avisos de error de asistente, repetición, dictado, lanzador, captura y selector de color ya no manipulan TooltipNotification desde el hilo del listener; todos se programan en Tk. Las pruebas verifican que el callback y sus argumentos se entregan al planificador. CI #402 aprobada.
+
+**Validación automatizada:** CI #397, #398, #399 y #402 aprobaron las pruebas Windows/macOS/Ubuntu y los builds Windows, Linux, macOS ARM e Intel. La corrección de la prueba del menú flotante evita que un evento FocusOut del runner macOS destruya la ventana antes de comprobar atajos; no altera el comportamiento de producción. Las ejecuciones intermedias #400–#401 fallaron porque aún contenían aserciones antiguas que esperaban la notificación síncrona; las pruebas se actualizaron y la ejecución final #402 quedó completamente aprobada.
+
+La auditoría de concurrencia no sustituye las pruebas manuales. La Fase 6 permanece abierta hasta validar en escritorios reales los recorridos de foco, contraste, lectores de pantalla, escalado DPI y tamaños compactos en Windows, macOS y Linux.
