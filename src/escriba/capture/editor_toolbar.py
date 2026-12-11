@@ -232,6 +232,7 @@ class EditorToolbarMixin:
 
     def _set_flat_action_enabled(self, info: dict, enabled: bool):
         info["enabled"] = enabled
+        info["frame"].configure(takefocus=enabled)
         cursor = "hand2" if enabled else "arrow"
         ico_col = _FM_MUTED if enabled else self._DISABLED_FG
         fg = _FM_TEXT if enabled else self._DISABLED_FG
