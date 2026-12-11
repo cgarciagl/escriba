@@ -168,7 +168,7 @@ class TextAssistantModule(SuiteModule):
         if error:
             chk = configured_hotkey("dictate_hotkey", DEFAULT_DICTATE_HOTKEY)
             lbl = _escriba().format_hotkey_label(chk) if chk else chk
-            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            self.app.schedule(self.app.tooltip.show, tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         dictation = getattr(self.app, "dictation", None)
         if dictation is not None and dictation.recorder is not None and dictation.recorder.recording:
@@ -237,7 +237,7 @@ class TextAssistantModule(SuiteModule):
         if error:
             rep_hk = configured_hotkey("repeat_hotkey", DEFAULT_REPEAT_HOTKEY)
             lbl = mod.format_hotkey_label(rep_hk) if rep_hk else tr("hotkey.repeat_fallback")
-            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            self.app.schedule(self.app.tooltip.show, tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         if not self.app._lock.acquire(blocking=False):
             return
@@ -256,7 +256,7 @@ class TextAssistantModule(SuiteModule):
 
     def notify_hotkey_error(self):
         hk = _escriba().active_hotkey_label()
-        self.app.tooltip.show(tr("hotkey.error", hotkey=hk), "danger", 6000)
+        self.app.schedule(self.app.tooltip.show, tr("hotkey.error", hotkey=hk), "danger", 6000)
 
     def shutdown(self):
         super().shutdown()
@@ -360,7 +360,7 @@ class LauncherModule(SuiteModule):
         if error:
             lhk = configured_hotkey("launcher_hotkey", DEFAULT_LAUNCHER_HOTKEY)
             lbl = mod.format_hotkey_label(lhk) if lhk else tr("hotkey.launcher_fallback")
-            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            self.app.schedule(self.app.tooltip.show, tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         if not self.is_enabled():
             return
@@ -411,7 +411,7 @@ class CaptureModule(SuiteModule):
         if error:
             chk = configured_hotkey("picker_hotkey", DEFAULT_PICKER_HOTKEY)
             lbl = _escriba().format_hotkey_label(chk) if chk else chk
-            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            self.app.schedule(self.app.tooltip.show, tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         if self.is_enabled():
             self.app.schedule(self.app.start_color_picker)
@@ -538,7 +538,7 @@ class CaptureModule(SuiteModule):
         if error:
             chk = configured_hotkey("capture_hotkey", DEFAULT_CAPTURE_HOTKEY)
             lbl = mod.format_hotkey_label(chk) if chk else tr("hotkey.capture_fallback")
-            self.app.tooltip.show(tr("hotkey.error", hotkey=lbl), "danger", 6000)
+            self.app.schedule(self.app.tooltip.show, tr("hotkey.error", hotkey=lbl), "danger", 6000)
             return
         if not self.is_enabled():
             return
