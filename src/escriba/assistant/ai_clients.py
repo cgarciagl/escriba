@@ -232,6 +232,24 @@ def image_attachment(image, max_side: int = 2048) -> Attachment:
     return make_attachment(buf.getvalue(), "image/png")
 
 
+def _connection_test_error(exc: Exception) -> RuntimeError:
+    """Normaliza errores de conexión de ambos proveedores para la UI de configuración."""
+    if isinstance(exc, requests.exceptions.HTTPError):
+        status = getattr(exc.response, "status_code", 0)
+        if status in (401, 403):
+            return RuntimeError(tr("config.test_auth_error"))
+        if status == 404:
+            return RuntimeError(tr("config.test_model_not_found"))
+        return RuntimeError(tr("config.test_http_error", status=status))
+    if isinstance(exc, requests.exceptions.Timeout):
+        return RuntimeError(tr("config.test_timeout"))
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return RuntimeError(tr("config.test_connection_error"))
+    if isinstance(exc, (ValueError, json.JSONDecodeError)):
+        return RuntimeError(tr("config.test_invalid_response"))
+    return RuntimeError(str(exc))
+
+
 # ─────────────────────────────────────────────────────────────
 # Cliente Google Gemini — API oficial
 # ─────────────────────────────────────────────────────────────
@@ -375,19 +393,14 @@ class GeminiClient:
         headers = {"Content-Type": "application/json", "x-goog-api-key": key}
         try:
             return cls._request_once(selected_model, payload, headers)
-        except requests.exceptions.HTTPError as exc:
-            status = getattr(exc.response, "status_code", 0)
-            if status in (401, 403):
-                raise RuntimeError(tr("config.test_auth_error")) from exc
-            if status == 404:
-                raise RuntimeError(tr("config.test_model_not_found")) from exc
-            raise RuntimeError(tr("config.test_http_error", status=status)) from exc
-        except requests.exceptions.Timeout as exc:
-            raise RuntimeError(tr("config.test_timeout")) from exc
-        except requests.exceptions.ConnectionError as exc:
-            raise RuntimeError(tr("config.test_connection_error")) from exc
-        except (ValueError, json.JSONDecodeError) as exc:
-            raise RuntimeError(tr("config.test_invalid_response")) from exc
+        except (
+            requests.exceptions.HTTPError,
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as exc:
+            raise _connection_test_error(exc) from exc
 
     @staticmethod
     def _extract_text(data: dict) -> str:
@@ -627,19 +640,14 @@ class OpenAICompatibleClient:
             return cls._request_once(
                 f"{base}/chat/completions", payload, cls._headers((api_key or "").strip())
             )
-        except requests.exceptions.HTTPError as exc:
-            status = getattr(exc.response, "status_code", 0)
-            if status in (401, 403):
-                raise RuntimeError(tr("config.test_auth_error")) from exc
-            if status == 404:
-                raise RuntimeError(tr("config.test_model_not_found")) from exc
-            raise RuntimeError(tr("config.test_http_error", status=status)) from exc
-        except requests.exceptions.Timeout as exc:
-            raise RuntimeError(tr("config.test_timeout")) from exc
-        except requests.exceptions.ConnectionError as exc:
-            raise RuntimeError(tr("config.test_connection_error")) from exc
-        except (ValueError, json.JSONDecodeError) as exc:
-            raise RuntimeError(tr("config.test_invalid_response")) from exc
+        except (
+            requests.exceptions.HTTPError,
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as exc:
+            raise _connection_test_error(exc) from exc
 
     @staticmethod
     def _request_once(url: str, payload: dict, headers: dict) -> str:
