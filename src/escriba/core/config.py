@@ -153,6 +153,8 @@ class ConfigManager:
             try:
                 os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
                 shutil.copy2(LEGACY_CONFIG_FILE, CONFIG_FILE)
+                if os.name != "nt":
+                    os.chmod(CONFIG_FILE, 0o600)
             except OSError:
                 pass
 
