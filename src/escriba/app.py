@@ -11,6 +11,7 @@ Stack: ttkbootstrap, pystray, Pillow, pyperclip, ctypes, requests
 import os
 import threading
 import time
+import tkinter as tk
 import webbrowser  # noqa: F401 (usado vía app_modules para mantener parches de tests)
 
 import pyperclip
@@ -310,9 +311,14 @@ class EscribaApp:
             media_missing=getattr(entry, "media", False),
         )
 
-    def schedule(self, callback, *args):
-        """Programa una tarea en el hilo principal de Tk (Law of Demeter)."""
-        self.root.after(0, callback, *args)
+    def schedule(self, callback, *args) -> bool:
+        """Programa una tarea en Tk; devuelve False si el bucle ya está cerrado."""
+        try:
+            self.root.after(0, callback, *args)
+        except (tk.TclError, RuntimeError):
+            # Los workers pueden terminar después de cerrar la ventana raíz.
+            return False
+        return True
 
     def quit_app(self):
         for module in self.modules:
