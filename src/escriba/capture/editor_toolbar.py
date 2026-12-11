@@ -103,6 +103,10 @@ class EditorToolbarMixin:
         widget.bind("<Return>", activate)
         widget.bind("<KP_Enter>", activate)
         widget.bind("<space>", activate)
+        # Los controles de propiedades también deben recibir el foco al
+        # activarse con ratón; de otro modo Enter/Espacio podría actuar sobre
+        # el control que conservaba el foco antes del clic.
+        widget.bind("<Button-1>", lambda _e: widget.focus_force(), add="+")
         widget.bind("<FocusIn>", lambda _e: widget.configure(highlightbackground=_FM_ACCENT))
         widget.bind("<FocusOut>", lambda _e: widget.configure(highlightbackground=normal_bg))
 
@@ -471,6 +475,7 @@ class EditorToolbarMixin:
             focused = False
 
             def activate(_event=None):
+                lbl.focus_force()
                 cmd()
                 return "break"
 
