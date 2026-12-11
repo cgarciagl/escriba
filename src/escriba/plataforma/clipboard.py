@@ -206,9 +206,12 @@ def copy_rich_text(plain_text: str, html_text: str | None = None) -> bool:
 
             pb = NSPasteboard.generalPasteboard()
             pb.clearContents()
-            pb.declareTypes_owner_([NSPasteboardTypeHTML, NSPasteboardTypeString], None)
-            pb.setString_forType_(fragment, NSPasteboardTypeHTML)
-            pb.setString_forType_(plain_text, NSPasteboardTypeString)
+            if not pb.declareTypes_owner_([NSPasteboardTypeHTML, NSPasteboardTypeString], None):
+                raise RuntimeError("No se pudieron declarar los formatos del portapapeles")
+            html_written = pb.setString_forType_(fragment, NSPasteboardTypeHTML)
+            plain_written = pb.setString_forType_(plain_text, NSPasteboardTypeString)
+            if not html_written or not plain_written:
+                raise RuntimeError("No se pudo escribir el contenido enriquecido del portapapeles")
             return True
         except Exception:
             pass
