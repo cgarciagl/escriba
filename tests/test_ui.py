@@ -662,6 +662,39 @@ class TestWindowsBuild:
 
         cw._close()
 
+    def test_config_window_tabs_scroll_with_mouse_wheel(self, app, monkeypatch):
+        from types import SimpleNamespace
+
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        cw.window.geometry("600x480")
+        _pump(app.root)
+
+        tab = next(t for t in cw._tab_scrollables if t["canvas"].yview()[1] < 1.0)
+        canvas, content = tab["canvas"], tab["content"]
+        child = content.winfo_children()[0]
+        assert canvas.yview()[0] == 0.0
+
+        # Rueda en Windows/macOS (delta) sobre un widget hijo de la pestaña.
+        assert cw._on_settings_wheel(SimpleNamespace(widget=child, delta=-120, num=None)) == "break"
+        _pump(app.root)
+        assert canvas.yview()[0] > 0.0
+        # Rueda en X11 (Button-4 = arriba).
+        cw._on_settings_wheel(SimpleNamespace(widget=child, delta=0, num=4))
+        cw._on_settings_wheel(SimpleNamespace(widget=child, delta=0, num=4))
+        cw._on_settings_wheel(SimpleNamespace(widget=child, delta=0, num=4))
+        _pump(app.root)
+        assert canvas.yview()[0] == 0.0
+
+        # Los combos conservan su propio uso de la rueda.
+        combo = SimpleNamespace(widget=cw.model_cb, delta=-120, num=None)
+        assert cw._on_settings_wheel(combo) is None
+
+        cw._close()
+
     def test_config_window_marks_pending_changes_without_dirtying_initial_state(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
         from escriba.core.config import tr

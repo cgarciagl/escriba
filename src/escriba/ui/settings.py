@@ -292,6 +292,10 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         self._build_capture_tab(self._tab(notebook, tr("config.tab_capture")))
         self._build_general_tab(self._tab(notebook, tr("config.tab_general")))
         self._track_settings_changes()
+        # La rueda se escucha en la ventana (todos sus widgets la heredan por bindtags)
+        # para desplazar la pestaña bajo el cursor, sin usar bind_all.
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            win.bind(seq, self._on_settings_wheel, add="+")
 
         self.key_entry.focus_set()
         if welcome:
@@ -328,6 +332,49 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
             seen.add(id(value))
             token = value.trace_add("write", self._mark_settings_dirty)
             self._settings_trace_tokens.append((value, token))
+
+    # Widgets que ya usan la rueda (listas, texto, combos): no se desplaza la pestaña.
+    _WHEEL_OWN_CLASSES = frozenset({
+        "Text", "Listbox", "Treeview", "TCombobox", "Spinbox", "TSpinbox", "Scale", "TScale",
+    })
+
+    def _on_settings_wheel(self, event):
+        """Desplaza con la rueda la pestaña que está bajo el cursor."""
+        widget = getattr(event, "widget", None)
+        if not isinstance(widget, tk.Misc):
+            return None  # p. ej. el desplegable interno de un Combobox
+        try:
+            if widget.winfo_class() in self._WHEEL_OWN_CLASSES:
+                return None
+        except tk.TclError:
+            return None
+        canvases = {str(item["canvas"]): item["canvas"] for item in getattr(self, "_tab_scrollables", [])}
+        canvas = None
+        current = widget
+        while current is not None:
+            canvas = canvases.get(str(current))
+            if canvas is not None:
+                break
+            current = getattr(current, "master", None)
+        if canvas is None:
+            return None
+        first, last = canvas.yview()
+        if first <= 0.0 and last >= 1.0:
+            return None  # todo el contenido cabe: nada que desplazar
+        num = getattr(event, "num", None)
+        if num == 4:
+            steps = -1
+        elif num == 5:
+            steps = 1
+        else:
+            delta = int(getattr(event, "delta", 0) or 0)
+            if not delta:
+                return None
+            # Windows: múltiplos de 120 por muesca; macOS: valores pequeños por evento.
+            notches = max(1, abs(delta) // 120)
+            steps = (-1 if delta > 0 else 1) * (3 * notches if abs(delta) >= 120 else 1)
+        canvas.yview_scroll(steps, "units")
+        return "break"
 
     def _mark_settings_dirty(self, *_args):
         if not self._alive() or self._settings_tracking_suspended or self._settings_dirty:
