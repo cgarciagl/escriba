@@ -80,6 +80,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         self._index_error: str | None = None
         self._items: list[dict] = []
         self._rows: list[list[tk.Widget]] = []
+        self._quick_suggestions: list[tk.Widget] = []
         self._sel: int = 0
         self._query: str = ""
         self._pending_confirm: dict | None = None
@@ -359,10 +360,14 @@ class LauncherWindow(LauncherInlineAIMixin):
         self.input.bind("<Control-Shift-Return>", stop(self._on_admin_enter))
         self.input.bind("<Control-Shift-KP_Enter>", stop(self._on_admin_enter))
         def on_tab(event):
-            # Tab conserva la navegación estándar cuando no hay una respuesta inline;
-            # durante una respuesta inline mantiene el atajo para abrir la vista completa.
+            # Durante una respuesta inline, Tab abre la vista completa.
             if self._inline_data is not None:
                 self._on_tab()
+                return "break"
+            # En la pantalla inicial, el foco debe poder salir del Entry hacia
+            # las sugerencias del Canvas de forma consistente entre plataformas.
+            if not self._query.strip() and self._quick_suggestions:
+                self._quick_suggestions[0].focus_set()
                 return "break"
             return None
 
@@ -482,6 +487,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         for child in self._inner_list.winfo_children():
             child.destroy()
         self._rows = []
+        self._quick_suggestions = []
 
         if self._indexing:
             tk.Label(
@@ -534,6 +540,12 @@ class LauncherWindow(LauncherInlineAIMixin):
                 suggestion = tr(key)
                 link = self._make_query_suggestion(quick_row, suggestion, compact=True)
                 link.pack(side=LEFT, padx=(0, 4))
+                self._quick_suggestions.append(link)
+            if self._quick_suggestions:
+                self._quick_suggestions[0].bind(
+                    "<Shift-Tab>",
+                    lambda _event: (self.input.focus_set(), "break")[1],
+                )
 
         last_section = None
         for index, item in enumerate(self._items):
