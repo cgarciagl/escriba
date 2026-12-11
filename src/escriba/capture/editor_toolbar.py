@@ -214,7 +214,7 @@ class EditorToolbarMixin:
                 # Las etiquetas hijas no reciben foco por defecto; al hacer
                 # clic deben transferirlo al botón compuesto para que la
                 # siguiente acción de teclado corresponda al control pulsado.
-                frame.focus_set()
+                frame.focus_force()
                 command()
 
         for w in (frame, ico, lbl):
@@ -642,7 +642,7 @@ class EditorToolbarMixin:
                 }
 
                 def _click_tool(_event=None, selected=tool_id, target=row):
-                    target.focus_set()
+                    target.focus_force()
                     self._select_tool(selected)
 
                 for widget in (row, ico_box, ico_lbl, text_lbl, keycap):
