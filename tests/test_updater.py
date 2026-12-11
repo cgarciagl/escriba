@@ -2,6 +2,7 @@ import hashlib
 import io
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -234,6 +235,43 @@ class TestDownloadAndPrepare:
         stage = tmp_path / "stage"
         stage.mkdir()
         with patch("escriba.core.updater.sys.platform", "linux"):
+            with pytest.raises(RuntimeError):
+                updater._extract_prepared_target(str(archive_path), str(stage))
+
+    def test_extracts_valid_zip_bundle_without_ditto(self, tmp_path):
+        archive_path = tmp_path / "valid.zip"
+        info = zipfile.ZipInfo("Escriba.app/Contents/MacOS/Escriba")
+        info.external_attr = (stat.S_IFREG | 0o755) << 16
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr(info, b"application-binary")
+
+        stage = tmp_path / "stage"
+        stage.mkdir()
+        with (
+            patch("escriba.core.updater.sys.platform", "darwin"),
+            patch("escriba.core.updater.shutil.which", return_value=None),
+        ):
+            target = updater._extract_prepared_target(str(archive_path), str(stage))
+
+        executable = tmp_path / "stage" / "extracted" / "Escriba.app" / "Contents" / "MacOS" / "Escriba"
+        assert target == str(executable.parent.parent.parent.parent)
+        assert executable.read_bytes() == b"application-binary"
+        assert executable.stat().st_mode & 0o111
+
+    def test_rejects_zip_symlink_entries(self, tmp_path):
+        archive_path = tmp_path / "linked.zip"
+        info = zipfile.ZipInfo("Escriba.app/Contents/MacOS/Escriba")
+        info.create_system = 3
+        info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr(info, "../outside")
+
+        stage = tmp_path / "stage"
+        stage.mkdir()
+        with (
+            patch("escriba.core.updater.sys.platform", "darwin"),
+            patch("escriba.core.updater.shutil.which", return_value=None),
+        ):
             with pytest.raises(RuntimeError):
                 updater._extract_prepared_target(str(archive_path), str(stage))
 
