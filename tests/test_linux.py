@@ -281,6 +281,14 @@ class TestClipboardIsSensitive:
         assert linux_platform.has_sensitive_type(["TARGETS", "UTF8_STRING", "text/plain"]) is False
         assert linux_platform.has_sensitive_type(None) is False
 
+    def test_detects_image_and_file_clipboard_types(self, monkeypatch):
+        monkeypatch.setattr(linux_platform, "_clipboard_types", lambda: ["text/plain", "image/png"])
+        assert linux_platform.clipboard_has_non_text() is True
+        monkeypatch.setattr(linux_platform, "_clipboard_types", lambda: ["text/plain", "text/html"])
+        assert linux_platform.clipboard_has_non_text() is False
+        monkeypatch.setattr(linux_platform, "_clipboard_types", lambda: ["text/uri-list"])
+        assert linux_platform.clipboard_has_non_text() is True
+
     def test_uses_wl_paste_list_types_on_wayland(self, monkeypatch):
         calls = []
 
