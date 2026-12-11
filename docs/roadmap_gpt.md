@@ -433,3 +433,6 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Iteración de foco tras activación con ratón (10-12-2026):** se detectó que las acciones compuestas de la barra superior podían ejecutarse al hacer clic sobre su icono o texto sin transferir el foco al contenedor interactivo. Como esos elementos hijos no participan en el orden de tabulación, el foco de teclado permanecía en el control anterior y una activación posterior con Espacio/Enter podía dirigirse al control equivocado. Ahora el clic transfiere primero el foco al botón compuesto. Se amplió la prueba de la barra superior para verificar la transferencia de foco al pulsar el texto de Deshacer. Commits: `c8914e3`, `1cf3014`, `b52232a` (la prueba compara la ruta Tcl del widget para evitar falsos negativos por identidad de wrappers Tk). CI pendiente.
+
+
+**Ampliación de foco en la paleta (10-12-2026):** se aplicó la misma regla de interacción mixta a las herramientas del panel lateral: al pulsar icono, nombre o tecla de acceso, el foco se transfiere a la fila de herramienta antes de seleccionarla. La prueba UI verifica la transferencia desde el texto de una herramienta. Esto evita que una activación de teclado posterior se dirija a un control que el usuario no acaba de pulsar. Commits: `3677cb7`, `2a743a8`. CI pendiente.
