@@ -738,6 +738,31 @@ class EditorToolbarMixin:
                 _FM_ACCENT if tool_id == self._tool else _FM_CARD
             )
         )
+        if focused:
+            self._scroll_tool_into_view(parts["row"])
+
+    def _scroll_tool_into_view(self, row: tk.Widget):
+        """Mantiene visible la herramienta que recibe foco durante la tabulación."""
+        canvas = self._tool_panel_canvas
+        if canvas is None or not canvas.winfo_exists():
+            return
+        canvas.update_idletasks()
+        bounds = canvas.bbox("all")
+        if not bounds:
+            return
+
+        content_top, _, _, content_bottom = bounds
+        content_height = max(1, content_bottom - content_top)
+        row_top = row.winfo_y()
+        row_bottom = row_top + row.winfo_height()
+        view_top = canvas.canvasy(0)
+        view_bottom = view_top + canvas.winfo_height()
+
+        if row_top < view_top:
+            canvas.yview_moveto(max(0.0, (row_top - content_top) / content_height))
+        elif row_bottom > view_bottom:
+            target_top = row_bottom - canvas.winfo_height()
+            canvas.yview_moveto(max(0.0, (target_top - content_top) / content_height))
 
     def _on_tool_hover(self, tool_id: str, entering: bool):
         if entering:
