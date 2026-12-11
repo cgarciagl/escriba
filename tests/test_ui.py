@@ -1600,7 +1600,7 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
     undo = editor._history_buttons["undo"]
     undo["lbl"].event_generate("<Button-1>")
     _pump(tk_root)
-    assert editor.window.focus_get() == undo["frame"]
+    assert str(editor.window.focus_get()) == str(undo["frame"])
 
     editor._close()
     _pump(tk_root)
