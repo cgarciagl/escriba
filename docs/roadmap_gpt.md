@@ -457,3 +457,11 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Hallazgo adicional de accesibilidad del lanzador (11-12-2026):** CI #350 detectó en Windows que la tabulación sintética desde el campo de búsqueda no trasladaba el foco a las sugerencias rápidas, aunque el mismo test pasaba en macOS y Ubuntu. Se corrigió el comportamiento de forma explícita: en la pantalla inicial, Tab desde la búsqueda enfoca la primera sugerencia y Shift+Tab desde ella vuelve al campo. La prueba ahora verifica ambos sentidos y la activación por Enter. Commits: `46ea548` (implementación) y `c486963` (prueba). La corrección queda pendiente de confirmación por CI multiplataforma.
+
+
+**Auditoría adicional de teclado y actualización segura (11-12-2026):**
+
+- Lanzador: se añadió navegación explícita con Tab desde el campo de búsqueda a la primera sugerencia rápida y retorno con Shift+Tab. La prueba valida el orden real (primera sugerencia, no la segunda) y la activación por Enter. CI #356: pruebas Windows/macOS/Ubuntu aprobadas; builds Windows, Linux y macOS ARM aprobados en el último sondeo, build macOS Intel aún en curso.
+- Actualizador: se sustituyó la extracción ZIP/TAR permisiva del fallback por extracción controlada. Se rechazan rutas absolutas, rutas con segmentos `..`, rutas con separadores Windows que intenten escapar, enlaces simbólicos y entradas TAR que no sean directorios o archivos regulares. Se conservan permisos ejecutables seguros en los archivos extraídos. Se añadieron traducciones ES/EN y pruebas de traversal TAR/ZIP, enlaces TAR/ZIP y extracción ZIP válida de bundle macOS. Commits de implementación/pruebas: `30e1779`, `51b624a`, `bb25ff0`, `17bdd54`, `3998360`, `019604f`, `f27e477`. CI de las pruebas base #359 y #361: Windows/macOS/Ubuntu aprobadas; la ejecución ampliada #362 está en curso.
+
+La corrección del lanzador ya cuenta con CI multiplataforma aprobada. La hardening del actualizador queda sujeta a la finalización de CI #362 y de los builds correspondientes antes de considerarse validada.
