@@ -249,6 +249,19 @@ class TestRichTextAndAppDetection:
         assert plataforma.copy_rich_text("**Hola**") is True
         assert pasteboard.setString_forType_.call_count == 2
 
+    def test_copy_image_to_clipboard_macos_reports_failed_write(self, monkeypatch):
+        from PIL import Image
+
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", False)
+        monkeypatch.setattr(plataforma, "IS_MAC", True)
+        pasteboard = MagicMock()
+        pasteboard.setData_forType_.return_value = False
+        appkit = MagicMock()
+        appkit.NSPasteboard.generalPasteboard.return_value = pasteboard
+        monkeypatch.setitem(sys.modules, "AppKit", appkit)
+
+        assert plataforma.copy_image_to_clipboard(Image.new("RGB", (2, 2), "red")) is False
+
     def test_exposes_wayland_and_foreground_app_name(self):
         assert hasattr(plataforma, "is_wayland")
         assert hasattr(plataforma, "get_foreground_app_name")
