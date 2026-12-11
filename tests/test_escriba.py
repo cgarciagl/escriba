@@ -68,6 +68,10 @@ class TestAiWorkerThreadCallbacks:
         schedule.assert_any_call(session.finish, "respuesta", "gemini")
 
 
+@pytest.mark.skipif(
+    not isinstance(tk.TclError, type),
+    reason="Tk simulado por conftest: `except tk.TclError` no puede evaluarse",
+)
 class TestSchedule:
     @pytest.mark.parametrize(
         "error",
