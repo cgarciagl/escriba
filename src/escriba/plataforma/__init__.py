@@ -34,6 +34,7 @@ if IS_MAC:
         bring_app_to_front,
         get_foreground_app_name,
         get_foreground_window,
+        hotkey_permission_denied,
         init_app,
         send_copy,
         send_paste,
@@ -264,6 +265,21 @@ def clipboard_paste() -> str | None:
     if IS_LINUX:
         return _wl_paste()
     return None
+
+
+if not IS_MAC:
+    def hotkey_permission_denied() -> bool:
+        """Solo macOS exige un permiso del sistema para los atajos globales."""
+        return False
+
+
+def hotkey_error_message(hotkey_label: str) -> str:
+    """Texto del aviso cuando un atajo global no se pudo registrar."""
+    from escriba.core.config import tr
+
+    if hotkey_permission_denied():
+        return tr("hotkey.error_permission_mac", hotkey=hotkey_label)
+    return tr("hotkey.error", hotkey=hotkey_label)
 
 
 if IS_MAC:

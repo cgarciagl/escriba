@@ -142,7 +142,9 @@ class TestHotkeyManager:
         macos._HOTKEY_TAP._source = None
         macos._HOTKEY_TAP._run_loop = None
         macos._HOTKEY_TAP._quartz = None
+        macos._HOTKEY_TAP.permission_denied = False
         yield
+        macos._HOTKEY_TAP.permission_denied = False
         macos._HOTKEY_TAP._entries.clear()
         macos._HOTKEY_TAP._by_combo.clear()
         macos._HOTKEY_TAP._tap = None
@@ -168,8 +170,13 @@ class TestHotkeyManager:
     def test_parse_hotkey_defaults_and_combos(self):
         assert macos._parse_hotkey(None) == macos._DEFAULT_HOTKEY_COMBO
         assert macos._parse_hotkey("") == macos._DEFAULT_HOTKEY_COMBO
-        assert macos._parse_hotkey("E") == macos._DEFAULT_HOTKEY_COMBO
-        assert macos._parse_hotkey("Ctrl+Unknown") == macos._DEFAULT_HOTKEY_COMBO
+        # Inválidos: None (no se cae en Ctrl+Cmd+E para no robar el atajo principal).
+        assert macos._parse_hotkey("E") is None
+        assert macos._parse_hotkey("Ctrl+Unknown") is None
+        assert macos._parse_hotkey("Hyper+E") is None
+        # Teclas sueltas admitidas como en Windows y Linux.
+        assert macos._parse_hotkey("F5") == (0, macos._KVK_MAP["f5"])
+        assert macos._parse_hotkey("PrintScreen") == (0, macos._KVK_MAP["printscreen"])
         assert macos._parse_hotkey("Ctrl+Cmd+E") == (
             macos._FLAG_CONTROL | macos._FLAG_COMMAND, macos._KVK_MAP["e"],
         )
@@ -180,6 +187,50 @@ class TestHotkeyManager:
         assert macos._parse_hotkey("Option+Command+F5") == (
             macos._FLAG_ALTERNATE | macos._FLAG_COMMAND, macos._KVK_MAP["f5"],
         )
+
+    def test_invalid_hotkey_reports_error_instead_of_using_default(self):
+        quartz = self._fake_quartz()
+        main_cb, other_cb = MagicMock(), MagicMock()
+        root = MagicMock()
+        with patch.dict(sys.modules, {"Quartz": quartz}):
+            main = macos.HotkeyManager(MagicMock(), main_cb, "Ctrl+Cmd+E")
+            main.start()
+            bad = macos.HotkeyManager(root, other_cb, "Ctrl+Cmd+Ñ", hotkey_id=2)
+            bad.start()
+        # El atajo principal sigue apuntando a su callback.
+        assert macos._HOTKEY_TAP._by_combo[macos._DEFAULT_HOTKEY_COMBO] == main._fire
+        root.after.call_args.args[1]()
+        other_cb.assert_called_once_with(error=True)
+
+    def test_duplicate_combo_reports_error_and_keeps_first(self):
+        quartz = self._fake_quartz()
+        first_cb, second_cb = MagicMock(), MagicMock()
+        root = MagicMock()
+        with patch.dict(sys.modules, {"Quartz": quartz}):
+            first = macos.HotkeyManager(MagicMock(), first_cb, "Ctrl+Shift+C")
+            first.start()
+            second = macos.HotkeyManager(root, second_cb, "ctrl+shift+c", hotkey_id=2)
+            second.start()
+            assert second._active is False
+            second.stop()  # no debe quitar el atajo del primero
+        assert macos._HOTKEY_TAP._by_combo[macos._parse_hotkey("Ctrl+Shift+C")] == first._fire
+        root.after.call_args.args[1]()
+        second_cb.assert_called_once_with(error=True)
+
+    def test_permission_flag_drives_specific_error_message(self):
+        from escriba.core.config import tr
+
+        quartz = self._fake_quartz()
+        quartz.CGEventTapCreate.return_value = None
+        with patch.dict(sys.modules, {"Quartz": quartz}):
+            macos.HotkeyManager(MagicMock(), MagicMock(), "Ctrl+Cmd+E").start()
+        assert macos.hotkey_permission_denied() is True
+        with patch("escriba.plataforma.hotkey_permission_denied", macos.hotkey_permission_denied):
+            from escriba import plataforma
+
+            msg = plataforma.hotkey_error_message("⌃ + ⌘ + E")
+        assert msg == tr("hotkey.error_permission_mac", hotkey="⌃ + ⌘ + E")
+        macos._HOTKEY_TAP.permission_denied = False
 
     def test_registers_and_dispatches_via_quartz_main_runloop(self):
         quartz = self._fake_quartz()

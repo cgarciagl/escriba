@@ -166,22 +166,38 @@ def activate_window(handle) -> bool:
 # ─────────────────────────────────────────────────────────────
 # Atajo global (Quartz CGEventTapCreate en el bucle principal)
 # ─────────────────────────────────────────────────────────────
-def _parse_hotkey(hotkey: str | None) -> tuple[int, int]:
-    """Convierte 'Ctrl+Cmd+E' en `(flags, keycode)`. Si no es válido, usa el predeterminado."""
+# Teclas que pueden usarse solas, igual que en Windows y Linux (F1–F12 e ImprPant/F13).
+_STANDALONE_KEYS = {
+    name for name in _KVK_MAP
+    if (name.startswith("f") and name[1:].isdigit())
+    or name in ("printscreen", "print_screen", "prtsc", "prtscn", "imprpant", "snapshot")
+}
+
+
+def _parse_hotkey(hotkey: str | None) -> tuple[int, int] | None:
+    """Convierte 'Ctrl+Cmd+E' en `(flags, keycode)`.
+
+    Sin atajo configurado usa el predeterminado. Si el texto no es válido devuelve
+    None en lugar de caer en Ctrl+Cmd+E: así no se roba el atajo principal en
+    silencio y quien registra puede avisar al usuario.
+    """
     if not hotkey or not isinstance(hotkey, str):
         return _DEFAULT_HOTKEY_COMBO
     parts = [p.strip().lower() for p in hotkey.split("+") if p.strip()]
-    if len(parts) < 2:
+    if not parts:
         return _DEFAULT_HOTKEY_COMBO
+    if len(parts) == 1:
+        key = parts[0]
+        return (0, _KVK_MAP[key]) if key in _STANDALONE_KEYS else None
     mods = 0
     for p in parts[:-1]:
         flag = _MODIFIER_MAP.get(p)
         if not flag:
-            return _DEFAULT_HOTKEY_COMBO
+            return None
         mods |= flag
     keycode = _KVK_MAP.get(parts[-1])
     if keycode is None:
-        return _DEFAULT_HOTKEY_COMBO
+        return None
     return (mods, keycode)
 
 
@@ -201,12 +217,22 @@ class _MacHotkeyTap:
         self._tap = None
         self._source = None
         self._run_loop = None
+        # True si macOS negó el event tap (falta Monitorización de entrada).
+        self.permission_denied = False
 
     def register(self, key: int, combo: tuple[int, int], callback) -> bool:
-        """Registra el atajo; devuelve False si macOS no permitió crear el event tap."""
+        """Registra el atajo.
+
+        Devuelve False si la combinación ya la usa otro atajo (como haría
+        RegisterHotKey en Windows) o si macOS no permitió crear el event tap.
+        """
         import Quartz
 
         self._quartz = Quartz
+        if any(other == combo for k, (other, _cb) in self._entries.items() if k != key):
+            self._entries.pop(key, None)
+            self._rebuild_index()
+            return False
         self._entries[key] = (combo, callback)
         self._rebuild_index()
         self._ensure_tap()
@@ -236,8 +262,11 @@ class _MacHotkeyTap:
             None,
         )
         if tap is None:
-            # Sin permiso de Accesibilidad / Monitorización de entrada: no crashea.
+            # Sin permiso de Monitorización de entrada: no crashea, pero se recuerda
+            # para mostrar un aviso que explique cómo concederlo.
+            self.permission_denied = True
             return
+        self.permission_denied = False
         source = q.CFMachPortCreateRunLoopSource(None, tap, 0)
         run_loop = q.CFRunLoopGetMain()
         q.CFRunLoopAddSource(run_loop, source, q.kCFRunLoopCommonModes)
@@ -284,6 +313,11 @@ class _MacHotkeyTap:
 _HOTKEY_TAP = _MacHotkeyTap()
 
 
+def hotkey_permission_denied() -> bool:
+    """Indica si macOS negó el permiso de Monitorización de entrada al registrar atajos."""
+    return _HOTKEY_TAP.permission_denied
+
+
 class HotkeyManager:
     """Registra el atajo global en macOS con Quartz CGEventTap (por defecto Ctrl+Cmd+E)."""
 
@@ -303,13 +337,19 @@ class HotkeyManager:
             self.hotkey = hotkey
         try:
             combo = _parse_hotkey(self.hotkey)
-            tap_ready = _HOTKEY_TAP.register(id(self), combo, self._fire)
-            self._active = True
+            if combo is None:
+                # Atajo inválido: se libera el anterior y se avisa en vez de usar otro.
+                _HOTKEY_TAP.unregister(id(self))
+                self._active = False
+                ok = False
+            else:
+                ok = _HOTKEY_TAP.register(id(self), combo, self._fire)
+                self._active = id(self) in _HOTKEY_TAP._entries
         except Exception:
-            tap_ready = False
-        if not tap_ready and self.callback:
-            # Sin permiso de Monitorización de entrada el tap no se crea: se avisa en vez
-            # de dejar el atajo muerto en silencio. Si el registro llegó a guardarse, se
+            ok = False
+        if not ok and self.callback:
+            # Atajo inválido, ya en uso o sin permiso de Monitorización de entrada: se
+            # avisa en vez de dejarlo muerto en silencio. Sin permiso, el registro se
             # conserva para que funcione en cuanto otro start() consiga crear el tap.
             self.root.after(0, lambda: self.callback(error=True))
 
