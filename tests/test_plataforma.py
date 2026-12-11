@@ -76,6 +76,14 @@ class TestSingleInstanceAndClipboard:
                 assert mod.clipboard_has_non_text() is True
                 user32.IsClipboardFormatAvailable.side_effect = lambda fmt: fmt == 13
                 assert mod.clipboard_has_non_text() is False
+                # Una imagen o un archivo no deben perderse aunque también haya texto.
+                user32.IsClipboardFormatAvailable.side_effect = lambda fmt: fmt in (13, 17)
+                assert mod.clipboard_has_non_text() is True
+                user32.IsClipboardFormatAvailable.side_effect = lambda fmt: fmt in (13, 15)
+                assert mod.clipboard_has_non_text() is True
+                # El formato HTML enriquecido no se confunde con imagen/archivo.
+                user32.IsClipboardFormatAvailable.side_effect = lambda fmt: fmt == 13
+                assert mod.clipboard_has_non_text() is False
         finally:
             monkeypatch.undo()
             importlib.reload(plataforma)
