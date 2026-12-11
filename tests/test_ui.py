@@ -1689,3 +1689,31 @@ def test_capture_editor_tool_shortcuts_do_not_override_font_combobox(app, tk_roo
 
     editor._close()
     _pump(tk_root)
+
+
+def test_capture_editor_input_and_output_actions_are_keyboard_focusable(app, tk_root):
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    _pump(tk_root)
+
+    for key in ("open", "paste", "capture"):
+        frame = editor._top_groups["input"]["actions"].winfo_children()
+        action = next(
+            child for child in frame
+            if child.winfo_class() == "Frame" and child.cget("takefocus")
+        )
+        assert action.winfo_ismapped()
+        assert str(action.cget("takefocus")).lower() in ("1", "true")
+        frame.remove(action)
+
+    assert set(editor._output_buttons) == {"copy", "save"}
+    for button in editor._output_buttons.values():
+        assert button.winfo_ismapped()
+        assert str(button.cget("takefocus")).lower() in ("1", "true")
+
+    editor._close()
+    _pump(tk_root)
