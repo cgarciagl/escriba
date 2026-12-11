@@ -7,6 +7,7 @@ import sys
 import tarfile
 import threading
 import time
+import zipfile
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -205,6 +206,52 @@ class TestDownloadAndPrepare:
         assert os.path.isfile(target)
         assert os.path.basename(target) == "Escriba"
         assert progress[-1] == 100
+
+    def test_rejects_tar_path_traversal(self, tmp_path):
+        archive_path = tmp_path / "malicious.tar.gz"
+        with tarfile.open(archive_path, "w:gz") as tf:
+            member = tarfile.TarInfo("../outside.txt")
+            payload = b"must not escape"
+            member.size = len(payload)
+            tf.addfile(member, io.BytesIO(payload))
+
+        stage = tmp_path / "stage"
+        stage.mkdir()
+        with patch("escriba.core.updater.sys.platform", "linux"):
+            with pytest.raises(RuntimeError):
+                updater._extract_prepared_target(str(archive_path), str(stage))
+
+        assert not (tmp_path / "outside.txt").exists()
+
+    def test_rejects_tar_links(self, tmp_path):
+        archive_path = tmp_path / "linked.tar.gz"
+        with tarfile.open(archive_path, "w:gz") as tf:
+            member = tarfile.TarInfo("Escriba")
+            member.type = tarfile.SYMTYPE
+            member.linkname = "../outside"
+            tf.addfile(member)
+
+        stage = tmp_path / "stage"
+        stage.mkdir()
+        with patch("escriba.core.updater.sys.platform", "linux"):
+            with pytest.raises(RuntimeError):
+                updater._extract_prepared_target(str(archive_path), str(stage))
+
+    def test_rejects_zip_path_traversal(self, tmp_path):
+        archive_path = tmp_path / "malicious.zip"
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr("..\\\\outside.txt", b"must not escape")
+
+        stage = tmp_path / "stage"
+        stage.mkdir()
+        with (
+            patch("escriba.core.updater.sys.platform", "darwin"),
+            patch("escriba.core.updater.shutil.which", return_value=None),
+        ):
+            with pytest.raises(RuntimeError):
+                updater._extract_prepared_target(str(archive_path), str(stage))
+
+        assert not (tmp_path / "outside.txt").exists()
 
     def test_raises_on_sha256_mismatch(self, tmp_path):
         data = b"corrupted payload"
