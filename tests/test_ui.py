@@ -392,6 +392,17 @@ class TestTooltip:
 
 
 class TestWindowsBuild:
+    def test_autostart_checkbox_uses_saved_preference_on_first_run(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw.autostart_var.get() is True  # ConfigManager crea autostart=True en el primer arranque.
+        cw._close()
+
     def test_config_window_builds_with_welcome(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
@@ -471,6 +482,7 @@ class TestWindowsBuild:
 
         monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
         monkeypatch.setattr("escriba.ui.settings_general.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.enable", lambda: None)
         monkeypatch.setattr("escriba.core.config.ConfigManager.set", lambda *a, **kw: None)
         monkeypatch.setattr("escriba.core.config.ConfigManager.set_api_key", lambda *a, **kw: None)
         monkeypatch.setattr("escriba.core.config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
@@ -489,6 +501,7 @@ class TestWindowsBuild:
         saved = {}
         monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
         monkeypatch.setattr("escriba.ui.settings_general.StartupManager.disable", lambda: None)
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.enable", lambda: None)
         monkeypatch.setattr("escriba.core.config.ConfigManager.set", lambda k, v: saved.__setitem__(k, v))
         monkeypatch.setattr("escriba.core.config.ConfigManager.set_api_key", lambda *a, **kw: None)
         monkeypatch.setattr("escriba.core.config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
