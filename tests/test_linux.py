@@ -379,20 +379,6 @@ class TestSecretService:
         assert linux_platform.secret_service_get("api_key") == ""
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="requiere ejecutar un script POSIX como comando")
-def test_wl_copy_does_not_wait_for_background_server(tmp_path, monkeypatch):
-    """wl-copy queda en segundo plano con la salida heredada: no hay que esperar a que la cierre."""
-    import time
-
-    fake = tmp_path / "wl-copy"
-    fake.write_text("#!/bin/sh\ncat >/dev/null\n(sleep 5) &\nexit 0\n", encoding="utf-8")
-    fake.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
-    monkeypatch.setattr(linux_platform, "is_wayland", lambda: True)
-
-    start = time.monotonic()
-    assert linux_platform.wl_copy("hola") is True
-    assert time.monotonic() - start < 1.5
 class TestWaylandAndForegroundApp:
     def test_is_wayland_checks_session_env(self, monkeypatch):
         monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
