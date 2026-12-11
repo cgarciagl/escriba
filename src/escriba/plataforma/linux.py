@@ -108,6 +108,21 @@ def _clipboard_types() -> list[str]:
     return res.stdout.splitlines() if res.returncode == 0 else []
 
 
+def clipboard_has_non_text() -> bool:
+    """Detecta imágenes y archivos en el portapapeles sin confundir HTML con contenido binario."""
+    types = {str(value).strip().lower() for value in _clipboard_types()}
+    return any(
+        value.startswith("image/")
+        or value in {
+            "text/uri-list",
+            "x-special/gnome-copied-files",
+            "application/x-kde4-urilist",
+            "application/x-kde-urilist",
+        }
+        for value in types
+    )
+
+
 def clipboard_is_sensitive() -> bool:
     """Indica si el portapapeles contiene datos marcados como privados (p. ej. contraseñas)."""
     return has_sensitive_type(_clipboard_types())
