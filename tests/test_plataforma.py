@@ -473,6 +473,15 @@ class TestWinSetClipboard:
         kernel32.GlobalFree.assert_not_called()
         user32.CloseClipboard.assert_called_once()
 
+    def test_empty_clipboard_failure_returns_false_and_closes(self, monkeypatch):
+        api = self._api()
+        _, user32, _ = api
+        user32.EmptyClipboard.return_value = False
+
+        assert self._run(monkeypatch, api, [(13, b"x")]) is False
+        user32.SetClipboardData.assert_not_called()
+        user32.CloseClipboard.assert_called_once()
+
     def test_required_format_failure_returns_false(self, monkeypatch):
         api = self._api(set_ok=lambda fmt: fmt != 8)
         _, user32, kernel32 = api
