@@ -163,7 +163,10 @@ class ConfigManager:
         """Renombra un config.json ilegible a `config.json.corrupt-<fecha>` antes de recrearlo."""
         stamp = time.strftime("%Y%m%d-%H%M%S")
         try:
-            os.replace(CONFIG_FILE, f"{CONFIG_FILE}.corrupt-{stamp}")
+            backup_path = f"{CONFIG_FILE}.corrupt-{stamp}"
+            os.replace(CONFIG_FILE, backup_path)
+            if os.name != "nt":
+                os.chmod(backup_path, 0o600)
         except OSError:
             pass
 
