@@ -1447,6 +1447,33 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
     editor._close()
     _pump(tk_root)
 
+def test_capture_editor_keyboard_focus_scrolls_tool_into_view(app, tk_root):
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    editor.window.geometry("820x540")
+    _pump(tk_root)
+
+    canvas = editor._tool_panel_canvas
+    assert canvas.yview()[1] < 1.0
+    last_tool = next(reversed(editor._tool_buttons.values()))["row"]
+    last_tool.focus_force()
+    _pump(tk_root)
+
+    canvas_top = canvas.winfo_rooty()
+    canvas_bottom = canvas_top + canvas.winfo_height()
+    row_top = last_tool.winfo_rooty()
+    row_bottom = row_top + last_tool.winfo_height()
+    assert row_top >= canvas_top
+    assert row_bottom <= canvas_bottom
+
+    editor._close()
+    _pump(tk_root)
+
+
 def test_capture_editor_controls_have_bilingual_contextual_tooltips(app, tk_root):
     from PIL import Image
 
