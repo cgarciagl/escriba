@@ -297,8 +297,9 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
     def on_retry(attempt, max_retries, delay, reason):
         sec = max(1, int(round(delay)))
         if thinking:
-            thinking.update_status(
-                tr("result.retrying", attempt=attempt, max_retries=max_retries, sec=sec)
+            app.schedule(
+                thinking.update_status,
+                tr("result.retrying", attempt=attempt, max_retries=max_retries, sec=sec),
             )
 
     try:
@@ -319,7 +320,7 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
             session.prompt, session.user_input,
             on_retry=on_retry,
             on_chunk=session.on_chunk if streaming else None,
-            on_status=thinking.update_status if thinking else None,
+            on_status=(lambda message: app.schedule(thinking.update_status, message)) if thinking else None,
             cancel_event=session.cancel_event,
             **extra_kwargs,
         )
