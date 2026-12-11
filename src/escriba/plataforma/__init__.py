@@ -156,6 +156,13 @@ elif IS_WINDOWS:
             user32 = ctypes.windll.user32
             if user32.CountClipboardFormats() <= 0:
                 return False
+            # Imágenes, archivos y metarchivos pueden coexistir con texto plano.
+            # No basta con comprobar que CF_UNICODETEXT esté disponible.
+            if any(
+                user32.IsClipboardFormatAvailable(fmt)
+                for fmt in (2, 3, 6, 8, 14, 15, 17)  # bitmap, metafiles, TIFF, DIB, HDROP, DIBV5
+            ):
+                return True
             return not (
                 user32.IsClipboardFormatAvailable(13)  # CF_UNICODETEXT
                 or user32.IsClipboardFormatAvailable(1)  # CF_TEXT
