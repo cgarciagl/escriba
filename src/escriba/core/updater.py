@@ -240,7 +240,7 @@ def download_and_prepare(
 
 def _safe_archive_target(root: str, member_name: str) -> str:
     """Resuelve una ruta de archivo sin permitir salir del directorio de extracción."""
-    normalized = (member_name or "").replace("\\\\", "/")
+    normalized = (member_name or "").replace("\\", "/")
     if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
         raise RuntimeError(tr("update.err.unsafe_archive"))
     parts = [part for part in normalized.split("/") if part not in ("", ".")]
