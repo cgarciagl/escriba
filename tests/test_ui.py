@@ -643,6 +643,48 @@ class TestWindowsBuild:
         mock_add.assert_called_once()
         assert any(a["label"] == "✨  Mi prompt" for a in menu._actions)
 
+    def test_config_window_is_resizable_and_tabs_have_scrollable_content(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw.window.resizable() == (1, 1)
+        assert cw.window.minsize() == (600, 480)
+        assert len(cw._tab_scrollables) == 6
+        for tab in cw._tab_scrollables:
+            assert tab["canvas"].winfo_exists()
+            assert tab["content"].winfo_exists()
+            assert tab["scrollbar"].winfo_exists()
+            assert tab["canvas"].cget("yscrollcommand")
+
+        cw._close()
+
+    def test_config_window_marks_pending_changes_without_dirtying_initial_state(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+        from escriba.core.config import tr
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw._settings_dirty is False
+        assert cw.status_var.get() == ""
+        # La selección automática tras descubrir modelos no es una edición del usuario.
+        cw._update_model_combobox(["modelo-descubierto"])
+        _pump(app.root)
+        assert cw._settings_dirty is False
+        assert cw.status_var.get() == ""
+        cw.api_key_var.set("test-key")
+        _pump(app.root)
+        assert cw._settings_dirty is True
+        assert cw.status_var.get() == tr("config.unsaved_changes")
+
+        cw._close()
+
 
 class TestTrayMenu:
     def test_history_items_with_and_without_entries(self, app):
@@ -1426,6 +1468,26 @@ def test_paste_to_origin_reports_failure_without_changing_clipboard(monkeypatch)
     assert "no se pegó" in args[0].lower()
 
 
+def test_paste_to_origin_still_pastes_when_focus_cannot_be_verified(monkeypatch):
+    import escriba.assistant.result as result_module
+
+    app = MagicMock()
+    app.schedule.side_effect = lambda callback, *args: callback(*args)
+    monkeypatch.setattr(result_module.pyperclip, "paste", lambda: "clipboard previo")
+    copied = []
+    monkeypatch.setattr(result_module.pyperclip, "copy", copied.append)
+    monkeypatch.setattr(result_module, "clipboard_has_non_text", lambda: False)
+    # None = la plataforma no tiene herramienta para cambiar el foco (Linux sin xdotool).
+    monkeypatch.setattr(result_module, "activate_window", lambda hwnd: None)
+    pasted = []
+    monkeypatch.setattr(result_module, "send_paste", lambda: pasted.append(True))
+    monkeypatch.setattr(result_module.time, "sleep", lambda seconds: None)
+
+    assert result_module._paste_to_origin(app, 123, "resultado") is True
+    assert pasted == [True]
+    assert copied == ["resultado", "clipboard previo"]
+
+
 def test_paste_to_origin_reports_success_and_restores_clipboard(monkeypatch):
     import escriba.assistant.result as result_module
 
@@ -1678,51 +1740,13 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
     _pump(tk_root)
     assert str(editor.window.focus_get()) == str(undo["frame"])
 
-    editor._close()
+    # Deshacer a un estado sin id guardado deja el documento modificado: sin este
+    # parche, _close() abriría un askyesno modal real y la prueba se quedaría colgada.
+    assert editor._dirty is True
+    with patch("escriba.capture.editor.messagebox.askyesno", return_value=True) as ask:
+        editor._close()
+        ask.assert_called_once()
     _pump(tk_root)
-
-
-    def test_config_window_is_resizable_and_tabs_have_scrollable_content(self, app, monkeypatch):
-        from escriba.ui.settings import ConfigWindow
-
-        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
-        cw = ConfigWindow(app)
-        cw.show()
-        _pump(app.root)
-
-        assert cw.window.resizable() == (1, 1)
-        assert cw.window.minsize() == (600, 480)
-        assert len(cw._tab_scrollables) == 6
-        for tab in cw._tab_scrollables:
-            assert tab["canvas"].winfo_exists()
-            assert tab["content"].winfo_exists()
-            assert tab["scrollbar"].winfo_exists()
-            assert tab["canvas"].cget("yscrollcommand")
-
-        cw._close()
-
-    def test_config_window_marks_pending_changes_without_dirtying_initial_state(self, app, monkeypatch):
-        from escriba.ui.settings import ConfigWindow
-        from escriba.core.config import tr
-
-        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
-        cw = ConfigWindow(app)
-        cw.show()
-        _pump(app.root)
-
-        assert cw._settings_dirty is False
-        assert cw.status_var.get() == ""
-        # La selección automática tras descubrir modelos no es una edición del usuario.
-        cw._update_model_combobox(["modelo-descubierto"])
-        _pump(app.root)
-        assert cw._settings_dirty is False
-        assert cw.status_var.get() == ""
-        cw.api_key_var.set("test-key")
-        _pump(app.root)
-        assert cw._settings_dirty is True
-        assert cw.status_var.get() == tr("config.unsaved_changes")
-
-        cw._close()
 
 
 def test_capture_editor_tool_shortcuts_do_not_override_font_combobox(app, tk_root):
