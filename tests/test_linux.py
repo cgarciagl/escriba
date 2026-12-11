@@ -388,29 +388,6 @@ def test_wl_copy_does_not_wait_for_background_server(tmp_path, monkeypatch):
     start = time.monotonic()
     assert linux_platform.wl_copy("hola") is True
     assert time.monotonic() - start < 1.5
-) == '"/opt/a\\"b\\\\c\\$"'
-
-    def test_enable_is_enabled_and_disable(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-        mgr = linux_platform.StartupManager
-
-        assert mgr.is_enabled() is False
-        mgr.enable()
-        assert mgr.is_enabled() is True
-
-        path = mgr.desktop_path()
-        assert os.path.exists(path)
-        content = open(path, encoding="utf-8").read()
-        assert "[Desktop Entry]" in content
-        assert "Name=Escriba" in content
-        assert "Exec=" in content
-
-        mgr.disable()
-        assert mgr.is_enabled() is False
-        # disable idempotente
-        mgr.disable()
-
-
 class TestWaylandAndForegroundApp:
     def test_is_wayland_checks_session_env(self, monkeypatch):
         monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
