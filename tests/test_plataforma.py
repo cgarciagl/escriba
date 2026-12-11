@@ -219,6 +219,36 @@ class TestRichTextAndAppDetection:
         assert res is False
         mock_copy.assert_called_once_with("**Hola**")
 
+
+    def test_copy_rich_text_macos_reports_failed_pasteboard_write(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", False)
+        monkeypatch.setattr(plataforma, "IS_MAC", True)
+        pasteboard = MagicMock()
+        pasteboard.declareTypes_owner_.return_value = True
+        pasteboard.setString_forType_.side_effect = [False, True]
+        appkit = MagicMock()
+        appkit.NSPasteboard.generalPasteboard.return_value = pasteboard
+        monkeypatch.setitem(sys.modules, "AppKit", appkit)
+
+        with patch.object(plataforma, "clipboard_copy", return_value=True) as fallback:
+            result = plataforma.copy_rich_text("**Hola**")
+
+        assert result is False
+        fallback.assert_called_once_with("**Hola**")
+
+    def test_copy_rich_text_macos_confirms_all_pasteboard_writes(self, monkeypatch):
+        monkeypatch.setattr(plataforma, "IS_WINDOWS", False)
+        monkeypatch.setattr(plataforma, "IS_MAC", True)
+        pasteboard = MagicMock()
+        pasteboard.declareTypes_owner_.return_value = True
+        pasteboard.setString_forType_.return_value = True
+        appkit = MagicMock()
+        appkit.NSPasteboard.generalPasteboard.return_value = pasteboard
+        monkeypatch.setitem(sys.modules, "AppKit", appkit)
+
+        assert plataforma.copy_rich_text("**Hola**") is True
+        assert pasteboard.setString_forType_.call_count == 2
+
     def test_exposes_wayland_and_foreground_app_name(self):
         assert hasattr(plataforma, "is_wayland")
         assert hasattr(plataforma, "get_foreground_app_name")
