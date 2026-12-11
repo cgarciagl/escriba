@@ -1424,6 +1424,20 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
     _pump(tk_root)
     assert editor._color == colors[1]
 
+    # Un clic en una propiedad debe mover el foco al control pulsado:
+    # la siguiente activación de teclado no debe quedarse en el control previo.
+    mouse_color = colors[0] if editor._color != colors[0] else colors[2]
+    mouse_color_control = editor._color_buttons[mouse_color]
+    mouse_color_control.event_generate("<Button-1>")
+    _pump(tk_root)
+    assert editor._color == mouse_color
+    assert str(editor.window.focus_get()) == str(mouse_color_control)
+
+    stroke_control = editor._stroke_buttons[next(iter(editor._stroke_buttons))]["widget"]
+    stroke_control.event_generate("<Button-1>")
+    _pump(tk_root)
+    assert str(editor.window.focus_get()) == str(stroke_control)
+
     zoom_controls = editor._zoom_controls
     assert len(zoom_controls) == 4
     for control in zoom_controls:
@@ -1431,6 +1445,9 @@ def test_capture_editor_palette_supports_keyboard_and_modified_state(app, tk_roo
         assert control.bind("<Return>")
         assert control.bind("<space>")
     zoom_before = editor._zoom
+    zoom_controls[1].event_generate("<Button-1>")
+    _pump(tk_root)
+    assert str(editor.window.focus_get()) == str(zoom_controls[1])
     zoom_controls[2].focus_force()
     _pump(tk_root)
     zoom_controls[2].event_generate("<space>")
