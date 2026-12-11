@@ -224,6 +224,7 @@ else:
         StartupManager,
         activate_window,
         bring_app_to_front,
+        clipboard_has_non_text,
         clipboard_is_sensitive,
         get_foreground_app_name,
         get_foreground_window,
