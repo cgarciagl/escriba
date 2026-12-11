@@ -145,6 +145,11 @@ class TestStartupManager:
         assert quote("/opt/Escriba 100%") == '"/opt/Escriba 100%%"'
         assert quote('/opt/a"b') == '"/opt/a\\"b"'
 
+    def test_relative_xdg_config_home_falls_back_to_home_config(self, monkeypatch):
+        monkeypatch.setenv("XDG_CONFIG_HOME", "relative/config")
+        expected = os.path.join(os.path.expanduser("~/.config"), "autostart")
+        assert linux_platform.StartupManager._autostart_dir() == expected
+
     def test_enable_is_enabled_and_disable(self, tmp_path, monkeypatch):
         monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
         mgr = linux_platform.StartupManager
