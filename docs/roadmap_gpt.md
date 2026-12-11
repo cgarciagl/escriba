@@ -1,4 +1,5 @@
 # Escriba — Auditoría UX/UI y roadmap de producto
+| 6 — Accesibilidad, robustez y validación | Implementación automatizable avanzada; **aceptación manual pendiente** en Windows, macOS y Linux, incluyendo DPI, lectores de pantalla y recorrido completo de foco | CI #344–#349: tests de UI/lógica en Windows/macOS/Ubuntu aprobados; builds Windows/Linux aprobados en las últimas ejecuciones; builds macOS ARM/Intel de #347–#349 aún en ejecución/cola al registrar. |
 
 **Fecha:** 10 de diciembre de 2026  
 **Rama de referencia:** `main`  
@@ -448,3 +449,8 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Acciones de entrada/salida y foco de teclado (10-12-2026):** se añadieron referencias internas a las acciones Copiar y Guardar para verificar su estado de foco sin invocar operaciones externas en las pruebas. La prueba de UI comprueba que las tres acciones de entrada (Abrir, Pegar, Capturar) y las dos de salida (Copiar, Guardar) están visibles y participan en la navegación por teclado. Commits: `0a71e58`, `cfe7aa4`. CI pendiente.
+
+
+**Cierre de implementación automatizable de Fase 6 (11-12-2026):** se consolidaron correcciones de foco en la barra superior, paleta, propiedades, zoom y acciones de entrada/salida del editor. Los atajos de herramientas ya no interceptan escritura o selección dentro de Entry, Text, Spinbox y Combobox. Las acciones deshabilitadas no bloquean la tabulación; el foco se transfiere al control activado con ratón y la paleta desplaza automáticamente la herramienta enfocada al viewport. Las pruebas UI/lógica de los commits `ccb294f`, `04728f0`, `0a71e58`, `cfe7aa4` y sus commits de documentación pasaron en Windows, macOS y Ubuntu según CI #344–#349. Los builds Windows y Linux de #347–#349 aparecen aprobados; los builds macOS ARM e Intel seguían en ejecución o cola en el último sondeo. No se registra la Fase 6 como cerrada: faltan pruebas manuales reales de navegación Tab/Shift+Tab de extremo a extremo, contraste/foco visible, lector de pantalla, escalado DPI y tamaños compactos en los tres sistemas. Estas comprobaciones requieren ejecutar la aplicación en escritorios reales y documentar resultados; la CI automatizada no las sustituye.
+
+**Siguiente trabajo tras completar la matriz manual de Fase 6:** retomar los pendientes de Fase 3 (accesibilidad de controles de resultados y validación visual del lanzador) y después cerrar los pendientes de Fase 0 y Fase 1, que siguen siendo dependencias abiertas. No se crea una Fase 7 artificial mientras haya fases anteriores sin satisfacer sus criterios de salida.
