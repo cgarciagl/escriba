@@ -173,10 +173,11 @@ class TestOnHotkey:
 
         eapp._on_hotkey(error=True)
 
-        eapp.tooltip.show.assert_called_once()
-        args = eapp.tooltip.show.call_args[0]
-        assert "Error" in args[0]
-        assert args[1] == "danger"
+        eapp.root.after.assert_called_once()
+        callback, message, level, duration = eapp.root.after.call_args[0][1:]
+        assert callback == eapp.tooltip.show
+        assert "Error" in message
+        assert level == "danger" and duration == 6000
 
     def test_normal_flow_captures_and_shows_menu(self, app):
         eapp, mock_pyperclip, mock_send, mock_sleep = app
@@ -234,6 +235,25 @@ class TestRepeatHotkeyAndWayland:
         assert hwnd_arg == 42
         assert last_arg["label"] == "≡  Resumir"
 
+    @pytest.mark.parametrize(
+        "handler",
+        [
+            "_on_picker_hotkey",
+            "_on_dictate_hotkey",
+            "_on_launcher_hotkey",
+            "_on_capture_hotkey",
+        ],
+    )
+    def test_hotkey_error_notifications_are_scheduled(self, app, handler):
+        eapp, *_ = app
+        with patch("escriba.app.ConfigManager.get", return_value="Ctrl+Alt+K"):
+            getattr(eapp, handler)(error=True)
+        eapp.root.after.assert_called_once()
+        callback, message, level, duration = eapp.root.after.call_args[0][1:]
+        assert callback == eapp.tooltip.show
+        assert "Error" in message
+        assert level == "danger" and duration == 6000
+
     def test_repeat_hotkey_without_last_action_opens_menu(self, app):
         eapp, mock_pyperclip, _, _ = app
         mock_pyperclip.paste.side_effect = ["orig", "hola"]
@@ -245,8 +265,11 @@ class TestRepeatHotkeyAndWayland:
         eapp, _, _, _ = app
         with patch("escriba.app.ConfigManager.get", return_value="Ctrl+Alt+R"):
             eapp._on_repeat_hotkey(error=True)
-        eapp.tooltip.show.assert_called_once()
-        assert eapp.tooltip.show.call_args[0][1] == "danger"
+        eapp.root.after.assert_called_once()
+        callback, message, level, duration = eapp.root.after.call_args[0][1:]
+        assert callback == eapp.tooltip.show
+        assert "Error" in message
+        assert level == "danger" and duration == 6000
 
     def test_notify_wayland_shows_warning_tooltip(self, app):
         eapp, _, _, _ = app
