@@ -641,8 +641,12 @@ class EditorToolbarMixin:
                     "keycap": keycap,
                 }
 
+                def _click_tool(_event=None, selected=tool_id, target=row):
+                    target.focus_set()
+                    self._select_tool(selected)
+
                 for widget in (row, ico_box, ico_lbl, text_lbl, keycap):
-                    widget.bind("<Button-1>", lambda _e, t=tool_id: self._select_tool(t))
+                    widget.bind("<Button-1>", _click_tool)
                     widget.bind("<Enter>", lambda _e, t=tool_id: self._on_tool_hover(t, True))
                     widget.bind("<Leave>", lambda _e, t=tool_id: self._on_tool_hover(t, False))
                     widget.bind("<MouseWheel>", _scroll_tools)
