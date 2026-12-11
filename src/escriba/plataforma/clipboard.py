@@ -170,7 +170,8 @@ def _win_set_clipboard(items: list[tuple[int | str, bytes]], required: int = 1, 
     else:
         return False
     try:
-        user32.EmptyClipboard()
+        if not user32.EmptyClipboard():
+            return False
         for index, (fmt, raw) in enumerate(items):
             if isinstance(fmt, str):
                 fmt = user32.RegisterClipboardFormatW(fmt)
