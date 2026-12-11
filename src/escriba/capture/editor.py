@@ -64,6 +64,11 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
         self._selected_idx: int | None = None
         self._step_counter = 1
         self._dirty = False
+        self._state_id = 0
+        self._saved_state_id = 0
+        self._next_state_id = 1
+        self._undo_state_ids: list[int] = []
+        self._redo_state_ids: list[int] = []
 
         self._tool = "arrow"
         self._color = EDITOR_COLORS[0]
@@ -98,6 +103,11 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
             self._selected_idx = None
             self._step_counter = 1
             self._dirty = False
+            self._state_id = 0
+            self._saved_state_id = 0
+            self._next_state_id = 1
+            self._undo_state_ids.clear()
+            self._redo_state_ids.clear()
             self._icon_cache.clear()
             self._build_window()
         else:
@@ -120,6 +130,11 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
         self._selected_idx = None
         self._step_counter = 1
         self._dirty = False
+        self._state_id = self._next_state_id
+        self._next_state_id += 1
+        self._saved_state_id = self._state_id
+        self._undo_state_ids.clear()
+        self._redo_state_ids.clear()
         self._fit_zoom()
         self._refresh_canvas()
         if status_msg:
@@ -127,19 +142,34 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
 
     # ── Undo / Redo ─────────────────────────────────────────
     def _push_undo(self):
-        self._dirty = True
         snap_img = self._base_image.copy() if self._base_image is not None else None
         self._undo_stack.append((snap_img, copy.deepcopy(self._annotations), self._step_counter))
+        self._undo_state_ids.append(self._state_id)
         if len(self._undo_stack) > 40:
             self._undo_stack.pop(0)
+            if self._undo_state_ids:
+                self._undo_state_ids.pop(0)
         self._redo_stack.clear()
+        self._redo_state_ids.clear()
+        self._state_id = self._next_state_id
+        self._next_state_id += 1
+        self._dirty = self._state_id != self._saved_state_id
 
     def _undo(self):
         if not self._undo_stack:
             return
         cur_img = self._base_image.copy() if self._base_image is not None else None
         self._redo_stack.append((cur_img, copy.deepcopy(self._annotations), self._step_counter))
+        self._redo_state_ids.append(self._state_id)
         self._base_image, self._annotations, self._step_counter = self._undo_stack.pop()
+        self._state_id = (
+            self._undo_state_ids.pop()
+            if self._undo_state_ids
+            else self._next_state_id
+        )
+        if not self._undo_state_ids and self._state_id == self._next_state_id:
+            self._next_state_id += 1
+        self._dirty = self._state_id != self._saved_state_id
         self._selected_idx = None
         self._refresh_canvas()
 
@@ -148,7 +178,16 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
             return
         cur_img = self._base_image.copy() if self._base_image is not None else None
         self._undo_stack.append((cur_img, copy.deepcopy(self._annotations), self._step_counter))
+        self._undo_state_ids.append(self._state_id)
         self._base_image, self._annotations, self._step_counter = self._redo_stack.pop()
+        self._state_id = (
+            self._redo_state_ids.pop()
+            if self._redo_state_ids
+            else self._next_state_id
+        )
+        if not self._redo_state_ids and self._state_id == self._next_state_id:
+            self._next_state_id += 1
+        self._dirty = self._state_id != self._saved_state_id
         self._selected_idx = None
         self._refresh_canvas()
 
@@ -262,6 +301,7 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
             return
         composed = render_annotated_image(self._base_image, self._annotations)
         if copy_image_to_clipboard(composed):
+            self._saved_state_id = self._state_id
             self._dirty = False
             self._set_status(tr("editor.copied_ok"))
             self.app.tooltip.show(tr("editor.copied_ok"), "success", 2500)
@@ -275,6 +315,7 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
         try:
             saved = save_image_dialog(self.window, composed)
             if saved:
+                self._saved_state_id = self._state_id
                 self._dirty = False
                 msg = tr("capture.saved", file=os.path.basename(saved))
                 self._set_status(msg)
