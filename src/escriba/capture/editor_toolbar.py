@@ -442,6 +442,7 @@ class EditorToolbarMixin:
             state="readonly", style="Escriba.TCombobox", width=6, font=(MONO_FONT, 9),
         )
         f_combo.pack(side=LEFT)
+        self._font_combo = f_combo
         f_combo.bind("<<ComboboxSelected>>", self._on_font_changed)
         self._set_tooltip(f_combo, tr("editor.font_label"))
 
@@ -735,10 +736,12 @@ class EditorToolbarMixin:
 
     # ── Selección de herramienta y propiedades ──────────────
     def _on_tool_key(self, event, tool_id: str):
-        # Ignorar si hay modificadores (Ctrl+C, Ctrl+V, etc.) o foco en Entry
+        # Ignorar si hay modificadores (Ctrl+C, Ctrl+V, etc.) o el foco
+        # está en un control que consume teclas para texto/selección.
         if event.state & (0x0004 | 0x0008 | 0x0010 if IS_MAC else 0x0004):
             return
-        if isinstance(event.widget, (tk.Entry, tk.Text)):
+        widget_class = event.widget.winfo_class()
+        if widget_class in {"Entry", "TEntry", "Text", "Spinbox", "TSpinbox", "TCombobox"}:
             return
         self._select_tool(tool_id)
 
