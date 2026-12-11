@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock, call, patch
 
+import tkinter as tk
+
 import pytest
 
 from escriba import app as escriba
@@ -33,6 +35,20 @@ def app(mock_escriba_deps):
     ):
         eapp = EscribaApp()
         yield eapp, mock_pyperclip, mock_send_ctrl_c, mock_sleep
+
+
+class TestSchedule:
+    @pytest.mark.parametrize(
+        "error",
+        [tk.TclError("application has been destroyed"), RuntimeError("main thread is not in main loop")],
+    )
+    def test_schedule_ignores_callbacks_after_tk_shutdown(self, app, error):
+        eapp, *_ = app
+        eapp.root.after.side_effect = error
+        assert eapp.schedule(lambda: None) is False
+
+        eapp.root.after.side_effect = None
+        assert eapp.schedule(lambda: None) is True
 
 
 class TestSafePaste:
