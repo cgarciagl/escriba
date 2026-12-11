@@ -328,6 +328,32 @@ class TestUpdateWithoutSha256:
         mock_download.assert_not_called()
         mock_thinking.assert_not_called()
 
+    def test_update_progress_is_scheduled_on_tk_thread(self, app):
+        from types import SimpleNamespace
+        from escriba.core.config import tr
+
+        eapp, _, _, _ = app
+        info = self._info("ab" * 32)
+
+        def fake_download(_info, on_progress, cancel_event):
+            on_progress(42)
+            return object()
+
+        with (
+            patch("escriba.core.updater.can_self_update", return_value=True),
+            patch("escriba.app.download_and_prepare", side_effect=fake_download),
+            patch("escriba.app.ThinkingWindow") as thinking_cls,
+            patch("escriba.app.threading.Thread", side_effect=lambda target, daemon: SimpleNamespace(start=target)),
+            patch.object(eapp, "schedule") as schedule,
+        ):
+            eapp.start_update(info)
+
+        thinking = thinking_cls.return_value
+        schedule.assert_any_call(
+            thinking.update_status,
+            tr("update.downloading_pct", app=escriba.APP_NAME, version=info.version, pct=42),
+        )
+
     def test_start_update_with_sha256_downloads(self, app):
         eapp, _, _, _ = app
         with (
