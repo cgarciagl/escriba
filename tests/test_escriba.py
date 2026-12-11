@@ -37,6 +37,37 @@ def app(mock_escriba_deps):
         yield eapp, mock_pyperclip, mock_send_ctrl_c, mock_sleep
 
 
+class TestAiWorkerThreadCallbacks:
+    def test_retry_and_status_callbacks_are_scheduled_on_tk_thread(self, app):
+        from escriba.assistant.result import _ResultSession, run_ai_action
+        from escriba.core.config import tr
+
+        eapp, *_ = app
+        session = _ResultSession(eapp, "prompt", "texto", None, "Etiqueta")
+        session.thinking = MagicMock()
+
+        def fake_generate(*_args, on_retry=None, on_status=None, **_kwargs):
+            on_retry(2, 3, 1.4, "temporal")
+            on_status("Usando proveedor alternativo")
+            return "respuesta", "gemini"
+
+        with (
+            patch("escriba.assistant.result.generate_text", side_effect=fake_generate),
+            patch.object(eapp, "schedule") as schedule,
+        ):
+            run_ai_action(eapp, session)
+
+        schedule.assert_any_call(
+            session.thinking.update_status,
+            tr("result.retrying", attempt=2, max_retries=3, sec=1),
+        )
+        schedule.assert_any_call(
+            session.thinking.update_status,
+            "Usando proveedor alternativo",
+        )
+        schedule.assert_any_call(session.finish, "respuesta", "gemini")
+
+
 class TestSchedule:
     @pytest.mark.parametrize(
         "error",
