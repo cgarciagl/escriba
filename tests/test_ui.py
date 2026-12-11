@@ -1667,3 +1667,25 @@ def test_capture_editor_top_bar_groups_actions_by_workflow(app, tk_root):
         assert cw.status_var.get() == tr("config.unsaved_changes")
 
         cw._close()
+
+
+def test_capture_editor_tool_shortcuts_do_not_override_font_combobox(app, tk_root):
+    from types import SimpleNamespace
+    from PIL import Image
+
+    from escriba.capture.editor import ImageEditorWindow
+
+    editor = ImageEditorWindow(app)
+    editor.show(Image.new("RGBA", (160, 100), (255, 255, 255, 255)))
+    _pump(tk_root)
+
+    editor._select_tool("select")
+    assert editor._font_combo.winfo_class() == "TCombobox"
+    editor._on_tool_key(
+        SimpleNamespace(state=0, widget=editor._font_combo),
+        "pen",
+    )
+    assert editor._tool == "select"
+
+    editor._close()
+    _pump(tk_root)
