@@ -439,3 +439,6 @@ No marcar una fase como terminada hasta completar sus criterios de salida. La in
 
 
 **Ajuste de foco validado en Windows (11-12-2026):** CI reveló que `focus_set()` no asigna el foco cuando la ventana Toplevel aún no está activa en el entorno de pruebas de Windows. Las acciones compuestas y filas de herramientas ahora usan `focus_force()` al recibir un clic, que es una interacción explícita del usuario. La prueba de historial también usa una instantánea válida de tres elementos, evitando un error de fixture al ejecutar Deshacer. Commits pendientes de CI.
+
+
+**Iteración de foco en propiedades del editor (10-12-2026):** se detectó que los selectores de color y grosor, así como los controles de zoom, podían ejecutarse con ratón sin transferir el foco al control activado. Esto dejaba el foco en un elemento anterior y podía hacer que la siguiente pulsación de Enter/Espacio actuara sobre otro control. Los controles de propiedades ahora transfieren el foco al recibir el clic; los controles de zoom lo hacen dentro de su activador común. Se amplió la prueba UI para comprobar clic y foco en color, grosor y zoom. Commits: `688a46b`, `6b7d2f6`. Validación CI pendiente.
