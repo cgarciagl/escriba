@@ -392,21 +392,34 @@ class TestTooltip:
 
 
 class TestWindowsBuild:
-    def test_autostart_checkbox_defaults_on_for_legacy_config_without_preference(self, app, monkeypatch):
+    def test_autostart_checkbox_uses_saved_first_run_preference(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
         from escriba.core.config import ConfigManager
 
-        ConfigManager.load()
-        ConfigManager._cache.pop("autostart", None)  # Simula una configuración anterior a esta preferencia.
+        ConfigManager.load()  # La configuración nueva incluye autostart=True.
         monkeypatch.setattr(
             "escriba.ui.settings_general.StartupManager.is_enabled",
-            lambda: (_ for _ in ()).throw(AssertionError("Debe usar el mismo valor por defecto que el arranque")),
+            lambda: (_ for _ in ()).throw(AssertionError("No debe consultar el sistema si existe preferencia")),
         )
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)
 
         assert cw.autostart_var.get() is True
+        cw._close()
+
+    def test_autostart_checkbox_uses_system_state_for_legacy_config(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+        from escriba.core.config import ConfigManager
+
+        ConfigManager.load()
+        ConfigManager._cache.pop("autostart", None)  # Configuración anterior a la preferencia.
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+
+        assert cw.autostart_var.get() is False
         cw._close()
 
     def test_config_window_builds_with_welcome(self, app, monkeypatch):
