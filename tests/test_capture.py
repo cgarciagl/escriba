@@ -244,6 +244,7 @@ class TestEditorOutputAndHistoryActions:
         editor.window.winfo_exists.return_value = True
         editor._base_image = Image.new("RGBA", (24, 16), (255, 255, 255, 255))
         editor._dirty = True
+        editor._refresh_canvas = MagicMock()
         return editor
 
     def test_copy_exports_composed_image_and_clears_modified_state(self):
