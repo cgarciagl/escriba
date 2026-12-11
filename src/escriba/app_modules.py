@@ -633,8 +633,9 @@ class UpdateController:
 
         def on_progress(pct: int | None):
             if pct is not None:
-                thinking.update_status(
-                    tr("update.downloading_pct", app=APP_NAME, version=info.version, pct=pct)
+                self.app.schedule(
+                    thinking.update_status,
+                    tr("update.downloading_pct", app=APP_NAME, version=info.version, pct=pct),
                 )
 
         def task():
