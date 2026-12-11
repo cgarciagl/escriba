@@ -421,7 +421,9 @@ class StartupManager:
 
     @staticmethod
     def _autostart_dir() -> str:
-        base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+        base = os.environ.get("XDG_CONFIG_HOME", "")
+        if not base or not os.path.isabs(base):
+            base = os.path.expanduser("~/.config")
         return os.path.join(base, "autostart")
 
     @classmethod
