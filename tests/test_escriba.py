@@ -356,8 +356,11 @@ class TestLauncherHotkey:
     def test_on_launcher_hotkey_error_shows_danger_tooltip(self, app):
         eapp, _, _, _ = app
         eapp._on_launcher_hotkey(error=True)
-        eapp.tooltip.show.assert_called_once()
-        assert eapp.tooltip.show.call_args[0][1] == "danger"
+        eapp.root.after.assert_called_once()
+        callback, message, level, duration = eapp.root.after.call_args[0][1:]
+        assert callback == eapp.tooltip.show
+        assert "Error" in message
+        assert level == "danger" and duration == 6000
 
 
 
@@ -468,8 +471,11 @@ class TestHotkeyResolution:
         eapp, _, _, _ = app
         with patch.object(escriba.ConfigManager, "get", return_value=None):
             eapp._on_capture_hotkey(error=True)
-        msg = eapp.tooltip.show.call_args.args[0]
+        eapp.root.after.assert_called_once()
+        callback, msg, level, duration = eapp.root.after.call_args[0][1:]
+        assert callback == eapp.tooltip.show
         assert escriba.format_hotkey_label(escriba.DEFAULT_CAPTURE_HOTKEY) in msg
+        assert level == "danger" and duration == 6000
 
 
 class TestModuleLifecycle:
