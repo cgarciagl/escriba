@@ -143,7 +143,10 @@ class TestStartupManager:
     def test_desktop_quote_escapes_percent_and_exec_metacharacters(self):
         quote = linux_platform.StartupManager._desktop_quote
         assert quote("/opt/Escriba 100%") == '"/opt/Escriba 100%%"'
-        assert quote('/opt/a"b\\c        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        assert quote('/opt/a"b') == '"/opt/a\\"b"'
+
+    def test_enable_is_enabled_and_disable(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
         mgr = linux_platform.StartupManager
 
         assert mgr.is_enabled() is False
