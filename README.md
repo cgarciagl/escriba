@@ -398,8 +398,20 @@ Want to build, run tests, or contribute? Architecture details, test/build comman
 
 ---
 
+## 🔒 Security
+
+Please do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for how to report them privately.
+
+---
+
 ## 📄 Credits
 
 Created by **Carlos García Trujillo**.
 
 Independent cross-platform project (Windows, macOS, and Linux) built with Python, [`ttkbootstrap`](https://ttkbootstrap.readthedocs.io/), [`pystray`](https://pystray.readthedocs.io/), [`Pillow`](https://python-pillow.org/), and the Google Gemini / OpenAI-compatible APIs.
+
+---
+
+## 📄 License
+
+Escriba is distributed under the **MIT License**. See [LICENSE](LICENSE).
