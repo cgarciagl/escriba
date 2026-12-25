@@ -87,6 +87,7 @@ if args.lang == "en":
     RES_FINAL = ("Dear colleagues,\n\nPlease note that Thursday's meeting has been moved "
                  "to Friday at 10:00 AM. Kindly confirm your attendance.\n\nBest regards.")
     ERR_ACTION = "Open settings"
+    EDITOR_RES = "The Thursday meeting has been moved to Friday. Please let everyone know."
 else:
     TEXT = ("Estimados colegas, les escribo para comentarles que la reunión del jueves "
             "se mueve al viernes a las 10, por favor confirmen su asistencia.")
@@ -99,6 +100,7 @@ else:
                  "trasladado al viernes a las 10:00 h. Les agradeceré que confirmen su asistencia.\n\n"
                  "Saludos cordiales.")
     ERR_ACTION = "Abrir configuración"
+    EDITOR_RES = "La reunión del jueves se pasa al viernes. Por favor, avisen a todos."
 
 with patch("escriba.assistant.menu.get_foreground_window", return_value=1), \
      patch("escriba.assistant.menu.bring_app_to_front"), patch("escriba.assistant.menu.is_ready", return_value=True), \
@@ -160,6 +162,16 @@ with patch("escriba.ui.settings_general.StartupManager.is_enabled", return_value
     shot(cw.window, "10_config_asistente")
     nb.select(2)
     shot(cw.window, "11_config_acciones")
+    cw._open_actions_editor()
+    _ae = cw._actions_editor
+    with patch("escriba.ui.settings_actions.generate_text", return_value=(EDITOR_RES, "gemini")), \
+         patch("escriba.ui.settings_actions.threading.Thread",
+               side_effect=lambda target, daemon=True: MagicMock(start=target)):
+        _ae._run_test()
+    shot(_ae.window, "11b_editor_acciones")
+    _ae._toggle_advanced()
+    shot(_ae.window, "11c_editor_avanzadas")
+    _ae.close()
     nb.select(3)
     shot(cw.window, "12_config_lanzador")
     nb.select(4)

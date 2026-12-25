@@ -86,7 +86,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/assistant/transforms.py` | Transformaciones locales sin IA (mayúsculas, `snake_case`/`camelCase`, slug, unir/ordenar/deduplicar líneas, estadísticas) y `local_actions()`, que el menú muestra como pseudoacciones (`"local": id`) al filtrar con texto seleccionado. |
 | `src/escriba/assistant/dictation.py` | `DictationWindow`: indicador «Grabando…», graba con `AudioRecorder` y envía el audio como adjunto a `start_ai_action` (pega en la ventana de origen con `auto_replace`). |
 | `src/escriba/assistant/menu.py` | `FloatingMenu`: paleta de acciones de IA con filtrado por `mode`/`apps`, `recent_prompts`, guardado rápido y `{input:...}` (re-exporta `launcher.window` y `launcher.core` por compatibilidad). |
-| `src/escriba/assistant/result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, encadenamiento `🔗 Encadenar`, pegado HTML con `rich_paste`). |
+| `src/escriba/assistant/result.py` | `run_ai_action`/`start_ai_action` y `ResultWindow` (streaming, diff por palabra con `word_diff()`, Markdown, historial de sesión `◀`/`▶`, contador de palabras y latencia, ajuste multi-turno, menú **Más** con encadenamiento, pegado HTML con `rich_paste`). |
 | **`launcher/`** | **Pilar 2: lanzador universal** |
 | `src/escriba/launcher/core.py` | Fachada de la lógica pura del lanzador universal (sin Tk): re-exporta `text`, `queries`, `calc`, `search` y `storage` para mantener los imports existentes. |
 | `src/escriba/launcher/queries.py` | Consultas con prefijo: IA (`?`, `ai`, `cmd`/`>`, `clip`, `tr`, `def`, `syn`, `sum <url>`, `/acción`), web (`g`, `yt`, `gh`, `w`, URLs directas), historial de portapapeles (`cb`) y herramientas (`parse_launcher_tools_query`: snippets `;`/`;+nombre`, notas `note`, historial de IA `hist`). |
@@ -95,7 +95,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/launcher/search.py` | Comandos del sistema, puntuación difusa (`score_launcher_item`) y `filter_launcher_items` (orden de prioridad de las consultas y ranking por uso). |
 | `src/escriba/launcher/storage.py` | Caché de apps en disco (`launcher_cache.json`, TTL 24 h), apps portables/personalizadas, carpetas favoritas, snippets (`load_snippets`/`save_snippet`/`delete_snippet`) y notas rápidas (`notes_path`/`append_note`). |
 | `src/escriba/launcher/text.py` | Helper `_truncate` compartido por los submódulos del lanzador. |
-| `src/escriba/launcher/window.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. Ejecuta cada resultado con la tabla `_ITEM_HANDLERS` (tipo → método `_exec_*`). |
+| `src/escriba/launcher/window.py` | `LauncherWindow`: interfaz del lanzador universal (`Alt+Space`) con búsqueda difusa, apps, carpetas favoritas, portapapeles, utilidades offline, comandos del sistema e IA instantánea. Ejecuta cada resultado con la tabla `_ITEM_HANDLERS` (tipo → método `_exec_*`); el pie muestra las teclas de `_KEY_HINTS`, que hay que ampliar al añadir un tipo. |
 | `src/escriba/launcher/inline_ai.py` | `build_ai_request()` (prompt, texto, etiqueta y opciones de `?`/`cmd`/`tr`) y `LauncherInlineAIMixin`: respuesta de IA en línea dentro del lanzador (streaming, cancelación, error y paso a `ResultWindow`). |
 | **`capture/`** | **Pilar 3: captura y editor de pantalla** |
 | `src/escriba/capture/engine.py` | Motor gráfico puro sobre Pillow (sin Tk): paleta/herramientas, iconos vectoriales antialiaseados, geometría (`annotation_bbox`, `hit_test_annotation`, `move_annotation`) y render de anotaciones (`render_annotated_image`). |
@@ -111,7 +111,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/ui/settings_ai.py` | `AiTabMixin`: pestaña IA (proveedor principal y respaldo, Gemini, proveedor alternativo OpenAI-compatible), carga de modelos y validación/guardado de esos valores. |
 | `src/escriba/ui/settings_modules.py` | `ModuleTabsMixin`: pestañas Asistente / Lanzador / Captura, activación de módulos (`_sync_module_controls`), `resolve_hotkey_conflicts` y guardado de atajos con recarga en caliente. |
 | `src/escriba/ui/settings_general.py` | `GeneralTabMixin`: pestaña General (idioma, inicio automático, actualizaciones) y su guardado. |
-| `src/escriba/ui/settings_actions.py` | `ActionsTabMixin`: pestaña y editor visual de acciones de IA (lista, formulario con `apps`, importar/exportar, abrir/restablecer `actions.json`). |
+| `src/escriba/ui/settings_actions.py` | `ActionsTabMixin`: pestaña Acciones (resumen, abrir/restablecer `actions.json`) y `ActionsEditorWindow`: editor en ventana propia (lista por secciones, prompt, opciones avanzadas, **Probar** sin guardar, importar/exportar; pregunta al cerrar con cambios). |
 | `src/escriba/ui/settings_dialogs.py` | `LauncherDialogsMixin`: diálogos secundarios de gestión de apps portables/personalizadas y carpetas favoritas del lanzador, y `open_snippets_dialog()` (gestor de snippets). |
 | `src/escriba/ui/tray.py` | `TrayIconManager` — ícono, menú (lanzador, captura, editor de imágenes, historial, configuración) y tooltip dinámico en la bandeja del sistema via `pystray`. |
 | `assets/` | Recursos gráficos (`escriba.ico`, `escriba_logo.png`); PyInstaller los copia a la raíz del bundle (`RESOURCE_DIR`). |
@@ -170,7 +170,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 ## Referencia técnica
 
 ### Esquema de `actions.json`
-Puedes gestionarlas desde la pestaña **Acciones** en Configuración o editando directamente `actions.json` (`%APPDATA%\Escriba\actions.json` en Windows, `~/Library/Application Support/Escriba/actions.json` en macOS, `~/.config/Escriba/actions.json` en Linux):
+Puedes gestionarlas desde el editor de acciones (*Configuración → Acciones*) o editando directamente `actions.json` (`%APPDATA%\Escriba\actions.json` en Windows, `~/Library/Application Support/Escriba/actions.json` en macOS, `~/.config/Escriba/actions.json` en Linux):
 
 ```json
 [

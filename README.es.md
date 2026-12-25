@@ -79,8 +79,8 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/resultado-cambios.png" alt="Vista Cambios con líneas eliminadas en rojo y añadidas en verde" width="400"><br>
-      <sub><b>Vista de cambios</b>: diff línea a línea entre original y resultado</sub>
+      <img src="docs/capturas/resultado-cambios.png" alt="Vista Cambios con palabras quitadas tachadas en rojo y añadidas en verde" width="400"><br>
+      <sub><b>Vista de cambios</b>: palabras quitadas y añadidas, marcadas en su sitio</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/error.png" alt="Aviso de error con botón Abrir configuración" width="360"><br>
@@ -184,7 +184,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
   <tr>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/configuracion-acciones.png" alt="Editor visual de acciones" width="360"><br>
-      <sub><b>Editor de acciones</b>: crea, reordena, importa y exporta acciones</sub>
+      <sub><b>Editor de acciones</b>: crea, ordena y prueba acciones antes de guardar</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/configuracion-general.png" alt="Pestaña General" width="360"><br>
@@ -272,7 +272,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.
 * ⚠️ **Detección de respuestas cortadas**: si el modelo se detiene antes de terminar, Escriba te avisa, pregunta antes de sustituir tu texto y nunca lo reemplaza de forma automática.
-* 🔍 **Tres vistas**: **Resultado** (editable), **Original** y **Cambios** (diferencias línea a línea), con contador de palabras y tiempo de generación.
+* 🔍 **Tres vistas**: **Resultado** (editable), **Original** y **Cambios** (diferencias palabra por palabra), con contador de palabras y tiempo de generación.
 * ✨ **Ajuste iterativo**: pide cambios sobre el resultado ("más breve", "más formal"…) y vuelve a versiones anteriores con `◀`/`▶`.
 * 🔗 **Encadenar acciones**: pasa el resultado a otra acción (por ejemplo, *Resumir → Traducir al inglés*).
 * 📋 **Pegado con formato (opcional)**: conserva negritas, listas y encabezados al pegar en correos o documentos.
@@ -284,7 +284,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * 🔄 **Reintentos automáticos** cuando el servicio está saturado.
 * 🔒 **Claves protegidas**: cifradas con tu cuenta de Windows, guardadas en el Llavero en macOS y en el llavero de la sesión en Linux (Secret Service con `secret-tool`; si no está disponible, en un archivo privado). Escriba también respeta lo que tengas en el portapapeles.
 * 🩺 **Registro de errores privado**: `escriba.log`, junto a `config.json`, solo anota fallos técnicos, nunca tus textos, respuestas de la IA ni claves. *Configuración → General → Copiar diagnóstico* lo copia listo para pegarlo en un reporte.
-* 🧩 **Editor de acciones**: crea, ordena, importa y exporta tus propias acciones desde *Configuración → Acciones*.
+* 🧩 **Editor de acciones**: crea, ordena, prueba, importa y exporta tus propias acciones desde *Configuración → Acciones → Abrir el editor de acciones*.
 
 ---
 
@@ -343,7 +343,7 @@ En el primer arranque, Escriba crea su carpeta de configuración, muestra el ban
 | **⬅️ Sustituir texto** | `Ctrl+Enter` / `⌘↩` | Pega el resultado en la ventana de origen y restaura el portapapeles |
 | **📋 Copiar** | `Ctrl+Shift+C` / `⌘⇧C` | Copia el texto preservando indentación (o en HTML si `rich_paste` está activo) |
 | **🔄 Regenerar** | `Ctrl+R` / `⌘R` | Vuelve a generar con el mismo prompt |
-| **🔗 Encadenar** | Botón **Encadenar** | Pasa el resultado actual a otra acción |
+| **Encadenar** | Menú **Más ▾** | Pasa el resultado actual a otra acción |
 | **Alternar vista** | `Ctrl+O` / `⌘O` | Alterna entre *Resultado*, *Original* y *Cambios (diff)* |
 | **✨ Ajustar** | `Enter` en la barra inferior | Envía una instrucción de refinamiento sobre el resultado actual |
 | **Cerrar** | `Esc` | Cierra la ventana (y cancela si estaba en *streaming*) |
@@ -372,7 +372,7 @@ Configura cualquier servidor con `/chat/completions`:
 Activa **"Si el proveedor principal falla, usar el otro"** para habilitar el *fallback* automático (solo se activa si el primero falla antes de emitir texto).
 
 ### Acciones personalizadas
-En la pestaña **Acciones** puedes crear, editar, reordenar, importar y exportar acciones. Para cada una eliges su prompt, sección, atajo, si funciona con selección, sin ella o en ambos casos, en qué aplicaciones aparece y si debe sustituir el texto automáticamente.
+En *Configuración → Acciones → Abrir el editor de acciones* puedes crear, editar, reordenar, importar y exportar acciones, y probar el prompt con un texto de ejemplo con **Probar** antes de guardar. Para cada una eliges su prompt, sección, atajo, si funciona con selección, sin ella o en ambos casos, en qué aplicaciones aparece y si debe sustituir el texto automáticamente.
 
 Los prompts admiten variables que se rellenan al ejecutarlos: `{app}` (aplicación activa), `{clipboard}`, `{lang}`, `{date}`, `{time}`, `{datetime}` y `{input:Etiqueta}` (te pide un valor antes de ejecutar). Si prefieres editar el archivo a mano, usa **Abrir actions.json** en la pestaña **General**.
 

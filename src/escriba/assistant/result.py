@@ -49,7 +49,7 @@ from escriba.plataforma import (
     shortcut_label,
 )
 from escriba.ui.common import (
-    _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_CARD, _FM_HOVER, _FM_MUTED,
+    _FM_ACCENT, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_CARD, _FM_HOVER, _FM_MUTED,
     _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT, ThinkingWindow, apply_dark_style, center_window, scaled,
 )
 
@@ -163,6 +163,67 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
                 pyperclip.copy(original_clip)
             except Exception:
                 log_exception()
+
+
+def _diff_tokens(tokens_a: list[str], tokens_b: list[str]) -> list[tuple[str, str]]:
+    segments: list[tuple[str, str]] = []
+    # Con textos largos, autojunk (activo por defecto) evita que las palabras muy repetidas
+    # disparen el tiempo de cálculo.
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, tokens_a, tokens_b).get_opcodes():
+        if tag == "equal":
+            segments.append(("same", "".join(tokens_b[j1:j2])))
+            continue
+        if i2 > i1:
+            segments.append(("del", "".join(tokens_a[i1:i2])))
+        if j2 > j1:
+            segments.append(("add", "".join(tokens_b[j1:j2])))
+    return segments
+
+
+def word_diff(original: str, current: str) -> list[tuple[str, str]]:
+    """Diferencias por palabra como lista de ("same" | "del" | "add", texto).
+
+    Une los cambios separados solo por un espacio o un signo para que se lean como frases, y si
+    una parte se reescribió casi entera la muestra completa en vez de palabra por palabra.
+    """
+    # "10:00", "3.5" o "Thursday's" cuentan como una sola palabra.
+    token_re = re.compile(r"\s+|\w+(?:[.,:/'’-]\w+)*|[^\w\s]")
+    out: list[tuple[str, str]] = []
+    old = new = ""
+
+    def flush():
+        nonlocal old, new
+        if old:
+            out.append(("del", old))
+        if new:
+            out.append(("add", new))
+        old = new = ""
+
+    # Primero por líneas: lo que no cambió no entra en la comparación por palabras.
+    lines_a, lines_b = original.splitlines(keepends=True), current.splitlines(keepends=True)
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, lines_a, lines_b, autojunk=False).get_opcodes():
+        a, b = "".join(lines_a[i1:i2]), "".join(lines_b[j1:j2])
+        if tag == "equal":
+            flush()
+            out.append(("same", b))
+            continue
+        segments = _diff_tokens(token_re.findall(a), token_re.findall(b))
+        kept = sum(len(re.sub(r"\W", "", text)) for kind, text in segments if kind == "same")
+        if kept < 0.25 * max(len(re.sub(r"\W", "", a)), len(re.sub(r"\W", "", b))):
+            segments = [("del", a), ("add", b)]
+        for i, (kind, text) in enumerate(segments):
+            if kind == "del":
+                old += text
+            elif kind == "add":
+                new += text
+            elif (old or new) and i + 1 < len(segments) and not re.search(r"\w|\n", text):
+                old += text
+                new += text
+            else:
+                flush()
+                out.append(("same", text))
+    flush()
+    return out
 
 
 # ─────────────────────────────────────────────────────────────
@@ -475,11 +536,14 @@ class ResultWindow:
             font=(UI_FONT, 12, "bold"), bg=_FM_BG, fg=_FM_TEXT,
         )
         self._title_lbl.pack(side=LEFT)
-        badge_f = tk.Frame(hdr, bg=_FM_ACCENT)
-        badge_f.pack(side=RIGHT)
+        # A la derecha: historial, palabras y modelo.
+        info = tk.Frame(hdr, bg=_FM_BG)
+        info.pack(side=RIGHT)
+        badge_f = tk.Frame(info, bg=_FM_BADGE)
+        badge_f.pack(side=LEFT)
         self._badge = tk.Label(
             badge_f, text=tr("result.generating") if streaming else provider_badge(provider, model),
-            font=(UI_FONT, 8, "bold"), bg=_FM_ACCENT, fg=_FM_ACCENT_FG, padx=7, pady=3,
+            font=(UI_FONT, 8, "bold"), bg=_FM_BADGE, fg=_FM_ACCENT_TEXT, padx=7, pady=3,
         )
         self._badge.pack()
 
@@ -522,8 +586,6 @@ class ResultWindow:
         )
         if selected_text.strip():
             self._diff_rb.pack(side=LEFT)
-        tk.Label(bar, text=shortcut_label("Ctrl+O"), font=(UI_FONT, 8),
-                 bg=_FM_BG, fg=_FM_MUTED).pack(side=LEFT, padx=(8, 0))
 
         self._stop_btn = tb.Button(bar, text=tr("result.stop"), style="Escriba.TButton",
                                    command=self._stop)
@@ -531,15 +593,15 @@ class ResultWindow:
             self._stop_btn.pack(side=RIGHT)
 
         self._hist_next_btn = tb.Button(
-            bar, text="▶", style="Escriba.TButton", width=2,
+            info, text="▶", style="Escriba.TButton", width=2,
             command=lambda: self._step_history(-1),
         )
         self._hist_prev_btn = tb.Button(
-            bar, text="◀", style="Escriba.TButton", width=2,
+            info, text="◀", style="Escriba.TButton", width=2,
             command=lambda: self._step_history(1),
         )
         self._words_lbl = tk.Label(
-            bar, text="" if streaming else _word_count_text(selected_text, result, self.elapsed_s),
+            info, text="" if streaming else _word_count_text(selected_text, result, self.elapsed_s),
             font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED,
         )
         if not streaming:
@@ -560,6 +622,13 @@ class ResultWindow:
                                      command=self._refine)
         self._refine_btn.pack(side=LEFT)
         self._refine_entry.bind("<Return>", lambda e: self._refine())
+        self._refine_hint = tk.Label(
+            self._refine_entry, text=tr("result.refine_placeholder"), font=(UI_FONT, 9),
+            bg=_FM_CARD, fg=_FM_MUTED, bd=0, cursor="xterm",
+        )
+        self._refine_hint.bind("<Button-1>", lambda e: self._refine_entry.focus_set())
+        self._refine_var.trace_add("write", lambda *_a: self._sync_refine_hint())
+        self._sync_refine_hint()
 
         primary_is_replace = self.can_replace
         replace_verb = tr("result.replace_verb") if selected_text.strip() else tr("result.insert_verb")
@@ -576,20 +645,18 @@ class ResultWindow:
             btns, text=f"{tr('result.regenerate')}   {shortcut_label('Ctrl+R')}",
             style="Escriba.TButton", command=self._regenerate,
         )
-        self._chain_btn = tb.Button(
-            btns, text=tr("result.chain"),
-            style="Escriba.TButton", command=self._open_chain_menu,
+        self._more_btn = tb.Button(
+            btns, text=tr("result.more"), style="Escriba.TButton", command=self._open_more_menu,
         )
 
+        # Izquierda: seguir trabajando el texto. Derecha: usarlo.
         if primary_is_replace:
             self._replace_btn.pack(side=RIGHT, ipady=4)
-            self._copy_btn.pack(side=LEFT, ipady=2)
+            self._copy_btn.pack(side=RIGHT, ipady=2, padx=(0, 6))
         else:
             self._copy_btn.pack(side=RIGHT, ipady=4)
-        self._regen_btn.pack(side=LEFT, ipady=2, padx=(6, 0))
-        self._chain_btn.pack(side=LEFT, ipady=2, padx=(6, 0))
-        tk.Label(btns, text=tr("result.esc_closes"), font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED
-                 ).pack(side=LEFT, padx=(8, 0))
+        self._regen_btn.pack(side=LEFT, ipady=2)
+        self._more_btn.pack(side=LEFT, ipady=2, padx=(6, 0))
 
         # ── Área de texto: resultado, original y diff ────────
         self.txt_frame = tk.Frame(frame, bg=_FM_BG)
@@ -599,8 +666,7 @@ class ResultWindow:
         self.original_widget.configure(state="disabled", fg=_FM_MUTED)
         self.diff_widget = self._make_text(self.txt_frame, "")
         self.diff_widget.tag_configure("diff_add", background="#14332a", foreground="#6ee7b7")
-        self.diff_widget.tag_configure("diff_del", background="#3b1923", foreground="#fda4af")
-        self.diff_widget.tag_configure("diff_ctx", foreground=_FM_MUTED)
+        self.diff_widget.tag_configure("diff_del", background="#3b1923", foreground="#fda4af", overstrike=True)
         self.diff_widget.configure(state="disabled")
         self._configure_markdown_tags(self.text_widget)
         self._scroll = tb.Scrollbar(self.txt_frame, style="Escriba.Vertical.TScrollbar")
@@ -618,16 +684,22 @@ class ResultWindow:
         win.protocol("WM_DELETE_WINDOW", self._close)
 
     # ── Construcción ────────────────────────────────────────
+    def _sync_refine_hint(self):
+        if self._refine_var.get():
+            self._refine_hint.place_forget()
+        else:
+            self._refine_hint.place(x=scaled(self.window, 8), rely=0.5, anchor=W)
+
     def _pack_bar_extras(self):
         try:
             entries = self.app.history.entries()
         except Exception:
             entries = []
+        self._words_lbl.pack(side=LEFT, padx=(8, 0))
         if len(entries) > 1:
-            self._hist_next_btn.pack(side=RIGHT, padx=(2, 0))
-            self._hist_prev_btn.pack(side=RIGHT)
+            self._hist_prev_btn.pack(side=LEFT, padx=(8, 0))
+            self._hist_next_btn.pack(side=LEFT, padx=(2, 0))
             self._sync_history_buttons(len(entries))
-        self._words_lbl.pack(side=RIGHT, padx=(0, 8))
 
     def _sync_incomplete(self):
         """Muestra u oculta el aviso de respuesta cortada sobre la barra de vistas."""
@@ -726,25 +798,18 @@ class ResultWindow:
             w.tag_add("md_heading", f"1.0+{m.start()}c", f"1.0+{m.end()}c")
 
     def _render_diff(self):
-        current = self.text_widget.get("1.0", "end-1c").splitlines(keepends=True)
-        orig = self.selected_text.splitlines(keepends=True)
         w = self.diff_widget
         w.configure(state="normal")
         w.delete("1.0", tk.END)
-        sm = difflib.SequenceMatcher(None, orig, current)
-        for tag, i1, i2, j1, j2 in sm.get_opcodes():
-            if tag == "equal":
-                w.insert(tk.END, "".join(current[j1:j2]), "diff_ctx")
-            elif tag in ("replace", "delete"):
-                for line in orig[i1:i2]:
-                    w.insert(tk.END, f"- {line}", "diff_del")
-                    if not line.endswith("\n"):
-                        w.insert(tk.END, "\n", "diff_del")
-            if tag in ("replace", "insert"):
-                for line in current[j1:j2]:
-                    w.insert(tk.END, f"+ {line}", "diff_add")
-                    if not line.endswith("\n"):
-                        w.insert(tk.END, "\n", "diff_add")
+        previous = ""
+        for kind, text in word_diff(self.selected_text, self.text_widget.get("1.0", "end-1c")):
+            if kind == "del":
+                # Un salto borrado se marca con un símbolo: tachado no se vería.
+                text = re.sub(r"\r?\n", "↵ ", text)
+            elif kind == "add" and previous and not previous[-1].isspace():
+                w.insert(tk.END, " ")
+            w.insert(tk.END, text, {"del": "diff_del", "add": "diff_add"}.get(kind, ""))
+            previous = text if kind == "del" else ""
         w.configure(state="disabled")
 
     def _show_widget(self, widget: tk.Text):
@@ -807,7 +872,7 @@ class ResultWindow:
         self._copy_btn.configure(state=state)
         self._refine_btn.configure(state=state)
         self._refine_entry.configure(state=state)
-        self._chain_btn.configure(state=state)
+        self._more_btn.configure(state=state)
         self._regen_btn.configure(state="normal" if enabled and self.can_regenerate else "disabled")
         self._replace_btn.configure(state="normal" if enabled and self.can_replace else "disabled")
 
@@ -933,32 +998,45 @@ class ResultWindow:
         if self._actions_enabled and self.can_replace:
             self._replace_btn.configure(state="normal")
 
-    def _open_chain_menu(self):
-        if not self._actions_enabled:
-            return
+    def _menu(self, parent) -> tk.Menu:
+        return tk.Menu(
+            parent, tearoff=0,
+            bg=_FM_CARD, fg=_FM_TEXT,
+            activebackground=_FM_HOVER, activeforeground=_FM_TEXT,
+            disabledforeground=_FM_MUTED,
+            bd=1,
+        )
+
+    def _build_more_menu(self) -> tk.Menu:
+        """Menú «Más»: encadenar, alternar con el original y cerrar."""
+        menu = self._menu(self.window)
         actions, _ = load_actions()
         chainable = [
             a for a in actions
             if (a.get("mode", "selection") or "selection") in ("selection", "both")
             and not extract_prompt_inputs(a["prompt"])
         ]
-        if not chainable:
+        if chainable:
+            chain = self._menu(menu)
+            for action in chainable:
+                chain.add_command(label=action["label"], command=lambda a=action: self._chain_action(a))
+            menu.add_cascade(label=tr("result.chain"), menu=chain)
+        if self.selected_text.strip():
+            menu.add_command(label=tr("result.toggle_original"), accelerator=shortcut_label("Ctrl+O"),
+                             command=self._toggle_view)
+        menu.add_separator()
+        menu.add_command(label=tr("result.close"), accelerator="Esc", command=self._close)
+        return menu
+
+    def _open_more_menu(self):
+        if not self._actions_enabled:
             return
-        menu = tk.Menu(
-            self.window, tearoff=0,
-            bg=_FM_CARD, fg=_FM_TEXT,
-            activebackground=_FM_HOVER, activeforeground=_FM_TEXT,
-            bd=1,
-        )
-        for action in chainable:
-            menu.add_command(
-                label=action["label"],
-                command=lambda a=action: self._chain_action(a),
-            )
+        menu = self._build_more_menu()
         try:
-            x = self._chain_btn.winfo_rootx()
-            y = self._chain_btn.winfo_rooty() + self._chain_btn.winfo_height()
-            menu.tk_popup(x, y)
+            menu.tk_popup(
+                self._more_btn.winfo_rootx(),
+                self._more_btn.winfo_rooty() + self._more_btn.winfo_height(),
+            )
         finally:
             menu.grab_release()
 

@@ -55,7 +55,7 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
     def __init__(self, app: EscribaApp):
         self.app = app
         self.window = None
-        self._actions_dirty = False
+        self._actions_editor = None
 
     # ── Helpers de maquetación ──────────────────────────────
     @staticmethod
@@ -476,10 +476,6 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         ok, note = self._validate_ai_settings()
         if not ok:
             return
-        actions_note = self._save_pending_actions()
-        if actions_note is None:
-            return
-        note += actions_note
 
         self._apply_language()
         if not self._save_ai_settings():
@@ -497,6 +493,8 @@ class ConfigWindow(AiTabMixin, ModuleTabsMixin, ActionsTabMixin, LauncherDialogs
         self.window.after(900, self._close)
 
     def _close(self):
+        if not self._close_actions_editor():
+            return
         if self._alive():
             self.window.destroy()
         self.window = None

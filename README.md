@@ -79,8 +79,8 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
-      <img src="docs/capturas/en/result-diff.png" alt="Changes view with removed lines in red and added lines in green" width="400"><br>
-      <sub><b>Changes view</b>: line-by-line diff between original and result</sub>
+      <img src="docs/capturas/en/result-diff.png" alt="Changes view with removed words struck through in red and added words in green" width="400"><br>
+      <sub><b>Changes view</b>: words removed and added, marked in place</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/error.png" alt="Error notification with an Open settings button" width="360"><br>
@@ -184,7 +184,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
   <tr>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/settings-actions.png" alt="Visual action editor" width="360"><br>
-      <sub><b>Action editor</b>: create, reorder, import and export actions</sub>
+      <sub><b>Action editor</b>: create, reorder and test actions before saving</sub>
     </td>
     <td align="center" valign="top" width="50%">
       <img src="docs/capturas/en/settings-general.png" alt="General settings tab" width="360"><br>
@@ -273,7 +273,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.
 * ⚠️ **Cut-off detection**: if the model stops before finishing, Escriba tells you, asks before replacing your text and never auto-replaces it.
-* 🔍 **Three views**: **Result** (editable), **Original**, and **Changes** (line-by-line diff), with word count and generation latency.
+* 🔍 **Three views**: **Result** (editable), **Original**, and **Changes** (word-by-word diff), with word count and generation latency.
 * ✨ **Iterative refinement**: ask for adjustments on the result ("shorter", "more formal"…) and step back through previous versions with `◀`/`▶`.
 * 🔗 **Chain actions**: pass the current result directly into another action (e.g. *Summarize → Translate to Spanish*).
 * 📋 **Rich-text paste (optional)**: preserves bold, lists, and headings as HTML when pasting into emails or documents.
@@ -285,7 +285,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * 🔄 **Automatic retries** with exponential backoff when a service is busy.
 * 🔒 **Protected secrets**: encrypted with Windows DPAPI, stored in macOS Keychain, or in the Linux session keyring (Secret Service via `secret-tool`, falling back to `config.json` with `0600` permissions when it is unavailable). Escriba also preserves non-text clipboard contents.
 * 🩺 **Private error log**: `escriba.log`, next to `config.json`, records technical failures only, never your texts, AI responses or keys. *Settings → General → Copy diagnostics* copies it, ready to paste into a bug report.
-* 🧩 **Action editor**: create, reorder, import, and export custom actions from *Settings → Actions*.
+* 🧩 **Action editor**: create, reorder, test, import, and export custom actions from *Settings → Actions → Open the action editor*.
 
 ---
 
@@ -344,7 +344,7 @@ On first launch, Escriba creates its config directory, displays the welcome bann
 | **⬅️ Replace text** | `Ctrl+Enter` / `⌘↩` | Pastes the result into the source window and restores the clipboard |
 | **📋 Copy** | `Ctrl+Shift+C` / `⌘⇧C` | Copies the text (or HTML if `rich_paste` is enabled) |
 | **🔄 Regenerate** | `Ctrl+R` / `⌘R` | Generates a new response with the same prompt |
-| **🔗 Chain** | **Chain** button | Sends the current result into another action |
+| **Chain** | **More ▾** menu | Sends the current result into another action |
 | **Switch view** | `Ctrl+O` / `⌘O` | Cycles between *Result*, *Original*, and *Changes (diff)* |
 | **✨ Refine** | `Enter` in bottom bar | Sends a follow-up refinement instruction |
 | **Close** | `Esc` | Closes the window (and cancels active streaming) |
@@ -373,7 +373,7 @@ Configure any server exposing `/chat/completions`:
 Enable **"If primary provider fails, fall back to the other"** for automatic fallback (triggers only if the primary fails before streaming text).
 
 ### Custom actions
-In the **Actions** tab you can create, edit, reorder, import, and export actions. For each one you can configure its prompt, section, shortcut, mode (selection, compose, or both), target apps, temperature, model, and auto-replace behavior.
+In *Settings → Actions → Open the action editor* you can create, edit, reorder, import, and export actions, and try the prompt on sample text with **Test** before saving. For each one you can configure its prompt, section, shortcut, mode (selection, compose, or both), target apps, temperature, model, and auto-replace behavior.
 
 Prompts support dynamic variables resolved at runtime: `{app}` (active application), `{clipboard}`, `{lang}`, `{date}`, `{time}`, `{datetime}`, and `{input:Label}` (prompts you for a value before running). If you prefer editing the JSON file directly, click **Open actions.json** in the **General** tab.
 

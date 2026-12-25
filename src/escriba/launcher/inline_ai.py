@@ -84,6 +84,7 @@ class LauncherInlineAIMixin:
             self._inline_cancel.set()
             self._inline_cancel = None
         self._inline_data = None
+        self._sync_footer()
         if self._inline_frame and self._inline_frame.winfo_ismapped():
             self._inline_frame.pack_forget()
             self._sync_scroll_region()
@@ -138,6 +139,7 @@ class LauncherInlineAIMixin:
             "model": "",
         }
         if self._inline_frame and self.window and self.window.winfo_exists():
+            self._sync_footer()
             self._inline_status.configure(text=tr("launcher.inline_thinking", app=APP_NAME), fg=_FM_ACCENT_TEXT)
             self._set_inline_text("", monospace=monospace)
             if not self._inline_frame.winfo_ismapped():
@@ -211,6 +213,7 @@ class LauncherInlineAIMixin:
                         return
                     self._inline_cancel = None
                     self._inline_data = None
+                    self._sync_footer()
                     self._inline_status.configure(text=tr("launcher.inline_error", error=err_msg), fg=_FM_DANGER)
                     self._sync_scroll_region()
 

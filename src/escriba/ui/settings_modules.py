@@ -165,20 +165,6 @@ class ModuleTabsMixin:
             variable=self.persist_history_var, style="Card.warning.TCheckbutton",
         ).pack(anchor=W)
 
-        act_card = self._card(
-            tab, tr("config.menu_actions"), subtitle=tr("config.menu_actions_hint"), pady=(0, 0)
-        )
-        act_row = tk.Frame(act_card, bg=_FM_CARD)
-        act_row.pack(fill=X)
-        tb.Button(
-            act_row, text=tr("config.open_actions"), style="Card.Escriba.TButton",
-            command=self._edit_actions,
-        ).pack(side=LEFT, expand=True, fill=X, padx=(0, 8), ipady=3)
-        tb.Button(
-            act_row, text=tr("config.reset_actions"), style="Card.Escriba.TButton",
-            command=self._reset_actions,
-        ).pack(side=LEFT, expand=True, fill=X, ipady=3)
-
     # ── Pestaña 4: Lanzador universal ───────────────────────
     def _build_launcher_tab(self, tab):
         mod_card, self._launcher_badge = self._card(

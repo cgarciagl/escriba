@@ -46,9 +46,10 @@ from escriba.launcher.core import (
     save_launcher_cache,
 )
 from escriba.plataforma import (
+    IS_MAC, IS_WINDOWS,
     bring_app_to_front, clipboard_copy, clipboard_paste, discover_installed_apps,
     get_foreground_app_name, get_foreground_window, launch_app, monitor_workarea, open_folder,
-    open_path, run_system_command,
+    open_path, run_system_command, shortcut_label,
 )
 from escriba.ui.common import (
     _FM_ACCENT, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_BORDER, _FM_CARD, _FM_DANGER, _FM_HOVER,
@@ -67,6 +68,40 @@ if TYPE_CHECKING:
 LAUNCHER_WIDTH = 540
 LAUNCHER_MAX_LIST_HEIGHT = 380
 
+_KEY_HINTS = {
+    "folder": "launcher.keys.folder",
+    "web": "launcher.keys.web",
+    "calc": "launcher.keys.copy",
+    "util": "launcher.keys.copy",
+    "util_json": "launcher.keys.copy",
+    "cb": "launcher.keys.clipboard",
+    "snippet": "launcher.keys.snippet",
+    "snippet_new": "launcher.keys.save",
+    "note": "launcher.keys.save",
+    "history": "launcher.keys.history",
+    "system": "launcher.keys.run",
+    "ai_action": "launcher.keys.run",
+    "ai_clip": "launcher.keys.run",
+    "ai_sum": "launcher.keys.run",
+    "noop": "launcher.keys.close",
+    "help": "launcher.keys.close",
+    "cb_empty": "launcher.keys.close",
+}
+
+
+def launcher_key_hints(item: dict | None) -> str:
+    """Teclas útiles para un resultado del lanzador (debe reflejar lo que hace cada `_exec_*`)."""
+    kind = (item or {}).get("kind")
+    if item is None:
+        key = "launcher.keys.close"
+    elif kind in ("ai_ask", "ai_cmd", "ai_tr", "ai_def", "ai_syn"):
+        key = "launcher.keys.ask" if item.get("inline", True) else "launcher.keys.run"
+    elif kind in _KEY_HINTS:
+        key = _KEY_HINTS[kind]
+    else:
+        key = "launcher.keys.app_admin" if IS_WINDOWS and kind != "uwp" else "launcher.keys.open"
+    return tr(key, enter=shortcut_label("Enter"), shift=shortcut_label("Shift+Enter"),
+              admin="⌃⇧↩" if IS_MAC else "Ctrl+Shift+Enter")
 
 
 class LauncherWindow(LauncherInlineAIMixin):
@@ -93,6 +128,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         self._confirm_bar = None
         self._confirm_lbl = None
         self._footer_frame = None
+        self._footer_lbl = None
         self._prev_hwnd = None
         self._app_name = ""
         self._actions: list[dict] = []
@@ -334,8 +370,10 @@ class LauncherWindow(LauncherInlineAIMixin):
         self._footer_frame = tk.Frame(inner, bg=_FM_BG)
         self._footer_frame.pack(fill=X, pady=(8, 0))
         tk.Frame(self._footer_frame, bg=_FM_SEP, height=1).pack(fill=X, pady=(0, 6))
-        tk.Label(self._footer_frame, text=tr("launcher.footer"),
-                 font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED).pack(anchor=W)
+        tk.Label(self._footer_frame, text=tr("launcher.keys_all"),
+                 font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED).pack(side=RIGHT)
+        self._footer_lbl = tk.Label(self._footer_frame, font=(UI_FONT, 8), bg=_FM_BG, fg=_FM_MUTED, anchor=W)
+        self._footer_lbl.pack(side=LEFT)
 
         self._bind_keys(win)
         self._refresh_results()
@@ -523,6 +561,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             for suggestion in launcher_empty_suggestions(self._query):
                 link = self._make_query_suggestion(self._inner_list, suggestion)
                 link.pack(anchor=W, fill=X)
+            self._sync_footer()
             self.window.update_idletasks()
             self._sync_scroll_region()
             return
@@ -629,6 +668,17 @@ class LauncherWindow(LauncherInlineAIMixin):
             bg = _FM_HOVER if i == self._sel else _FM_BG
             for w in widgets:
                 w.configure(bg=bg)
+        self._sync_footer()
+
+    def _sync_footer(self):
+        """Muestra en el pie solo las teclas que sirven para lo que está seleccionado."""
+        if self._footer_lbl is None or not self._footer_lbl.winfo_exists():
+            return
+        if self._inline_data is not None or self._pending_confirm is not None:
+            text = ""  # el panel de IA y la confirmación ya muestran sus propias teclas
+        else:
+            text = launcher_key_hints(self._items[self._sel] if 0 <= self._sel < len(self._items) else None)
+        self._footer_lbl.configure(text=text)
 
     def _ensure_visible(self, index: int):
         if not self._canvas or not self._rows or not (0 <= index < len(self._rows)):
@@ -722,6 +772,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         self._pending_confirm = item
         if self._confirm_bar and self._confirm_lbl and self.window and self.window.winfo_exists():
             self._confirm_lbl.configure(text=tr("launcher.confirm_prompt", name=item["name"]))
+            self._sync_footer()
             if not self._confirm_bar.winfo_ismapped():
                 self._confirm_bar.pack(fill=X, pady=(8, 0), before=self._footer_frame)
             self._sync_scroll_region()
@@ -730,6 +781,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         self._pending_confirm = None
         if self._confirm_bar and self._confirm_bar.winfo_ismapped():
             self._confirm_bar.pack_forget()
+            self._sync_footer()
             self._sync_scroll_region()
 
     def _confirm_pending(self):

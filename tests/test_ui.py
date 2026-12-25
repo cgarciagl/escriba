@@ -496,24 +496,6 @@ class TestWindowsBuild:
         assert cw._settings_dirty is True  # Solo por las ediciones manuales, no por ejecutar la prueba.
         cw._close()
 
-    def test_config_save_persists_dirty_actions(self, app, monkeypatch):
-        from escriba.ui.settings import ConfigWindow
-
-        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
-        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.disable", lambda: None)
-        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.enable", lambda: None)
-        monkeypatch.setattr("escriba.core.config.ConfigManager.set", lambda *a, **kw: None)
-        monkeypatch.setattr("escriba.core.config.ConfigManager.set_api_key", lambda *a, **kw: None)
-        monkeypatch.setattr("escriba.core.config.ConfigManager.set_openai_api_key", lambda *a, **kw: None)
-        cw = ConfigWindow(app)
-        cw.show()
-        _pump(app.root)
-        cw._act_label_var.set("✎  Editada")
-        with patch("escriba.ui.settings_actions.save_actions", return_value=[]) as mock_save_actions:
-            cw._save()
-        mock_save_actions.assert_called_once()
-        cw._close()
-
     def test_config_module_toggles_sync_and_reload(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
@@ -1929,3 +1911,267 @@ def test_copy_diagnostic_excludes_secrets(app, monkeypatch):
     assert "remote" in report and "configured=True" in report
     assert "Diagnóstico copiado" in cw.status_var.get()
     cw._close()
+
+
+@pytest.fixture
+def editor(app, tmp_path, monkeypatch):
+    """Editor de acciones abierto sobre un actions.json temporal con dos secciones."""
+    from escriba.assistant import actions as mod
+    from escriba.ui.settings_actions import ActionsEditorWindow
+
+    monkeypatch.setattr(mod, "ACTIONS_FILE", str(tmp_path / "actions.json"))
+    mod.save_actions([
+        {"label": "✎  Uno", "prompt": "prompt uno", "section": "A"},
+        {"label": "◉  Dos", "prompt": "prompt dos", "section": "A"},
+        {"label": "≡  Tres", "prompt": "prompt tres", "section": "B", "model": "m1"},
+    ])
+    ed = ActionsEditorWindow(app, on_saved=MagicMock())
+    ed.show()
+    _pump(app.root)
+    yield ed
+    if ed.alive():
+        ed._destroy()
+
+
+class TestActionsEditor:
+    ASK = "escriba.ui.settings_actions.messagebox.askyesnocancel"
+
+    def _saved(self):
+        from escriba.assistant.actions import load_actions
+
+        return load_actions()[0]
+
+    def test_browsing_actions_is_not_a_change(self, editor):
+        for idx in (1, 2, 0):
+            editor._commit()
+            editor._select(idx)
+        assert not editor.has_changes()
+        with patch(self.ASK) as ask:
+            assert editor.close() is True
+        ask.assert_not_called()
+
+    @pytest.mark.parametrize("answer, closed, saved", [
+        (None, False, "prompt uno"), (False, True, "prompt uno"), (True, True, "prompt nuevo"),
+    ])
+    def test_close_asks_when_there_are_changes(self, editor, answer, closed, saved):
+        editor._prompt.delete("1.0", "end")
+        editor._prompt.insert("1.0", "prompt nuevo")
+        with patch(self.ASK, return_value=answer) as ask:
+            assert editor.close() is closed
+        ask.assert_called_once()
+        assert editor.alive() is not closed
+        assert self._saved()[0]["prompt"] == saved
+
+    def test_edits_survive_switching_actions(self, editor):
+        editor._temp_var.set("0,4")
+        editor._listbox.selection_clear(0, "end")
+        editor._listbox.selection_set(editor._rows.index(2))
+        editor._on_select()
+        assert editor._label_var.get() == "≡  Tres"
+        assert editor._advanced_open  # usa un modelo propio
+        assert editor.save() is True
+        assert self._saved()[0]["temperature"] == 0.4
+        assert self._saved()[2]["model"] == "m1"
+        editor.on_saved.assert_called_once()
+
+    def test_section_headers_are_skipped(self, editor):
+        assert editor._rows == [None, 0, 1, None, 2]
+        editor._select(1)
+        editor._listbox.selection_clear(0, "end")
+        editor._listbox.selection_set(3)
+        editor._on_select()
+        assert editor._idx == 2
+        editor._listbox.selection_clear(0, "end")
+        editor._listbox.selection_set(0)
+        editor._on_select()
+        assert editor._idx == 2  # sobre la primera sección no hay nada a lo que saltar
+
+    def test_search_keeps_the_right_action(self, editor):
+        editor._search_var.set("tres")
+        assert editor._rows == [None, 2]
+        editor._listbox.selection_set(1)
+        editor._on_select()
+        editor._label_var.set("≡  Tercera")
+        editor.save()
+        assert [a["label"] for a in self._saved()] == ["✎  Uno", "◉  Dos", "≡  Tercera"]
+
+    def test_invalid_value_keeps_window_open_with_warning(self, editor):
+        editor._temp_var.set("mucho")
+        assert editor.save() is False
+        assert editor.alive() and editor._status_lbl["text"].startswith("⚠️")
+
+    def test_prompt_grows_with_the_window(self, editor):
+        editor.window.deiconify()
+        editor.window.geometry("900x620")
+        _pump(editor.app.root)
+        before = editor._prompt.winfo_height()
+        editor.window.geometry("900x760")
+        _pump(editor.app.root)
+        assert editor._prompt.winfo_height() >= before + 100
+
+    def test_prompt_stays_usable_in_a_short_window(self, editor):
+        editor.window.deiconify()
+        editor.window.geometry("900x530")
+        _pump(editor.app.root)
+        editor._show_test_output("respuesta")
+        editor._toggle_advanced()
+        _pump(editor.app.root)
+        assert editor._prompt.winfo_height() >= 60
+        editor._show_test_output("otra")
+        _pump(editor.app.root)
+        assert not editor._advanced_open and editor._prompt.winfo_height() >= 60
+
+    def _run_test(self, editor, **generate):
+        with patch("escriba.ui.settings_actions.generate_text", **generate) as gen, \
+             patch("escriba.ui.settings_actions.threading.Thread",
+                   side_effect=lambda target, daemon=True: MagicMock(start=target)):
+            editor._run_test()
+        return gen, editor._test_out.get("1.0", "end").strip()
+
+    def test_try_uses_unsaved_prompt_and_does_not_save(self, editor):
+        editor._prompt.delete("1.0", "end")
+        editor._prompt.insert("1.0", "sin guardar")
+        editor._model_var.set("otro-modelo")
+        editor._sample_var.set("hola")
+        gen, out = self._run_test(editor, return_value=("respuesta", "gemini"))
+        assert gen.call_args.args == ("sin guardar", "hola")
+        assert gen.call_args.kwargs["model"] == "otro-modelo"
+        assert out == "respuesta"
+        assert self._saved()[0]["prompt"] == "prompt uno"
+        assert editor.app.history.entries() == []
+
+    def test_try_reports_incomplete_errors_and_missing_text(self, editor):
+        from escriba.assistant.ai_clients import IncompleteText
+        from escriba.core.config import tr
+
+        _gen, out = self._run_test(editor, return_value=(IncompleteText("a medias"), "gemini"))
+        assert out.startswith(tr("result.incomplete_notice")) and out.endswith("a medias")
+        _gen, out = self._run_test(editor, side_effect=RuntimeError("sin red"))
+        assert out == "sin red" and editor._test_cancel is None
+        editor._sample_var.set("")
+        gen, out = self._run_test(editor)
+        gen.assert_not_called()
+        assert out == tr("actions_editor.test_no_text")
+
+    def test_stopped_try_ignores_late_answer(self, editor):
+        tasks = []
+        with patch("escriba.ui.settings_actions.generate_text", return_value=("tarde", "gemini")), \
+             patch("escriba.ui.settings_actions.threading.Thread",
+                   side_effect=lambda target, daemon=True: MagicMock(start=lambda: tasks.append(target))):
+            editor._toggle_test()
+            editor._toggle_test()
+            tasks[0]()
+        assert editor._test_out.get("1.0", "end").strip() == ""
+
+    def test_settings_stay_open_if_user_keeps_editing(self, app, tmp_path, monkeypatch):
+        from escriba.assistant import actions as mod
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr(mod, "ACTIONS_FILE", str(tmp_path / "actions.json"))
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        cw = ConfigWindow(app)
+        cw.show()
+        cw._open_actions_editor()
+        cw._actions_editor._label_var.set("✎  Editada")
+        with patch(self.ASK, return_value=None):
+            cw._close()
+        assert cw._alive() and cw._actions_editor.alive()
+        with patch(self.ASK, return_value=True):
+            cw._close()
+        assert not cw._alive()
+        assert mod.load_actions()[0][0]["label"] == "✎  Editada"
+
+
+def test_move_action_within_and_across_sections():
+    from escriba.ui.settings_actions import move_action
+
+    def build():
+        return [{"label": x, "section": s} for x, s in (("a", "1"), ("b", "2"), ("c", "1"))]
+
+    actions = build()
+    assert move_action(actions, 0, 1) == 1  # cambia de sitio con "c", su vecina en el menú
+    assert [a["label"] for a in actions] == ["c", "a", "b"]
+    actions = build()
+    assert move_action(actions, 1, -1) == 0  # en el borde sube la sección entera
+    assert [a["label"] for a in actions] == ["b", "a", "c"]
+    actions = build()
+    assert move_action(actions, 0, -1) == 0
+    assert [a["label"] for a in actions] == ["a", "b", "c"]
+
+
+class TestWordDiff:
+    @staticmethod
+    def _diff(a, b):
+        from escriba.assistant.result import word_diff
+
+        segments = word_diff(a, b)
+        assert "".join(t for k, t in segments if k != "del") == b
+        assert "".join(t for k, t in segments if k != "add") == a
+        return segments
+
+    def test_marks_only_the_changed_words(self):
+        assert self._diff("Hola mundo cruel, hoy llueve", "Hola mundo bonito, hoy llueve") == [
+            ("same", "Hola mundo "), ("del", "cruel"), ("add", "bonito"), ("same", ", hoy llueve"),
+        ]
+        assert self._diff("igual", "igual") == [("same", "igual")]
+        assert self._diff("a las 10, creo", "a las 10:00, creo")[1:3] == [("del", "10"), ("add", "10:00")]
+        assert self._diff("uno dos", "uno, dos") == [("same", "uno"), ("add", ","), ("same", " dos")]
+
+    def test_joins_neighbours_and_rewritten_text(self):
+        segments = self._diff("la reunión será el martes por la tarde", "la reunión fue un martes por la tarde")
+        assert [t for k, t in segments if k == "del"] == ["será el"]
+        assert self._diff("nada que ver aquí", "texto completamente distinto") == [
+            ("del", "nada que ver aquí"), ("add", "texto completamente distinto"),
+        ]
+
+    def test_line_breaks_and_long_texts(self):
+        self._diff("a\nb\n\nc", "a\nb c\n")
+        self._diff("", "x\ny")
+        words = [f"palabra{i % 700} de la" for i in range(4000)]
+        changed = [w.upper() if i % 50 == 0 else w for i, w in enumerate(words)]
+        import time
+
+        start = time.monotonic()
+        self._diff(" ".join(words), " ".join(changed))
+        assert time.monotonic() - start < 5
+
+
+class TestResultLayout:
+    @pytest.mark.parametrize("lang", ["es", "en"])
+    def test_bottom_row_fits(self, app, lang):
+        from escriba.core.config import ConfigManager
+
+        ConfigManager.set("language", lang)
+        win = _make_result(app, result="texto")
+        win.window.deiconify()
+        _pump(app.root)
+        left_end = win._more_btn.winfo_x() + win._more_btn.winfo_width()
+        assert left_end <= win._copy_btn.winfo_x()
+        assert win._copy_btn.winfo_width() >= win._copy_btn.winfo_reqwidth()
+        win.window.destroy()
+
+    def test_more_menu_and_refine_hint(self, app):
+        from escriba.core.config import tr
+
+        win = _make_result(app, result="texto")
+        menu = win._build_more_menu()
+        labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) != "separator"]
+        assert labels == [tr("result.chain"), tr("result.toggle_original"), tr("result.close")]
+        assert win._refine_hint.winfo_manager() == "place"
+        win._refine_var.set("más breve")
+        assert win._refine_hint.winfo_manager() == ""
+        win.window.destroy()
+
+
+def test_launcher_key_hints_match_the_result():
+    from escriba.launcher import window as mod
+
+    assert "copiar" in mod.launcher_key_hints({"kind": "calc"})
+    assert "Shift+Enter copiar" in mod.launcher_key_hints({"kind": "snippet"}) or mod.IS_MAC
+    assert mod.launcher_key_hints(None) == "Esc cerrar"
+    with patch.object(mod, "IS_WINDOWS", True):
+        assert "administrador" in mod.launcher_key_hints({"kind": "app"})
+        assert "administrador" not in mod.launcher_key_hints({"kind": "uwp"})
+    # Todo tipo con manejador propio tiene sus teclas: si se añade uno, hay que decidirlas aquí.
+    asks = {"ai_ask", "ai_cmd", "ai_tr", "ai_def", "ai_syn"}
+    assert set(mod.LauncherWindow._ITEM_HANDLERS) == asks | set(mod._KEY_HINTS)
