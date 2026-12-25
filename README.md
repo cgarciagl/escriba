@@ -375,7 +375,7 @@ Enable **"If primary provider fails, fall back to the other"** for automatic fal
 ### Custom actions
 In *Settings → Actions → Open the action editor* you can create, edit, reorder, import, and export actions, and try the prompt on sample text with **Test** before saving. For each one you can configure its prompt, section, shortcut, mode (selection, compose, or both), target apps, temperature, model, and auto-replace behavior.
 
-Prompts support dynamic variables resolved at runtime: `{app}` (active application), `{clipboard}`, `{lang}`, `{date}`, `{time}`, `{datetime}`, and `{input:Label}` (prompts you for a value before running). If you prefer editing the JSON file directly, click **Open actions.json** in the **General** tab.
+Prompts support dynamic variables resolved at runtime: `{app}` (active application), `{clipboard}`, `{lang}`, `{date}`, `{time}`, `{datetime}`, and `{input:Label}` (prompts you for a value before running). If you prefer editing the JSON file directly, click **Open actions.json** in the **Actions** tab.
 
 ---
 

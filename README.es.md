@@ -374,7 +374,7 @@ Activa **"Si el proveedor principal falla, usar el otro"** para habilitar el *fa
 ### Acciones personalizadas
 En *Configuración → Acciones → Abrir el editor de acciones* puedes crear, editar, reordenar, importar y exportar acciones, y probar el prompt con un texto de ejemplo con **Probar** antes de guardar. Para cada una eliges su prompt, sección, atajo, si funciona con selección, sin ella o en ambos casos, en qué aplicaciones aparece y si debe sustituir el texto automáticamente.
 
-Los prompts admiten variables que se rellenan al ejecutarlos: `{app}` (aplicación activa), `{clipboard}`, `{lang}`, `{date}`, `{time}`, `{datetime}` y `{input:Etiqueta}` (te pide un valor antes de ejecutar). Si prefieres editar el archivo a mano, usa **Abrir actions.json** en la pestaña **General**.
+Los prompts admiten variables que se rellenan al ejecutarlos: `{app}` (aplicación activa), `{clipboard}`, `{lang}`, `{date}`, `{time}`, `{datetime}` y `{input:Etiqueta}` (te pide un valor antes de ejecutar). Si prefieres editar el archivo a mano, usa **Abrir actions.json** en la pestaña **Acciones**.
 
 ---
 

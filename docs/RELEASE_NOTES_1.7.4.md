@@ -1,6 +1,6 @@
 # Escriba 1.7.4
 
-The biggest update of the 1.7 series. Escriba no longer treats a cut-off AI response as complete, it can tell you what went wrong when something fails, and Settings, the launcher and the image editor are easier to use, especially from the keyboard.
+The biggest update of the 1.7 series. Escriba no longer treats a cut-off AI response as complete, it can tell you what went wrong when something fails, custom actions get a brand-new editor, and Settings, the launcher and the image editor are easier to use, especially from the keyboard.
 
 ## What's new in Escriba 1.7.4
 
@@ -15,17 +15,26 @@ The biggest update of the 1.7 series. Escriba no longer treats a cut-off AI resp
 - Added **Settings → General → Copy diagnostics**, which copies your version, system, technical settings and recent errors, ready to paste into a bug report.
 - On macOS and Linux, native crashes are saved to `crash.log`.
 
+### New action editor
+- **Settings → Actions → Open the action editor** opens a dedicated window with a large prompt area that grows with it, and a searchable list grouped by section.
+- **Test** runs the prompt on sample text before you save.
+- Escriba now asks before closing with unsaved changes and before deleting an action.
+- **Open actions.json** and **Restore defaults** moved from the Assistant tab to the Actions tab.
+
 ### Settings
 - **Test connection** buttons check your AI provider, model and key before you save, and errors when listing models now explain the cause.
 - Added a setup guide on first run. You can reopen it from **Settings → General**.
 - The window adapts to smaller screens, tabs scroll with the mouse wheel, and unsaved changes are indicated.
 
 ### Result window
+- **Changes** now marks the exact words that changed instead of whole lines.
+- The buttons always fit: **Chain** moved to the new **More** menu.
 - Shows which app the result will be applied to, and whether it will replace or insert text.
 - Added an optional confirmation before replacing selected text (**Settings → General**).
 - If Escriba cannot return to the source app, it keeps your result and your clipboard instead of pasting in the wrong place.
 
 ### Launcher
+- The footer shows only the keys that apply to the selected result.
 - Added searchable built-in help (`F1`) that lists every command.
 - An empty search or one without results now offers suggestions you can pick with the keyboard, and app indexing shows its progress.
 
