@@ -2002,12 +2002,15 @@ class TestActionsEditor:
 
     def test_prompt_grows_with_the_window(self, editor):
         editor.window.deiconify()
-        editor.window.geometry("900x620")
+        editor.window.geometry("900x540")
         _pump(editor.app.root)
-        before = editor._prompt.winfo_height()
-        editor.window.geometry("900x760")
+        window, prompt = editor.window.winfo_height(), editor._prompt.winfo_height()
+        editor.window.geometry("900x660")
         _pump(editor.app.root)
-        assert editor._prompt.winfo_height() >= before + 100
+        # El sistema puede limitar el alto a la pantalla: se compara con lo que creció de verdad.
+        grown = editor.window.winfo_height() - window
+        assert grown > 40
+        assert editor._prompt.winfo_height() - prompt >= grown - 5
 
     def test_prompt_stays_usable_in_a_short_window(self, editor):
         editor.window.deiconify()
