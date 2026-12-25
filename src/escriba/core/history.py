@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Callable
 
 from escriba.core.constants import HISTORY_MAX_ITEMS
+from escriba.core.log import log_exception
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class HistoryEntry:
     provider: str
     timestamp: datetime = field(default_factory=datetime.now)
     model: str = ""
+    incomplete: bool = False  # el modelo cortó la respuesta antes de terminar
     media: bool = False  # la entrada fue una imagen o un audio (no se guarda: no se puede regenerar)
 
     def menu_title(self, width: int = 40) -> str:
@@ -48,6 +50,7 @@ class HistoryEntry:
             "timestamp": self.timestamp.isoformat(),
             "model": self.model,
             "media": self.media,
+            "incomplete": self.incomplete,
         }
 
     @classmethod
@@ -66,6 +69,7 @@ class HistoryEntry:
             timestamp=ts,
             model=str(raw.get("model", "")),
             media=bool(raw.get("media", False)),
+            incomplete=bool(raw.get("incomplete", False)),
         )
 
 
@@ -90,7 +94,7 @@ class History:
             try:
                 self.on_change()
             except Exception:
-                pass
+                log_exception()
 
     def _save_locked(self):
         if not self._storage_path:
@@ -110,12 +114,13 @@ class History:
                     os.chmod(tmp_path, 0o600)
                 os.replace(tmp_path, self._storage_path)
             except Exception:
+                log_exception()
                 try:
                     os.unlink(tmp_path)
                 except OSError:
                     pass
         except Exception:
-            pass
+            log_exception()
 
     def _remove_file_locked(self, path: str | None):
         if path and os.path.exists(path):
@@ -142,7 +147,7 @@ class History:
                 for entry in loaded[: self._items.maxlen]:
                     self._items.append(entry)
         except Exception:
-            pass
+            log_exception()
 
     def set_storage_path(self, storage_path: str | None, clear_disk: bool = False):
         with self._lock:
@@ -162,8 +167,12 @@ class History:
         provider: str,
         model: str = "",
         media: bool = False,
+        incomplete: bool = False,
     ) -> HistoryEntry:
-        entry = HistoryEntry(label, prompt, selected_text, result, provider, model=model, media=media)
+        entry = HistoryEntry(
+            label, prompt, selected_text, result, provider,
+            model=model, media=media, incomplete=incomplete,
+        )
         with self._lock:
             self._items.appendleft(entry)
             self._save_locked()

@@ -23,6 +23,7 @@ from escriba.core.constants import (
     DEFAULT_PICKER_HOTKEY,
     DEFAULT_REPEAT_HOTKEY,
 )
+from escriba.core.log import log_event, log_exception
 
 if TYPE_CHECKING:
     from escriba.app import EscribaApp
@@ -57,6 +58,7 @@ def _hotkey_error_text(label: str) -> str:
     """Aviso de atajo no registrado; en macOS explica el permiso si es la causa."""
     from escriba.plataforma import hotkey_error_message
 
+    log_event(f"No se pudo registrar el atajo global: {label}")
     return hotkey_error_message(label)
 
 
@@ -348,7 +350,7 @@ class LauncherModule(SuiteModule):
                     if not mod.clipboard_is_sensitive():
                         self.app.clipboard_history.record(current)
         except Exception:
-            pass
+            log_exception()
         try:
             self._poll_after_id = self.app.root.after(
                 _CLIPBOARD_POLL_MS, self.app._poll_clipboard
@@ -654,6 +656,7 @@ class UpdateController:
                 self.app.schedule(thinking.close)
                 return
             except Exception as exc:
+                log_exception()
                 self.app.schedule(self._on_update_error, thinking, info, str(exc))
                 return
 
@@ -662,6 +665,7 @@ class UpdateController:
                 try:
                     mod.apply_update_and_restart(prepared, on_quit=self.app.quit_app)
                 except Exception as exc:
+                    log_exception()
                     self._on_update_error(None, info, str(exc))
 
             self.app.schedule(finish)

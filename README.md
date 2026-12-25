@@ -272,6 +272,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 
 ### Result window
 * 📡 **Real-time streaming**, with a **Stop** button that keeps everything generated so far.
+* ⚠️ **Cut-off detection**: if the model stops before finishing, Escriba tells you, asks before replacing your text and never auto-replaces it.
 * 🔍 **Three views**: **Result** (editable), **Original**, and **Changes** (line-by-line diff), with word count and generation latency.
 * ✨ **Iterative refinement**: ask for adjustments on the result ("shorter", "more formal"…) and step back through previous versions with `◀`/`▶`.
 * 🔗 **Chain actions**: pass the current result directly into another action (e.g. *Summarize → Translate to Spanish*).
@@ -283,6 +284,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 * 🔀 **Any OpenAI-compatible provider**: **Ollama** (local, no key required), **LM Studio**, **OpenAI**, **OpenRouter**…, as primary or **automatic fallback**.
 * 🔄 **Automatic retries** with exponential backoff when a service is busy.
 * 🔒 **Protected secrets**: encrypted with Windows DPAPI, stored in macOS Keychain, or in the Linux session keyring (Secret Service via `secret-tool`, falling back to `config.json` with `0600` permissions when it is unavailable). Escriba also preserves non-text clipboard contents.
+* 🩺 **Private error log**: `escriba.log`, next to `config.json`, records technical failures only, never your texts, AI responses or keys. *Settings → General → Copy diagnostics* copies it, ready to paste into a bug report.
 * 🧩 **Action editor**: create, reorder, import, and export custom actions from *Settings → Actions*.
 
 ---

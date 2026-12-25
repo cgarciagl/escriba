@@ -16,6 +16,7 @@ from escriba.core.constants import (
     APP_NAME, APP_VERSION, BASE_DIR, DEFAULT_CAPTURE_HOTKEY, DEFAULT_LAUNCHER_HOTKEY,
     RESOURCE_DIR,
 )
+from escriba.core.log import log_exception
 from escriba.plataforma import IS_MAC, active_hotkey_label, format_hotkey_label
 
 if TYPE_CHECKING:
@@ -192,7 +193,7 @@ class TrayIconManager:
                 self.icon.title = tr("tray.tooltip", app=APP_NAME, hotkey=active_hotkey_label())
                 self.refresh()
             except Exception:
-                pass
+                log_exception()
 
     def update_language(self):
         """Reconstruye el menú y el tooltip cuando cambia el idioma."""
@@ -202,7 +203,7 @@ class TrayIconManager:
                 self.update_hotkey()
                 self.refresh()
             except Exception:
-                pass
+                log_exception()
 
     def refresh(self):
         """Reconstruye el menú (necesario en Windows para el submenú dinámico)."""
@@ -210,7 +211,7 @@ class TrayIconManager:
             try:
                 self.icon.update_menu()
             except Exception:
-                pass
+                log_exception()
 
     def stop(self):
         if self.icon:

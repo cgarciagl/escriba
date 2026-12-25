@@ -78,3 +78,9 @@ class TestHistoryPersistence:
         assert path.exists()
         h.set_storage_path(None, clear_disk=True)
         assert not path.exists()
+
+
+def test_incomplete_flag_survives_disk_roundtrip(tmp_path):
+    path = str(tmp_path / "history.json")
+    History(storage_path=path).add("l", "p", "t", "a medias", "gemini", incomplete=True)
+    assert History(storage_path=path).entries()[0].incomplete is True

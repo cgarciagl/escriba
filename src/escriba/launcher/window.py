@@ -27,6 +27,7 @@ from escriba.assistant.actions import (
 from escriba.assistant.ai_clients import is_ready
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_NAME
+from escriba.core.log import log_exception
 from escriba.launcher.inline_ai import LauncherInlineAIMixin, build_ai_request
 from escriba.launcher.core import (
     LAUNCHER_DISK_CACHE_TTL,
@@ -134,6 +135,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             try:
                 apps = discover_installed_apps()
             except Exception:
+                log_exception()
                 apps = list(self._apps_cache)
                 error = "discovery"
 
@@ -142,7 +144,7 @@ class LauncherWindow(LauncherInlineAIMixin):
                     save_launcher_cache(apps, self._cache_path)
                 except Exception:
                     # El índice en memoria sigue siendo válido aunque no pueda persistirse.
-                    pass
+                    log_exception()
 
             self.app.schedule(lambda: self._finish_app_indexing(apps, error, notify))
 
@@ -205,6 +207,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         try:
             self._actions, _ = load_actions()
         except Exception:
+            log_exception()
             self._actions = []
 
         if not self._cache_is_fresh():
@@ -702,7 +705,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             if not clipboard_copy(value):
                 pyperclip.copy(value)
         except Exception:
-            pass
+            log_exception()
 
     @staticmethod
     def _read_clipboard() -> str:
@@ -712,6 +715,7 @@ class LauncherWindow(LauncherInlineAIMixin):
                 return native
             return pyperclip.paste() or ""
         except Exception:
+            log_exception()
             return ""
 
     def _show_confirm(self, item: dict):
@@ -745,7 +749,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             usage[item_id] = int(usage.get(item_id, 0) or 0) + 1
             ConfigManager.set("launcher_usage", usage)
         except Exception:
-            pass
+            log_exception()
 
     def _run_index(self, index: int, force_window: bool = False, as_admin: bool = False):
         if not (0 <= index < len(self._items)):
@@ -904,6 +908,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         try:
             open_folder(item.get("path", ""), mode=mode, custom_cmd=custom_cmd)
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(
                 tr("launcher.folder_error", name=item.get("name", ""), error=exc),
                 "danger",
@@ -917,6 +922,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             try:
                 webbrowser.open(url)
             except Exception as exc:
+                log_exception()
                 self.app.tooltip.show(
                     tr("launcher.launch_error", name=url, error=exc),
                     "danger",
@@ -945,6 +951,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         try:
             run_system_command(cmd_id)
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(
                 tr("launcher.cmd_error", name=item.get("name", ""), error=exc),
                 "danger",
@@ -973,6 +980,7 @@ class LauncherWindow(LauncherInlineAIMixin):
                 append_note(tr("launcher.notes_first"), path=path)
             open_path(path)
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(tr("launcher.launch_error", name=path, error=exc), "danger")
 
     def _cmd_manage_snippets(self):
@@ -1020,6 +1028,7 @@ class LauncherWindow(LauncherInlineAIMixin):
                 action=(tr("launcher.sys_notes"), self._cmd_open_notes),
             )
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(tr("launcher.note_error", error=exc), "danger")
 
     def _exec_history(self, item: dict, force_window: bool = False, as_admin: bool = False):
@@ -1049,6 +1058,7 @@ class LauncherWindow(LauncherInlineAIMixin):
             try:
                 title, text = fetch_page_text(url)
             except Exception as exc:
+                log_exception()
                 self.app.schedule(self.app.tooltip.show, tr("launcher.ai_sum_error", error=exc), "danger")
                 return
             if not text.strip():
@@ -1071,6 +1081,7 @@ class LauncherWindow(LauncherInlineAIMixin):
         try:
             launch_app(item, as_admin=as_admin)
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(
                 tr("launcher.launch_error", name=item.get("name", ""), error=exc),
                 "danger",

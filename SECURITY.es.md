@@ -60,4 +60,5 @@ Como referencia al revisar el código:
 - **Secretos protegidos:** las claves de API se cifran con DPAPI en Windows, se guardan en el Llavero en macOS y en el llavero de la sesión (Secret Service mediante `secret-tool`) en Linux. Si el llavero de Linux no está disponible, se guardan en `config.json` con permisos `0600`.
 - **Actualizaciones verificadas:** el actualizador solo instala una versión automáticamente cuando GitHub publica el SHA-256 del binario, y comprueba el tamaño y el hash de la descarga antes de reemplazar la app. Si el reemplazo falla, se conserva o restaura la versión anterior.
 - **Contenido privado del portapapeles:** en Windows y Linux, el contenido que los gestores de contraseñas marcan como privado queda fuera del historial del portapapeles. macOS no inspecciona el portapapeles (ver `AGENTS.md`).
+- **Registro de errores privado:** `escriba.log` guarda tipos de excepción y puntos del código, nunca mensajes de excepción, textos del usuario, respuestas de la IA ni claves.
 - **Opciones locales:** con Ollama o LM Studio, el texto nunca sale de tu equipo.

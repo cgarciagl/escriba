@@ -23,6 +23,7 @@ import time
 
 from escriba.core import constants
 from escriba.core.constants import DEFAULT_LANGUAGE, GEMINI_DEFAULT_MODEL, SUPPORTED_LANGUAGES
+from escriba.core.log import log_exception
 
 # Alias a nivel de módulo (los tests los sustituyen con monkeypatch).
 CONFIG_FILE = constants.CONFIG_FILE
@@ -189,7 +190,7 @@ class ConfigManager:
                         cls._cache = data
                         return dict(cls._cache)
                 except Exception:
-                    pass
+                    log_exception()
                 # Ilegible o no es un objeto JSON: se aparta para no perder claves ni ajustes.
                 cls._backup_unreadable_file()
             # Primer arranque: crear config por defecto.
@@ -252,6 +253,7 @@ class ConfigManager:
                 try:
                     return keychain_get(name)
                 except Exception:
+                    log_exception()
                     return ""
             if data.get(f"{name}_secret_service"):
                 # Se cachea en memoria: cada lectura lanzaría `secret-tool`.
@@ -259,6 +261,7 @@ class ConfigManager:
                     try:
                         value = secret_service_get(name) if _secret_service_available() else ""
                     except Exception:
+                        log_exception()
                         return ""
                     cls._secret_service_cache[name] = value
                 return cls._secret_service_cache[name]
@@ -267,6 +270,7 @@ class ConfigManager:
                 try:
                     return decrypt_secret(encrypted)
                 except Exception:
+                    log_exception()
                     return ""
             plain = data.get(name, "") or ""
             # Migración: un secreto guardado en texto plano se protege en cuanto se lee.
@@ -280,6 +284,7 @@ class ConfigManager:
                 try:
                     cls.set_secret(name, plain)
                 except Exception:
+                    log_exception()
                     cls._migration_failed.add(name)
                 else:
                     if cls.load().get(name):  # Secret Service falló y quedó en texto plano
@@ -311,6 +316,7 @@ class ConfigManager:
                         data[f"{name}_secret_service"] = True  # marca: el valor está en Secret Service
                 except Exception:
                     # Llavero bloqueado o sin demonio: respaldo en config.json (chmod 0600)
+                    log_exception()
                     data[name] = value
             else:
                 data[name] = value

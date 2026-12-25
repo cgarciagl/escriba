@@ -17,6 +17,7 @@ from ttkbootstrap.constants import BOTH, LEFT, RIGHT, X
 from escriba.assistant.ai_clients import is_ready, make_attachment
 from escriba.assistant.result import start_ai_action
 from escriba.core.config import tr
+from escriba.core.log import log_exception
 from escriba.plataforma import AudioRecorder, AudioUnavailableError, IS_MAC, IS_WINDOWS
 from escriba.ui.common import (
     _FM_BG, _FM_BORDER, _FM_DANGER, _FM_MUTED, _FM_TEXT, MONO_FONT, UI_FONT,
@@ -77,12 +78,14 @@ class DictationWindow:
         try:
             self.recorder.start()
         except AudioUnavailableError as exc:
+            log_exception()
             detail = str(exc)
             msg = recorder_help() if detail == "no recorder" else tr("dictation.error", error=detail)
             self.app.tooltip.show(msg, "danger", 8000)
             self.recorder = None
             return
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(tr("dictation.error", error=exc), "danger", 6000)
             self.recorder = None
             return
@@ -162,6 +165,7 @@ class DictationWindow:
         try:
             wav = recorder.stop()
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(tr("dictation.error", error=exc), "danger", 6000)
             return
         if len(wav) < 2000:  # cabecera WAV + unos pocos milisegundos

@@ -16,6 +16,7 @@ from ttkbootstrap.constants import BOTH, LEFT, RIGHT, W, X, Y
 from escriba.assistant.actions import export_actions, import_actions, load_actions, save_actions, write_defaults
 from escriba.core.config import tr
 from escriba.core.constants import APP_NAME
+from escriba.core.log import log_exception
 from escriba.ui.common import (
     _FM_ACCENT,
     _FM_ACCENT_FG,
@@ -304,6 +305,7 @@ class ActionsTabMixin:
             self._status(msg if not warnings else f"⚠️ {msg} ({warnings[0]})",
                          _WARN if warnings else _FM_ACCENT_TEXT)
         except Exception as e:
+            log_exception()
             self._status(tr("config.act_import_err", error=e), _FM_DANGER)
 
     def _export_actions(self):
@@ -321,6 +323,7 @@ class ActionsTabMixin:
             export_actions(path, self._edited_actions)
             self._status(tr("config.act_exported", file=os.path.basename(path)), _FM_ACCENT_TEXT)
         except Exception as e:
+            log_exception()
             self._status(tr("config.act_export_err", error=e), _FM_DANGER)
 
     def _save_visual_actions(self):
@@ -335,6 +338,7 @@ class ActionsTabMixin:
             else:
                 self._status(tr("config.act_saved"), _FM_ACCENT_TEXT)
         except Exception as e:
+            log_exception()
             self._status(tr("config.act_save_err", error=e), _FM_DANGER)
 
 
@@ -344,6 +348,7 @@ class ActionsTabMixin:
             open_in_editor(path)
             self._status(tr("config.editing_actions", path=path), _FM_ACCENT_TEXT)
         except Exception as e:
+            log_exception()
             self._status(tr("config.open_actions_err", error=e), _FM_DANGER)
 
     def _reset_actions(self):
@@ -358,6 +363,7 @@ class ActionsTabMixin:
             self._refresh_actions_listbox()
             self._status(tr("config.reset_ok"), _FM_ACCENT_TEXT)
         except Exception as e:
+            log_exception()
             self._status(tr("config.reset_err", error=e), _FM_DANGER)
 
     # ── Programas portables / personalizados del lanzador ───
@@ -376,6 +382,7 @@ class ActionsTabMixin:
             if self._alive():
                 self._refresh_actions_listbox()
         except Exception as e:
+            log_exception()
             self._status(tr("config.act_save_err", error=e), _FM_DANGER)
             return None
         return tr("config.actions_warn", warning=warnings[0]) if warnings else ""

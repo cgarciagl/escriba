@@ -14,6 +14,8 @@ import shutil
 import subprocess
 import sys
 
+from escriba.core.log import log_exception
+
 
 def _plat():
     return sys.modules["escriba.plataforma"]
@@ -130,7 +132,7 @@ def _discover_windows_uwp_apps() -> list[dict]:
         if res.returncode == 0 and res.stdout:
             return _parse_windows_start_apps_json(res.stdout)
     except Exception:
-        pass
+        log_exception()
     return []
 
 

@@ -26,6 +26,7 @@ from escriba.capture.engine import (
 from escriba.capture.editor_canvas import EditorCanvasMixin
 from escriba.capture.editor_toolbar import EditorToolbarMixin
 from escriba.core.config import tr
+from escriba.core.log import log_exception
 from escriba.plataforma import copy_image_to_clipboard, get_clipboard_image
 from escriba.capture.overlay import ScreenCaptureOverlay, save_image_dialog
 
@@ -249,6 +250,7 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
                 ),
             )
         except Exception as exc:
+            log_exception()
             self._set_status(tr("capture.open_error", error=exc))
 
     def _paste_clipboard(self):
@@ -321,6 +323,7 @@ class ImageEditorWindow(EditorToolbarMixin, EditorCanvasMixin):
                 self._set_status(msg)
                 self.app.tooltip.show(msg, "success", 3000)
         except Exception as exc:
+            log_exception()
             self._set_status(tr("capture.save_error", error=exc))
 
     def _close(self):

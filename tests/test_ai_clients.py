@@ -844,3 +844,73 @@ class TestErrorMessagesFollowLanguage:
         monkeypatch.setattr(ConfigManager, "get_language", classmethod(lambda cls: "en"))
         _, warnings = actions._normalize([{"label": "A", "prompt": "p", "temperature": 9}, "x"])
         assert warnings == ["'A': temperature out of range (0.0–2.0); ignored.", "Action 2: not an object; skipped."]
+
+
+# ─────────────────────────────────────────────────────────────
+# Respuestas cortadas por el proveedor
+# ─────────────────────────────────────────────────────────────
+def _response(payload=None, lines=None):
+    response = MagicMock()
+    response.json.return_value = payload
+    response.iter_lines.return_value = lines or []
+    return response
+
+
+class TestIncompleteResponses:
+    @pytest.mark.parametrize("reason, incomplete", [
+        ("MAX_TOKENS", True), ("SAFETY", True), ("STOP", False), (None, False),
+    ])
+    @pytest.mark.parametrize("stream", [True, False])
+    def test_gemini(self, reason, incomplete, stream):
+        from escriba.assistant.ai_clients import GeminiClient, is_incomplete
+
+        last = {"candidates": [{"content": {"parts": [{"text": "a medias"}]}, "finishReason": reason}]}
+        first = {"candidates": [{"content": {"parts": [{"text": "Texto "}]}}]}
+        lines = [f"data: {json.dumps(first)}", f"data: {json.dumps(last)}"]
+        with patch("escriba.assistant.ai_clients.requests.post", return_value=_response(last, lines)):
+            if stream:
+                result = GeminiClient._stream_once("m", {}, {}, lambda _: None)
+                assert result == "Texto a medias"
+            else:
+                result = GeminiClient._request_once("m", {}, {})
+        assert is_incomplete(result) is incomplete
+
+    def test_gemini_reason_in_final_chunk_without_text(self):
+        from escriba.assistant.ai_clients import GeminiClient, is_incomplete
+
+        lines = [
+            'data: {"candidates": [{"content": {"parts": [{"text": "Hola"}]}}]}',
+            'data: {"candidates": [{"finishReason": "MAX_TOKENS"}]}',
+            'data: {"usageMetadata": {}}',
+        ]
+        with patch("escriba.assistant.ai_clients.requests.post", return_value=_response(lines=lines)):
+            assert is_incomplete(GeminiClient._stream_once("m", {}, {}, lambda _: None))
+
+    @pytest.mark.parametrize("reason, incomplete", [
+        ("length", True), ("content_filter", True), ("stop", False), (None, False),
+    ])
+    @pytest.mark.parametrize("stream", [True, False])
+    def test_openai(self, reason, incomplete, stream):
+        from escriba.assistant.ai_clients import OpenAICompatibleClient, is_incomplete
+
+        payload = {"choices": [{"message": {"content": "a medias"}, "finish_reason": reason}]}
+        lines = [
+            'data: {"choices": [{"delta": {"content": "a medias"}, "finish_reason": null}]}',
+            "data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": reason}]}),
+            'data: {"choices": []}',
+            "data: [DONE]",
+        ]
+        with patch("escriba.assistant.ai_clients.requests.post", return_value=_response(payload, lines)):
+            if stream:
+                result = OpenAICompatibleClient._stream_once("u", {}, {}, lambda _: None)
+            else:
+                result = OpenAICompatibleClient._request_once("u", {}, {})
+        assert result == "a medias"
+        assert is_incomplete(result) is incomplete
+
+    def test_mark_survives_generate_text(self):
+        from escriba.assistant.ai_clients import GeminiClient, IncompleteText, generate_text, is_incomplete
+
+        with patch.object(GeminiClient, "generate", return_value=IncompleteText("x")):
+            result, _provider = generate_text("p", "t")
+        assert is_incomplete(result)

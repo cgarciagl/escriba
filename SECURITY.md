@@ -60,4 +60,5 @@ For reference when reviewing the code:
 - **Protected secrets:** API keys are encrypted with DPAPI on Windows, stored in the Keychain on macOS, and in the session keyring (Secret Service via `secret-tool`) on Linux. When the Linux keyring is not available, they fall back to `config.json` with `0600` permissions.
 - **Verified updates:** the updater only installs a release automatically when GitHub publishes the SHA-256 of the binary, and it checks the size and the hash of the download before replacing the app. If the replacement fails, the previous version is kept or restored.
 - **Private clipboard content:** on Windows and Linux, content that password managers mark as private is left out of the clipboard history. macOS does not inspect the clipboard (see `AGENTS.md`).
+- **Private error log:** `escriba.log` stores exception types and code locations, never exception messages, user text, AI responses or keys.
 - **Local options:** with Ollama or LM Studio, text never leaves your machine.

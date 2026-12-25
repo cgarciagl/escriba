@@ -68,6 +68,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/core/i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
 | `src/escriba/core/config.py` | `ConfigManager` — lectura/escritura atómica de `config.json` con cache en memoria; secretos cifrados con DPAPI (Windows), Llavero (macOS) o Secret Service (Linux, con caché en memoria y respaldo en texto plano `0600`); helper bilingüe `tr()`. |
 | `src/escriba/core/history.py` | `History` (últimas respuestas de IA en memoria con persistencia opcional en `history.json` `0600`) y `ClipboardHistory` (historial de portapapeles en memoria para el lanzador). |
+| `src/escriba/core/log.py` | Registro de errores `escriba.log` (rotatorio, `0600`), `crash.log` para caídas nativas en macOS/Linux, captura de errores no controlados (hilos y Tk) y `diagnostic_report()`. Nunca escribe mensajes de excepción que puedan citar textos o claves. |
 | `src/escriba/core/updater.py` | Auto-actualización contra GitHub Releases (`ReleaseInfo` con `release_notes`, verificación SHA-256 obligatoria para auto-instalación, descarga segura y extracción verificada). |
 | **`plataforma/`** | **Todo lo dependiente del sistema operativo** |
 | `src/escriba/plataforma/__init__.py` | Fachada única de plataforma: `HotkeyManager` (con `hotkey_id`), `send_copy`/`send_paste`, `clipboard_copy`/`clipboard_paste`, `get_foreground_window`/`get_foreground_app_name`/`activate_window`, `StartupManager`, `clipboard_has_non_text`, `clipboard_is_sensitive` (Windows/Linux; en macOS siempre `False`, ver «Decisiones y limitaciones conocidas»), `is_wayland`, `acquire_single_instance`/`release_single_instance`, `active_hotkey_label`, `tk_shortcut`; re-exporta `clipboard`, `apps` y `screen`. |
@@ -131,6 +132,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 - El prompt de la acción va como *system instruction*; el texto seleccionado (y el historial multi-turno al ajustar), como mensajes de conversación.
 - Adjuntos (`attachments=[{"mime", "data" base64}]`): van en el **primer** mensaje del usuario (`inline_data` en Gemini; `image_url` / `input_audio` en OpenAI-compatible) y se conservan al regenerar o ajustar. Solo se pasan a `generate()` si hay alguno.
 - `run_with_retries()` reintenta errores transitorios (429/5xx, red, "modelo ocupado") con backoff exponencial y jitter; con streaming no reintenta tras emitir texto.
+- Si el proveedor corta la respuesta (`finishReason`/`finish_reason` distinto de un fin normal), el resultado es un `IncompleteText` (`str`): hay que consultar `is_incomplete()` **antes** de `strip()` u otra transformación. `ResultWindow` avisa y pide confirmación al sustituir, y `auto_replace` abre la ventana en lugar de pegar.
 - `generate_text()` aplica el fallback al otro proveedor (`fallback_enabled`) solo si el primero no emitió texto (sin propagar el `model` específico del primer proveedor).
 
 ---
@@ -149,6 +151,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 - La CI (`.github/workflows/tests.yml`) ejecuta `ruff check .`, `pytest`, compila `Escriba.exe`, `Escriba.app` y el binario Linux, comprueba que arrancan y los publica como artefactos.
 - Los tests deben poder correr fuera de Windows (`tests/conftest.py` simula `winreg`, `ctypes.windll`, etc.): `python -m pytest -q` y `ruff check .`.
 - Stack: `ttkbootstrap`, `pystray`, `Pillow`, `pyperclip`, `ctypes`, `requests`, `keyboard` (solo Windows), `pynput` y `pyobjc-framework-Cocoa/Quartz` (solo macOS, con marcadores en `requirements.txt`). No agregar dependencias sin confirmar con el usuario.
+- Un `except Exception` que oculte un fallo real debe llamar a `log_exception()` (`escriba/core/log.py`), salvo en limpiezas triviales. Nunca pasar textos del usuario, respuestas de la IA, claves ni rutas a `log_event()`.
 - No usar `ctypes.windll`, `winreg` ni APIs de PyObjC fuera del paquete `escriba/plataforma/` y de `escriba/core/config.py` (DPAPI): el resto del código debe pasar por `escriba.plataforma`.
 - En macOS, `NSApplication` debe crearse **después** del root de Tk (`init_app()` va tras `tb.Window`) y `pystray` usa `run_detached()` en el hilo principal.
 - Fuentes: usar `UI_FONT`, `MONO_FONT`, `EMOJI_FONT` de `escriba/ui/common.py` (Segoe UI no existe en macOS).

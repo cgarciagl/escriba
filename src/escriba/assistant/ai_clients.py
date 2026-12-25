@@ -37,6 +37,7 @@ from escriba.core.constants import (
     OPENAI_DEFAULT_MODEL,
 )
 from escriba.core.config import ConfigManager, tr
+from escriba.core.log import log_exception
 
 RetryCallback = Callable[[int, int, float, str], None]
 ChunkCallback = Callable[[str], None]
@@ -190,6 +191,7 @@ def run_with_retries(
         except Exception as exc:
             retryable, reason = is_retryable_error(exc)
             if retryable and not emitted and attempt < retries:
+                log_exception()
                 delay = backoff_delay(base_delay, attempt)
                 if on_retry:
                     on_retry(attempt, retries, delay, reason)
@@ -202,6 +204,30 @@ def run_with_retries(
             raise to_user_error(exc, retries, name, short) from exc
 
     raise RuntimeError(f"{short}: max_retries < 1")
+
+
+class IncompleteText(str):
+    """Respuesta con texto útil pero cortada por el proveedor antes de terminar.
+
+    Es un `str` normal, así que quien no distinga el caso la usa igual. Ojo: `strip()`
+    y similares devuelven un `str` corriente; hay que consultar `is_incomplete()` antes.
+    """
+
+
+def is_incomplete(text: str) -> bool:
+    """¿El proveedor cortó la respuesta (límite de longitud, filtro de contenido…)?"""
+    return isinstance(text, IncompleteText)
+
+
+# Motivos de fin que significan «terminó bien» (o que el servidor no lo informa). Cualquier
+# otro (MAX_TOKENS, SAFETY, length, content_filter…) deja el texto a medias.
+_COMPLETE_REASONS = {"", "stop", "finish_reason_unspecified", "eos", "end_turn", "tool_calls", "function_call"}
+
+
+def _mark_if_incomplete(text: str, finish_reason) -> str:
+    """Marca `text` como `IncompleteText` según el motivo de fin del proveedor."""
+    reason = str(finish_reason or "").strip().lower()
+    return text if reason in _COMPLETE_REASONS else IncompleteText(text)
 
 
 def _check_not_busy(text: str):
@@ -410,6 +436,11 @@ class GeminiClient:
         parts = candidates[0]["content"].get("parts", [])
         return "".join(p.get("text", "") for p in parts)
 
+    @staticmethod
+    def _finish_reason(data: dict) -> str:
+        candidates = data.get("candidates") or [{}]
+        return candidates[0].get("finishReason") or ""
+
     @classmethod
     def _request_once(cls, model: str, payload: dict, headers: dict) -> str:
         response = requests.post(
@@ -428,7 +459,7 @@ class GeminiClient:
 
         content_text = cls._extract_text(data).strip()
         _check_not_busy(content_text)
-        return content_text
+        return _mark_if_incomplete(content_text, cls._finish_reason(data))
 
     @classmethod
     def _stream_once(cls, model: str, payload: dict, headers: dict, on_chunk: ChunkCallback) -> str:
@@ -439,11 +470,13 @@ class GeminiClient:
         try:
             response.raise_for_status()
             pieces: list[str] = []
+            finish_reason = ""
             for raw in iter_sse_data(response):
                 try:
                     data = json.loads(raw)
                 except ValueError:
                     continue
+                finish_reason = cls._finish_reason(data) or finish_reason
                 piece = cls._extract_text(data)
                 if piece:
                     if not pieces:
@@ -456,7 +489,7 @@ class GeminiClient:
         full = "".join(pieces).strip()
         if not full:
             raise RuntimeError(tr("ai.err.empty_response", provider=cls.SHORT))
-        return full
+        return _mark_if_incomplete(full, finish_reason)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -656,13 +689,15 @@ class OpenAICompatibleClient:
         response.raise_for_status()
         choices = response.json().get("choices", [])
         content = ""
+        finish_reason = None
         if choices:
             content = (choices[0].get("message") or {}).get("content") or ""
+            finish_reason = choices[0].get("finish_reason")
         content = content.strip()
         if not content:
             raise RuntimeError(tr("ai.err.empty_response", provider=tr("ai.alt_provider")))
         _check_not_busy(content)
-        return content
+        return _mark_if_incomplete(content, finish_reason)
 
     @staticmethod
     def _stream_once(url: str, payload: dict, headers: dict, on_chunk: ChunkCallback) -> str:
@@ -670,6 +705,7 @@ class OpenAICompatibleClient:
         try:
             response.raise_for_status()
             pieces: list[str] = []
+            finish_reason = ""
             for raw in iter_sse_data(response):
                 if raw == "[DONE]":
                     break
@@ -678,6 +714,7 @@ class OpenAICompatibleClient:
                 except ValueError:
                     continue
                 choices = data.get("choices") or [{}]
+                finish_reason = choices[0].get("finish_reason") or finish_reason
                 piece = (choices[0].get("delta") or {}).get("content") or ""
                 if piece:
                     if not pieces:
@@ -690,7 +727,7 @@ class OpenAICompatibleClient:
         full = "".join(pieces).strip()
         if not full:
             raise RuntimeError(tr("ai.err.empty_response", provider=tr("ai.alt_provider")))
-        return full
+        return _mark_if_incomplete(full, finish_reason)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -757,7 +794,8 @@ def generate_text(
     streaming, para no mezclar respuestas de dos modelos.
 
     Returns:
-        (resultado, proveedor)  donde proveedor es "gemini" u "openai".
+        (resultado, proveedor)  donde proveedor es "gemini" u "openai". Si el modelo cortó
+        la respuesta, el resultado es un `IncompleteText` (ver `is_incomplete()`).
     """
     effective_prompt = apply_language_instruction(prompt) if apply_language else prompt
     order = provider_order()
@@ -806,6 +844,7 @@ def generate_text(
                         tr("ai.err.media_unsupported", model=alt_model, details=exc)
                     ) from exc
                 raise
+            log_exception()  # el respaldo puede tapar el fallo del proveedor principal
             if on_status:
                 on_status(
                     tr(

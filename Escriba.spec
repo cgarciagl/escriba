@@ -17,7 +17,7 @@ IS_LINUX = sys.platform.startswith('linux')
 COMMON_IMPORTS = [
     'escriba', 'escriba.app', 'escriba.app_modules',
     'escriba.core.constants', 'escriba.core.i18n', 'escriba.core.config',
-    'escriba.core.history', 'escriba.core.updater',
+    'escriba.core.history', 'escriba.core.log', 'escriba.core.updater',
     'escriba.plataforma', 'escriba.plataforma.apps', 'escriba.plataforma.clipboard',
     'escriba.plataforma.screen', 'escriba.plataforma.audio',
     'escriba.assistant.actions', 'escriba.assistant.ai_clients',

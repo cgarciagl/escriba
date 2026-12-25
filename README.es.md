@@ -271,6 +271,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 
 ### Ventana de resultados
 * 📡 **Respuesta en tiempo real**, con botón **Detener** que conserva lo generado hasta ese momento.
+* ⚠️ **Detección de respuestas cortadas**: si el modelo se detiene antes de terminar, Escriba te avisa, pregunta antes de sustituir tu texto y nunca lo reemplaza de forma automática.
 * 🔍 **Tres vistas**: **Resultado** (editable), **Original** y **Cambios** (diferencias línea a línea), con contador de palabras y tiempo de generación.
 * ✨ **Ajuste iterativo**: pide cambios sobre el resultado ("más breve", "más formal"…) y vuelve a versiones anteriores con `◀`/`▶`.
 * 🔗 **Encadenar acciones**: pasa el resultado a otra acción (por ejemplo, *Resumir → Traducir al inglés*).
@@ -282,6 +283,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 * 🔀 **Cualquier proveedor compatible con OpenAI**: **Ollama** (local, sin clave), **LM Studio**, **OpenAI**, **OpenRouter**…, como principal o como **respaldo automático** si el otro falla.
 * 🔄 **Reintentos automáticos** cuando el servicio está saturado.
 * 🔒 **Claves protegidas**: cifradas con tu cuenta de Windows, guardadas en el Llavero en macOS y en el llavero de la sesión en Linux (Secret Service con `secret-tool`; si no está disponible, en un archivo privado). Escriba también respeta lo que tengas en el portapapeles.
+* 🩺 **Registro de errores privado**: `escriba.log`, junto a `config.json`, solo anota fallos técnicos, nunca tus textos, respuestas de la IA ni claves. *Configuración → General → Copiar diagnóstico* lo copia listo para pegarlo en un reporte.
 * 🧩 **Editor de acciones**: crea, ordena, importa y exporta tus propias acciones desde *Configuración → Acciones*.
 
 ---

@@ -20,6 +20,7 @@ from escriba.core.constants import (
     OPENAI_DEFAULT_BASE_URL,
     OPENAI_DEFAULT_MODEL,
 )
+from escriba.core.log import log_exception
 from escriba.plataforma import IS_MAC, IS_WINDOWS
 from escriba.ui.common import (
     _FM_ACCENT_TEXT,
@@ -277,6 +278,7 @@ class AiTabMixin:
                 worker()
                 error = None
             except Exception as exc:
+                log_exception()
                 error = str(exc)
             self.app.schedule(self._on_ai_connection_tested, provider, error)
 

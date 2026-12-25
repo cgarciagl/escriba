@@ -141,6 +141,10 @@ r._switch_view()
 shot(r.window, "7b_resultado_cambios")
 r.window.destroy()
 
+r = ResultWindow(app, CHUNK_PART, 1, prompt="p", selected_text=TEXT, label=RES_LBL, incomplete=True)
+shot(r.window, "7c_resultado_incompleto")
+r.window.destroy()
+
 app.tooltip.show("Gemini HTTP 400: API key not valid. Please pass a valid API key.", "danger",
                  action=(ERR_ACTION, lambda: None))
 shot(app.tooltip.window, "8_error")

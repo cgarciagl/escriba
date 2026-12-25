@@ -35,9 +35,10 @@ from escriba.assistant.actions import (
     load_actions,
     strip_code_fences,
 )
-from escriba.assistant.ai_clients import PROVIDER_LABELS, CancelledByUser, generate_text, needs_configuration
+from escriba.assistant.ai_clients import PROVIDER_LABELS, CancelledByUser, generate_text, is_incomplete, needs_configuration
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_NAME, OPENAI_DEFAULT_MODEL
+from escriba.core.log import log_exception
 from escriba.plataforma import (
     PRIMARY_MODIFIER_TK,
     activate_window,
@@ -49,7 +50,7 @@ from escriba.plataforma import (
 )
 from escriba.ui.common import (
     _FM_ACCENT, _FM_ACCENT_FG, _FM_ACCENT_TEXT, _FM_BADGE, _FM_BG, _FM_CARD, _FM_HOVER, _FM_MUTED,
-    _FM_SEP, _FM_TEXT, MONO_FONT, UI_FONT, ThinkingWindow, apply_dark_style, center_window,
+    _FM_SEP, _FM_TEXT, _FM_WARNING, MONO_FONT, UI_FONT, ThinkingWindow, apply_dark_style, center_window, scaled,
 )
 
 if TYPE_CHECKING:
@@ -99,6 +100,17 @@ def _confirm_replace_selection(parent, selected_text: str) -> bool:
     )
 
 
+def _confirm_incomplete(parent) -> bool:
+    """Pide confirmación antes de usar una respuesta cortada en lugar del texto original."""
+    return messagebox.askyesno(
+        tr("result.incomplete_title"),
+        tr("result.incomplete_confirm"),
+        icon="warning",
+        default="no",
+        parent=parent,
+    )
+
+
 def _word_count_text(original: str, result: str, elapsed_s: float | None = None) -> str:
     res_words = len((result or "").split())
     if (original or "").strip():
@@ -123,7 +135,7 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
     try:
         original_clip = pyperclip.paste()
     except Exception:
-        pass
+        log_exception()
     restore = bool(original_clip) or not clipboard_has_non_text()
     try:
         activated = activate_window(prev_hwnd)
@@ -142,6 +154,7 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
         app.schedule(app.tooltip.show, tr("result.replaced"), "success")
         return True
     except Exception as e:
+        log_exception()
         app.schedule(app.tooltip.show, tr("result.replace_error", error=e), "danger")
         return False
     finally:
@@ -149,7 +162,7 @@ def _paste_to_origin(app: EscribaApp, prev_hwnd, text: str):
             try:
                 pyperclip.copy(original_clip)
             except Exception:
-                pass
+                log_exception()
 
 
 # ─────────────────────────────────────────────────────────────
@@ -191,6 +204,7 @@ class _ResultSession:
         self.history_turns = list(history_turns) if history_turns else []
         self.apply_language = apply_language
         self.elapsed_s: float | None = None
+        self.incomplete = False
         self.cancel_event = threading.Event()
         self.thinking: ThinkingWindow | None = None
         self.window: ResultWindow | None = None
@@ -238,7 +252,8 @@ class _ResultSession:
         self._close_thinking()
         next_turns = list(self.history_turns)
         next_turns.append((self.user_input, result))
-        if self.auto_replace and self.prev_hwnd and not self.window:
+        # Una respuesta cortada nunca se pega sola: borraría el final del texto original.
+        if self.auto_replace and self.prev_hwnd and not self.window and not self.incomplete:
             threading.Thread(
                 target=_paste_to_origin,
                 args=(self.app, self.prev_hwnd, result),
@@ -251,6 +266,7 @@ class _ResultSession:
             if self.elapsed_s is not None:
                 self.window.elapsed_s = self.elapsed_s
             self.window._turns = next_turns
+            self.window.incomplete = self.incomplete
             self.window.finish(result, provider)
         else:
             ResultWindow(
@@ -260,7 +276,7 @@ class _ResultSession:
                 temperature=self.temperature, strip_markdown=self.strip_markdown,
                 history_turns=next_turns, custom_model=self.custom_model,
                 elapsed_s=self.elapsed_s, apply_language=self.apply_language,
-                attachments=self.attachments,
+                attachments=self.attachments, incomplete=self.incomplete,
             )
 
     def fail(self, exc: Exception):
@@ -329,6 +345,7 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
             cancel_event=session.cancel_event,
             **extra_kwargs,
         )
+        session.incomplete = is_incomplete(result)  # antes de transformar el texto
         if session.strip_markdown:
             result = strip_code_fences(result)
         session.elapsed_s = round(time.monotonic() - t0, 2)
@@ -338,10 +355,12 @@ def run_ai_action(app: EscribaApp, session: _ResultSession):
             return
         app.history.add(
             session.label, session.prompt, session.text, result, provider, model=session.model,
-            media=bool(session.attachments),
+            media=bool(session.attachments), incomplete=session.incomplete,
         )
         app.schedule(session.finish, result, provider)
     except Exception as e:
+        if not isinstance(e, CancelledByUser):
+            log_exception()
         app.schedule(session.fail, e)
 
 
@@ -406,12 +425,14 @@ class ResultWindow:
         apply_language: bool = True,
         attachments: list[dict] | None = None,
         media_missing: bool = False,
+        incomplete: bool = False,
     ):
         label = label or tr("result.custom_prompt")
         self.attachments = list(attachments) if attachments else []
         # Respuesta reabierta del historial cuya entrada era una imagen o un audio que ya no
         # se tiene: regenerar enviaría el prompt sin el adjunto y la IA inventaría la respuesta.
         self.media_missing = media_missing
+        self.incomplete = incomplete  # el modelo cortó la respuesta antes de terminar
         self.app = app
         self.result = result
         self.prev_hwnd = prev_hwnd
@@ -475,9 +496,17 @@ class ResultWindow:
             )
             context.pack(fill=X, pady=(0, 7))
 
+        # Aviso de respuesta cortada: se empaqueta solo cuando hace falta (_sync_incomplete).
+        self._incomplete_lbl = tk.Label(
+            frame, text=tr("result.incomplete_notice"), font=(UI_FONT, 9, "bold"),
+            bg=_FM_BG, fg=_FM_WARNING, anchor=W, justify=LEFT, wraplength=scaled(win, 700),
+        )
+
         # ── Selector Resultado / Original / Cambios + Historial + Detener ──
         bar = tk.Frame(frame, bg=_FM_BG)
         bar.pack(fill=X, pady=(0, 6))
+        self._bar = bar
+        self._sync_incomplete()
         self.view_var = tk.StringVar(value="result")
         tb.Radiobutton(bar, text=tr("result.tab_result"), value="result", variable=self.view_var,
                        style="Escriba.Toolbutton", command=self._switch_view).pack(side=LEFT)
@@ -600,6 +629,13 @@ class ResultWindow:
             self._sync_history_buttons(len(entries))
         self._words_lbl.pack(side=RIGHT, padx=(0, 8))
 
+    def _sync_incomplete(self):
+        """Muestra u oculta el aviso de respuesta cortada sobre la barra de vistas."""
+        if self.incomplete:
+            self._incomplete_lbl.pack(fill=X, pady=(0, 7), before=self._bar)
+        else:
+            self._incomplete_lbl.pack_forget()
+
     def _sync_history_buttons(self, total: int):
         self._hist_prev_btn.configure(state="normal" if self._hist_idx + 1 < total else "disabled")
         self._hist_next_btn.configure(state="normal" if self._hist_idx > 0 else "disabled")
@@ -628,6 +664,8 @@ class ResultWindow:
         # a otra entrada del historial (y las entradas con imagen o audio no se regeneran).
         self.attachments = []
         self.media_missing = bool(getattr(entry, "media", False))
+        self.incomplete = bool(getattr(entry, "incomplete", False))
+        self._sync_incomplete()
         self._regen_btn.configure(state="normal" if self.can_regenerate else "disabled")
 
         short_lbl = entry.label.split("  ", 1)[-1].strip()
@@ -798,6 +836,7 @@ class ResultWindow:
             self.streaming = False
             return
         self._end_streaming()
+        self._sync_incomplete()
         self.text_widget.delete("1.0", tk.END)
         self.text_widget.insert("1.0", result)
         self.text_widget.edit_reset()
@@ -810,7 +849,9 @@ class ResultWindow:
         if not self._alive():
             self.streaming = False
             return
+        self.incomplete = True  # la conexión falló con parte del texto ya recibido
         self._end_streaming()
+        self._sync_incomplete()
         self._badge.configure(text=tr("result.interrupted"))
 
     def mark_stopped(self):
@@ -861,7 +902,10 @@ class ResultWindow:
     def _replace(self):
         if not self._actions_enabled or not self.can_replace:
             return
-        if not _confirm_replace_selection(self.window, self.selected_text):
+        if self.incomplete and self.selected_text.strip():
+            if not _confirm_incomplete(self.window):
+                return
+        elif not _confirm_replace_selection(self.window, self.selected_text):
             return
         text = self.text_widget.get("1.0", "end-1c")
         self._replace_btn.configure(state="disabled")
@@ -921,6 +965,9 @@ class ResultWindow:
     def _chain_action(self, action: dict):
         current = self.text_widget.get("1.0", "end-1c")
         if not current.strip():
+            return
+        # La acción encadenada daría por completo un texto al que le falta el final.
+        if self.incomplete and not _confirm_incomplete(self.window):
             return
         app_name = get_foreground_app_name(self.prev_hwnd) if self.prev_hwnd else ""
         expanded = expand_prompt_vars(action["prompt"], extra_vars={"app": app_name})

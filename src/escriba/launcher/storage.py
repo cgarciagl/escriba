@@ -10,6 +10,7 @@ import time
 
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import LAUNCHER_CACHE_FILE
+from escriba.core.log import log_exception
 from escriba.launcher.text import _truncate
 
 
@@ -44,7 +45,7 @@ def save_launcher_cache(apps: list[dict], path: str | None = None) -> None:
             json.dump({"updated_at": time.time(), "apps": apps}, fh, ensure_ascii=False)
         os.replace(tmp, target)
     except Exception:
-        pass
+        log_exception()
 
 
 def load_custom_launcher_apps() -> list[dict]:

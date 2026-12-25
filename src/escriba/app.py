@@ -27,6 +27,7 @@ from escriba.core.constants import (
     APP_NAME, APP_VERSION, DEFAULT_CAPTURE_ACTION, DEFAULT_CAPTURE_HOTKEY,  # noqa: F401
     DEFAULT_LAUNCHER_HOTKEY, DEFAULT_REPEAT_HOTKEY, HISTORY_FILE,
 )
+from escriba.core.log import install_tk_hook, log_exception, setup_logging
 from escriba.core.history import ClipboardHistory, History
 from escriba.plataforma import (
     HotkeyManager, StartupManager, acquire_single_instance, active_hotkey_label,  # noqa: F401
@@ -309,6 +310,7 @@ class EscribaApp:
             label=entry.label,
             model=entry.model,
             media_missing=getattr(entry, "media", False),
+            incomplete=getattr(entry, "incomplete", False),
         )
 
     def schedule(self, callback, *args) -> bool:
@@ -395,6 +397,7 @@ class EscribaApp:
                 return native
             return pyperclip.paste()
         except Exception:
+            log_exception()
             return ""
 
     def _safe_copy(self, text: str):
@@ -403,7 +406,7 @@ class EscribaApp:
                 return
             pyperclip.copy(text)
         except Exception:
-            pass
+            log_exception()
 
 
 # ─────────────────────────────────────────────────────────────
@@ -425,7 +428,9 @@ def main():
         except Exception:
             pass
         return
+    setup_logging()
     app = EscribaApp()
+    install_tk_hook(app.root)
     app.run()
 
 

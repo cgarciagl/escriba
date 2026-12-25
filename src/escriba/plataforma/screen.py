@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 
+from escriba.core.log import log_exception
+
 
 def _plat():
     return sys.modules["escriba.plataforma"]
@@ -33,7 +35,7 @@ def virtual_screen_geometry() -> tuple[int, int, int, int] | None:
             if w > 0 and h > 0:
                 return (x, y, w, h)
         except Exception:
-            pass
+            log_exception()
     return None
 
 
@@ -52,6 +54,7 @@ def capture_screen():
             img = ImageGrab.grab()
             return img.convert("RGBA"), 0, 0
         except Exception:
+            log_exception()
             import tempfile
 
             with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
@@ -77,6 +80,7 @@ def capture_screen():
         img = ImageGrab.grab()
         return img.convert("RGBA"), 0, 0
     except Exception:
+        log_exception()
         import tempfile
 
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:

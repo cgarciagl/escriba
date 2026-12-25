@@ -14,13 +14,14 @@ import tkinter as tk
 from ttkbootstrap.constants import X
 
 from escriba.assistant.actions import strip_code_fences
-from escriba.assistant.ai_clients import generate_text
+from escriba.assistant.ai_clients import generate_text, is_incomplete
 from escriba.assistant.result import ResultWindow, _used_model, provider_badge
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_NAME
+from escriba.core.log import log_exception
 from escriba.launcher.queries import _TR_LANG_NAMES, _shell_label
 from escriba.launcher.text import _truncate
-from escriba.ui.common import _FM_ACCENT_TEXT, _FM_DANGER, MONO_FONT, UI_FONT
+from escriba.ui.common import _FM_ACCENT_TEXT, _FM_DANGER, _FM_WARNING, MONO_FONT, UI_FONT
 
 
 def build_ai_request(item: dict) -> tuple[str, str, str, dict]:
@@ -115,6 +116,7 @@ class LauncherInlineAIMixin:
             provider=data.get("provider") or ConfigManager.get("provider", "gemini"),
             label=data.get("label", ""),
             model=data.get("model", ""),
+            incomplete=bool(data.get("incomplete")),
         )
 
     def _run_inline_ai(self, item: dict):
@@ -170,11 +172,12 @@ class LauncherInlineAIMixin:
                     temperature=kwargs.get("temperature"),
                     apply_language=kwargs.get("apply_language", True),
                 )
+                incomplete = is_incomplete(res)
                 model = _used_model(provider)
                 if kwargs.get("strip_markdown"):
                     res = strip_code_fences(res)
                 if hasattr(self.app, "history"):
-                    self.app.history.add(label, prompt, user_text, res, provider, model=model)
+                    self.app.history.add(label, prompt, user_text, res, provider, model=model, incomplete=incomplete)
 
                 def _done():
                     if self._inline_cancel is not cancel or not self.window or not self.window.winfo_exists():
@@ -187,10 +190,12 @@ class LauncherInlineAIMixin:
                         "label": label,
                         "provider": provider,
                         "model": model,
+                        "incomplete": incomplete,
                     }
+                    badge = provider_badge(provider, model)
                     self._inline_status.configure(
-                        text=provider_badge(provider, model),
-                        fg=_FM_ACCENT_TEXT,
+                        text=f"{badge} · {tr('launcher.inline_incomplete')}" if incomplete else badge,
+                        fg=_FM_WARNING if incomplete else _FM_ACCENT_TEXT,
                     )
                     self._set_inline_text(res, monospace=monospace)
 
@@ -198,6 +203,7 @@ class LauncherInlineAIMixin:
             except Exception as exc:
                 if cancel.is_set():
                     return
+                log_exception()
                 err_msg = str(exc)
 
                 def _err():

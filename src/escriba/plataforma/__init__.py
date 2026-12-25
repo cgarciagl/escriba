@@ -21,6 +21,8 @@ import subprocess  # noqa: F401 (parcheado en tests como plataforma.subprocess)
 import sys
 import time
 
+from escriba.core.log import log_exception
+
 IS_MAC = sys.platform == "darwin"
 IS_WINDOWS = sys.platform == "win32"
 IS_LINUX = sys.platform.startswith("linux")
@@ -77,7 +79,7 @@ elif IS_WINDOWS:
             try:
                 ctypes.windll.user32.SetProcessDPIAware()     # Sistema (Vista+)
             except Exception:
-                pass
+                log_exception()
 
     def monitor_workarea(x: int, y: int):
         """Área de trabajo (sin barra de tareas) del monitor que contiene (x, y)."""
@@ -162,6 +164,7 @@ elif IS_WINDOWS:
                 or user32.IsClipboardFormatAvailable(1)  # CF_TEXT
             )
         except Exception:
+            log_exception()
             return False
 
     # Formatos con los que los gestores de contraseñas marcan datos privados.
@@ -213,6 +216,7 @@ elif IS_WINDOWS:
                 # 0 = no guardar en historial; si no se puede leer, se trata como privado.
                 return _read_clipboard_dword(fmt) != 1
         except Exception:
+            log_exception()
             return False
         return False
 

@@ -23,6 +23,7 @@ import threading
 import time
 
 from escriba.core.constants import APP_NAME, MAIN_SCRIPT
+from escriba.core.log import log_exception
 
 HOTKEY_PYNPUT = "<ctrl>+<alt>+e"
 HOTKEY_LABEL = "Ctrl + Alt + E"
@@ -59,6 +60,7 @@ def wl_copy(text: str, html_text: str | None = None) -> bool:
         )
         return True
     except Exception:
+        log_exception()
         return False
 
 
@@ -73,6 +75,7 @@ def wl_paste() -> str | None:
         )
         return res.stdout if res.returncode == 0 else ""
     except Exception:
+        log_exception()
         return None
 
 
@@ -257,7 +260,7 @@ def _wayland_active_window() -> tuple[str, str, str] | None:
                 if addr or cls:
                     return ("hyprland", addr, cls)
         except Exception:
-            pass
+            log_exception()
     if os.environ.get("SWAYSOCK") and shutil.which("swaymsg"):
         try:
             res = subprocess.run(
@@ -273,7 +276,7 @@ def _wayland_active_window() -> tuple[str, str, str] | None:
                     if con_id or app_id:
                         return ("sway", con_id, app_id)
         except Exception:
-            pass
+            log_exception()
     return None
 
 
@@ -291,6 +294,7 @@ def get_foreground_window():
         win_id = result.stdout.strip()
         return win_id if result.returncode == 0 and win_id else None
     except Exception:
+        log_exception()
         return None
 
 
@@ -311,6 +315,7 @@ def get_foreground_app_name(handle=None) -> str:
         name = (result.stdout or "").strip().lower()
         return name if result.returncode == 0 else ""
     except Exception:
+        log_exception()
         return ""
 
 
@@ -339,6 +344,7 @@ def activate_window(handle) -> bool | None:
     except FileNotFoundError:
         return None
     except Exception:
+        log_exception()
         return False
     if result.returncode != 0:
         return False
@@ -417,6 +423,7 @@ class HotkeyManager:
             self._listener = keyboard.GlobalHotKeys({combo: self._fire})
             self._listener.start()
         except Exception:
+            log_exception()
             if self.callback:
                 self.root.after(0, lambda: self.callback(error=True))
 

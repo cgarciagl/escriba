@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Callable
 from PIL import Image, ImageDraw, ImageTk
 
 from escriba.core.config import tr
+from escriba.core.log import log_exception
 from escriba.plataforma import IS_MAC, capture_screen
 from escriba.ui.common import (
     _FM_ACCENT, _FM_BG, _FM_BORDER, _FM_HOVER, _FM_TEXT, MONO_FONT, UI_FONT,
@@ -155,6 +156,7 @@ class PinnedImageWindow:
             copy_image_to_clipboard(self.image)
             self.app.tooltip.show(tr("pin.copied"), "success", 2000)
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(str(exc), "danger", 4000)
 
     def _edit(self):
@@ -228,6 +230,7 @@ class ColorPickerOverlay:
         try:
             img, ox, oy = capture_screen()
         except Exception as exc:
+            log_exception()
             self.pending = False
             if self.on_error:
                 self.on_error(str(exc))

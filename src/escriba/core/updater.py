@@ -29,6 +29,7 @@ import requests
 
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_VERSION, GITHUB_REPO, UPDATE_CHECK_INTERVAL
+from escriba.core.log import log_exception
 
 _GITHUB_API_LATEST = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 _REQUEST_TIMEOUT = 8
@@ -153,12 +154,13 @@ def check_for_update() -> tuple[ReleaseInfo | None, str | None]:
         resp.raise_for_status()
         data = resp.json()
     except Exception as exc:
+        log_exception()
         return None, str(exc)
 
     try:
         ConfigManager.set("last_update_check", int(time.time()))
     except Exception:
-        pass
+        log_exception()
 
     tag = (data.get("tag_name") or "").strip()
     if not tag or data.get("draft") or data.get("prerelease"):

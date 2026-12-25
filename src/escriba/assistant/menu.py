@@ -26,6 +26,7 @@ from escriba.assistant.actions import (
 from escriba.assistant.ai_clients import is_ready
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import APP_NAME
+from escriba.core.log import log_exception
 from escriba.launcher.core import (  # noqa: F401
     LAUNCHER_DISK_CACHE_TTL,
     _TR_LANG_NAMES,
@@ -187,7 +188,7 @@ class FloatingMenu:
             cur = [p for p in cls._recent_prompts() if p != clean]
             ConfigManager.set("recent_prompts", ([clean] + cur)[:MAX_RECENT_PROMPTS])
         except Exception:
-            pass
+            log_exception()
 
     # ── Apertura ────────────────────────────────────────────
     def show(self, selected_text: str, prev_hwnd=None):
@@ -558,7 +559,7 @@ class FloatingMenu:
             usage[label] = int(usage.get(label, 0)) + 1
             ConfigManager.set("action_usage", usage)
         except Exception:
-            pass
+            log_exception()
 
     def _ask_prompt_inputs(self, title: str, fields: list[str]) -> dict[str, str] | None:
         """Diálogo modal compacto para rellenar variables `{input:Etiqueta}`."""

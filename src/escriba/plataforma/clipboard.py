@@ -14,6 +14,8 @@ import subprocess
 import sys
 import time
 
+from escriba.core.log import log_exception
+
 
 def _plat():
     return sys.modules["escriba.plataforma"]
@@ -200,7 +202,7 @@ def copy_rich_text(plain_text: str, html_text: str | None = None) -> bool:
             if _plat()._win_set_clipboard([(_CF_UNICODETEXT, uni_bytes), ("HTML Format", _build_win_cf_html(fragment))]):
                 return True
         except Exception:
-            pass
+            log_exception()
     elif _plat().IS_MAC:
         try:
             from AppKit import NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString
@@ -215,7 +217,7 @@ def copy_rich_text(plain_text: str, html_text: str | None = None) -> bool:
                 raise RuntimeError("No se pudo escribir el contenido enriquecido del portapapeles")
             return True
         except Exception:
-            pass
+            log_exception()
 
     elif _plat().IS_LINUX and _plat().is_wayland():
         if _plat()._wl_copy(plain_text, html_text=fragment):
@@ -251,6 +253,7 @@ def copy_image_to_clipboard(image) -> bool:
             # CF_DIB es obligatorio; PNG es un extra opcional para apps que lo prefieren.
             return _plat()._win_set_clipboard([(_CF_DIB, dib_bytes), ("PNG", png_buf.getvalue())])
         except Exception:
+            log_exception()
             return False
 
     if _plat().IS_MAC:
@@ -264,6 +267,7 @@ def copy_image_to_clipboard(image) -> bool:
             pb.clearContents()
             return bool(pb.setData_forType_(data, NSPasteboardTypePNG))
         except Exception:
+            log_exception()
             return False
 
     # Linux (Wayland / X11)
@@ -286,7 +290,7 @@ def copy_image_to_clipboard(image) -> bool:
             )
             return True
     except Exception:
-        pass
+        log_exception()
     return False
 
 
@@ -312,7 +316,7 @@ def get_clipboard_image():
                 if res.returncode == 0 and res.stdout:
                     return Image.open(io.BytesIO(res.stdout)).convert("RGBA")
         except Exception:
-            pass
+            log_exception()
         return None
 
     try:
@@ -329,7 +333,7 @@ def get_clipboard_image():
                     with Image.open(path) as opened:
                         return opened.convert("RGBA")
     except Exception:
-        pass
+        log_exception()
     return None
 
 

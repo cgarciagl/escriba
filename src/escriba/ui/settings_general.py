@@ -7,15 +7,18 @@ from __future__ import annotations
 import threading
 import tkinter as tk
 
+import pyperclip
 import ttkbootstrap as tb
 from ttkbootstrap.constants import LEFT, RIGHT, W, X
 
+from escriba.assistant.ai_clients import GeminiClient, OpenAICompatibleClient
 from escriba.core.config import ConfigManager, tr
 from escriba.core.constants import (
     APP_VERSION,
     LANGUAGE_LABELS,
     SUPPORTED_LANGUAGES,
 )
+from escriba.core.log import diagnostic_report, log_exception
 from escriba.core.updater import check_for_update
 from escriba.plataforma import StartupManager
 from escriba.ui.common import (
@@ -64,10 +67,16 @@ class GeneralTabMixin:
             sys_card, text=tr("config.confirm_replace_selection"),
             variable=self.confirm_replace_var, style="Card.warning.TCheckbutton",
         ).pack(anchor=W, pady=(6, 0))
+        help_row = tk.Frame(sys_card, bg=_FM_CARD)
+        help_row.pack(fill=X, pady=(10, 0))
         tb.Button(
-            sys_card, text=tr("config.setup_guide"),
+            help_row, text=tr("config.setup_guide"),
             style="Card.Escriba.TButton", command=self._show_welcome_guide,
-        ).pack(anchor="e", pady=(10, 0))
+        ).pack(side=RIGHT)
+        tb.Button(
+            help_row, text=tr("config.copy_diagnostic"),
+            style="Card.Escriba.TButton", command=self._copy_diagnostic,
+        ).pack(side=RIGHT, padx=(0, 6))
 
         upd_card = self._card(tab, tr("config.general_updates_card"), pady=(0, 0))
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
@@ -87,6 +96,36 @@ class GeneralTabMixin:
             command=self._check_updates,
         )
         self.check_update_btn.pack(side=RIGHT, ipady=2)
+
+    # ── Diagnóstico ─────────────────────────────────────────
+    def _diagnostic_details(self) -> dict[str, str]:
+        """Ajustes técnicos para el diagnóstico: sin claves, URL, prompts ni textos."""
+        get = ConfigManager.get
+        base_url = OpenAICompatibleClient.settings()[0].lower()
+        is_local = any(host in base_url for host in ("//localhost", "//127.0.0.1", "//[::1]"))
+        hotkeys = (
+            "hotkey", "repeat_hotkey", "launcher_hotkey", "capture_hotkey", "picker_hotkey", "dictate_hotkey",
+        )
+        return {
+            "Tk": str(self.app.root.tk.call("info", "patchlevel")),
+            "Language": ConfigManager.get_language(),
+            "Provider": f"{get('provider', 'gemini')} · fallback={bool(get('fallback_enabled', False))}",
+            "Gemini": f"{get('model') or '-'} · configured={GeminiClient.is_configured()}",
+            "Alternative": (
+                f"{get('openai_model') or '-'} · {'local' if is_local else 'remote'} · "
+                f"configured={OpenAICompatibleClient.is_configured()}"
+            ),
+            "Hotkeys": ", ".join(f"{key}={get(key) or '-'}" for key in hotkeys),
+        }
+
+    def _copy_diagnostic(self):
+        try:
+            pyperclip.copy(diagnostic_report(self._diagnostic_details()))
+        except Exception as exc:
+            log_exception()
+            self._status(tr("config.diagnostic_err", error=exc), _WARN)
+            return
+        self._status(tr("config.diagnostic_copied"), _FM_ACCENT_TEXT)
 
     # ── Actualizaciones ─────────────────────────────────────
     def _check_updates(self):

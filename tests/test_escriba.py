@@ -333,9 +333,13 @@ class TestQuitAppAndMain:
     def test_main_starts_app_when_lock_acquired(self):
         with (
             patch("escriba.app.acquire_single_instance", return_value=True),
+            patch("escriba.app.setup_logging") as mock_setup,
+            patch("escriba.app.install_tk_hook") as mock_tk_hook,
             patch("escriba.app.EscribaApp") as mock_app_cls,
         ):
             escriba.main()
+        mock_setup.assert_called_once()
+        mock_tk_hook.assert_called_once_with(mock_app_cls.return_value.root)
         mock_app_cls.return_value.run.assert_called_once()
 
 

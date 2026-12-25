@@ -43,6 +43,7 @@ from escriba.capture.engine import (  # noqa: F401
     render_annotated_image,
 )
 from escriba.core.config import tr
+from escriba.core.log import log_exception
 from escriba.plataforma import capture_screen, clamp_to_area, monitor_workarea
 from escriba.ui.common import (
     _FM_ACCENT,
@@ -117,6 +118,7 @@ class ScreenCaptureOverlay:
         try:
             self._full_img, self._origin_x, self._origin_y = capture_screen()
         except Exception as exc:
+            log_exception()
             if self.on_error:
                 self.on_error(str(exc))
             return
@@ -414,6 +416,7 @@ class CaptureQuickBar:
                     tr("capture.saved", file=os.path.basename(saved)), "success", 3500
                 )
         except Exception as exc:
+            log_exception()
             self.app.tooltip.show(tr("capture.save_error", error=exc), "danger", 5000)
 
     def hide(self):

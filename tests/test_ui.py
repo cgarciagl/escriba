@@ -1830,3 +1830,102 @@ def test_capture_editor_input_and_output_actions_are_keyboard_focusable(app, tk_
 
     editor._close()
     _pump(tk_root)
+
+
+class TestIncompleteResponse:
+    """Una respuesta cortada por el modelo no debe sustituir el original sin avisar."""
+
+    def _run(self, app, result, auto_replace, streaming=False):
+        from escriba.assistant import result as mod
+        from escriba.core.config import ConfigManager
+
+        ConfigManager.set("streaming", streaming)
+        real_window = mod.ResultWindow
+        session = mod._ResultSession(app, "p", "texto original", 123, "≡  Resumir", auto_replace=auto_replace)
+
+        def fake_generate(*args, on_chunk=None, **kwargs):
+            if on_chunk:
+                on_chunk(str(result))
+            return result, "gemini"
+
+        with patch.object(mod, "generate_text", side_effect=fake_generate), \
+             patch.object(mod, "get_foreground_app_name", return_value="word"), \
+             patch.object(mod, "_paste_to_origin") as paste, \
+             patch.object(mod, "ResultWindow") as window_cls:
+            opened = []
+
+            def open_window(*args, **kwargs):
+                opened.append(real_window(*args, **kwargs))
+                return opened[-1]
+
+            window_cls.side_effect = open_window
+            mod.run_ai_action(app, session)
+            _pump(app.root)
+        return paste, opened
+
+    def test_auto_replace_opens_window_instead_of_pasting(self, app):
+        from escriba.assistant.ai_clients import IncompleteText
+
+        paste, opened = self._run(app, IncompleteText("a medias"), auto_replace=True)
+        paste.assert_not_called()
+        assert opened[0].incomplete and opened[0]._incomplete_lbl.winfo_manager() == "pack"
+        assert app.history.entries()[0].incomplete is True
+        opened[0].window.destroy()
+
+    def test_auto_replace_still_pastes_complete_responses(self, app):
+        paste, opened = self._run(app, "completa", auto_replace=True)
+        paste.assert_called_once()
+        assert opened == []
+
+    def test_streaming_window_shows_notice_at_the_end(self, app):
+        from escriba.assistant.ai_clients import IncompleteText
+
+        _paste, opened = self._run(app, IncompleteText("a medias"), auto_replace=False, streaming=True)
+        assert len(opened) == 1
+        assert opened[0]._incomplete_lbl.winfo_manager() == "pack"
+        opened[0].window.destroy()
+
+    @pytest.mark.parametrize("answer", [True, False])
+    def test_replace_asks_first(self, app, answer):
+        from escriba.assistant import result as mod
+
+        rw = mod.ResultWindow(app, "a medias", 1, prompt="p", selected_text="original", incomplete=True)
+        with patch.object(mod.messagebox, "askyesno", return_value=answer) as ask, \
+             patch.object(mod, "_paste_to_origin", return_value=True), \
+             patch.object(mod.threading, "Thread") as thread:
+            rw._replace()
+        ask.assert_called_once()
+        assert thread.called is answer
+        rw.window.destroy()
+
+    def test_history_navigation_toggles_notice(self, app):
+        from escriba.assistant.result import ResultWindow
+
+        app.history.add("l", "p", "t", "cortada", "gemini", incomplete=True)
+        app.history.add("l", "p", "t", "completa", "gemini")
+        rw = ResultWindow(app, "completa", None, prompt="p", selected_text="t")
+        assert rw._incomplete_lbl.winfo_manager() == ""
+        rw._step_history(1)
+        assert rw._incomplete_lbl.winfo_manager() == "pack"
+        rw._step_history(-1)
+        assert rw._incomplete_lbl.winfo_manager() == ""
+        rw.window.destroy()
+
+
+def test_copy_diagnostic_excludes_secrets(app, monkeypatch):
+    from escriba.core.config import ConfigManager
+    from escriba.ui import settings_general
+    from escriba.ui.settings import ConfigWindow
+
+    monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+    ConfigManager.set("api_key", "AIzaSecreta")
+    ConfigManager.set("openai_base_url", "https://empresa-privada.example/v1")
+    cw = ConfigWindow(app)
+    cw.show()
+    with patch.object(settings_general.pyperclip, "copy") as copy:
+        cw._copy_diagnostic()
+    report = copy.call_args.args[0]
+    assert "AIzaSecreta" not in report and "empresa-privada" not in report
+    assert "remote" in report and "configured=True" in report
+    assert "Diagnóstico copiado" in cw.status_var.get()
+    cw._close()

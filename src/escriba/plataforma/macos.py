@@ -27,6 +27,7 @@ import threading
 import time
 
 from escriba.core.constants import APP_NAME, MAIN_SCRIPT
+from escriba.core.log import log_exception
 
 HOTKEY_LABEL = "⌃ + ⌘ + E"
 
@@ -75,7 +76,7 @@ def init_app():
 
         NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
     except Exception:
-        pass
+        log_exception()
 
 
 def bring_app_to_front():
@@ -85,7 +86,7 @@ def bring_app_to_front():
 
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
     except Exception:
-        pass
+        log_exception()
 
 
 # ─────────────────────────────────────────────────────────────
@@ -126,6 +127,7 @@ def get_foreground_window():
 
         return NSWorkspace.sharedWorkspace().frontmostApplication()
     except Exception:
+        log_exception()
         return None
 
 
@@ -138,6 +140,7 @@ def get_foreground_app_name(handle=None) -> str:
         name = target.localizedName() or ""
         return str(name).strip().lower()
     except Exception:
+        log_exception()
         return ""
 
 
@@ -151,6 +154,7 @@ def activate_window(handle) -> bool:
         requested = bool(handle.activateWithOptions_(NSApplicationActivateIgnoringOtherApps))
         time.sleep(0.25)
     except Exception:
+        log_exception()
         return False
     # `activateWithOptions_` está deprecado desde macOS 14 y su valor de retorno no
     # es fiable: se confirma comparando el PID de la app que quedó en primer plano.
@@ -159,7 +163,7 @@ def activate_window(handle) -> bool:
         if front is not None:
             return int(front.processIdentifier()) == int(handle.processIdentifier())
     except Exception:
-        pass
+        log_exception()
     return requested
 
 
@@ -285,7 +289,7 @@ class _MacHotkeyTap:
                 q.CFRunLoopRemoveSource(self._run_loop, self._source, q.kCFRunLoopCommonModes)
             q.CFMachPortInvalidate(self._tap)
         except Exception:
-            pass
+            log_exception()
         finally:
             self._tap = None
             self._source = None
@@ -306,7 +310,7 @@ class _MacHotkeyTap:
                     if cb is not None:
                         cb()
         except Exception:
-            pass
+            log_exception()
         return event
 
 
@@ -346,6 +350,7 @@ class HotkeyManager:
                 ok = _HOTKEY_TAP.register(id(self), combo, self._fire)
                 self._active = id(self) in _HOTKEY_TAP._entries
         except Exception:
+            log_exception()
             ok = False
         if not ok and self.callback:
             # Atajo inválido, ya en uso o sin permiso de Monitorización de entrada: se
