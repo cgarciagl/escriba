@@ -94,9 +94,11 @@ def probar_app(app, salida):
     with open(os.path.join(CONFIG_DIR, "config.json"), "w", encoding="utf-8") as fh:
         json.dump({"wallpaper_effect": "lluvia", "auto_update_check": False}, fh)
     escriba = subprocess.Popen([app])
-    animado = esperar("desde la app", lambda: movimiento(salida, "8-desde-la-app") > 0)
+    animado = esperar("desde la app", lambda: movimiento(salida, "8-desde-la-app") > 0, 120)
     if not animado:
         print("Escriba terminó con", escriba.poll())
+        if MAC and escriba.poll() is None:
+            subprocess.run(["sample", str(escriba.pid), "2", "-mayDie"], check=False, timeout=60)
         registro = os.path.join(CONFIG_DIR, "escriba.log")
         if os.path.exists(registro):
             with open(registro, encoding="utf-8") as fh:

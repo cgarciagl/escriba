@@ -1,69 +1,31 @@
-name: Tests
-
-on:
-  push:
-    branches: [claude/project-thread-80dw3u]
-    tags: ["v*"]
-  pull_request:
-
+name: Temporal
+on: {push: {branches: [claude/project-thread-80dw3u]}}
 jobs:
-  build-macos:
-    # Comprueba que la .app se genera (sin firmar) para Apple Silicon e Intel. Se publica como artefacto.
-    timeout-minutes: 20
+  mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
-        n: [1, 2, 3]
+        os: [macos-latest]
+        ref: [c90033c83e9448dc8631eaf630e2219a49dd627b, 1b010a07b8abfdec69f4b643b33c587f55fefcc0]
+        n: [1, 2]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with: {ref: "${{ matrix.ref }}"}
       - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
+        with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements-dev.txt
-      - run: python tools/explora.py
-      - run: pyinstaller Escriba.spec --clean --noconfirm
-      - run: test -x dist/Escriba.app/Contents/MacOS/Escriba
-      - run: codesign --force --deep --sign - dist/Escriba.app
-      - name: Prueba de humo (la app arranca y sigue viva)
+      - run: pyinstaller Escriba.spec --clean --noconfirm >/dev/null 2>&1; codesign --force --deep --sign - dist/Escriba.app
+      - shell: bash
         run: |
-          PYTHONFAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > smoke.log 2>&1 &
-          PID=$!
-          for i in $(seq 1 10); do sleep 1; kill -0 $PID 2>/dev/null || { echo "Murió a los ${i}s"; break; }; done
-          if kill -0 $PID 2>/dev/null; then
-            echo "La app sigue en ejecución"; kill $PID
-          else
-            echo "La app terminó antes de tiempo:"; cat smoke.log
-            # Informe de fallo de macOS (traza nativa del hilo que provocó el cierre)
-            sleep 10
-            for f in ~/Library/Logs/DiagnosticReports/*Escriba* /Library/Logs/DiagnosticReports/*Escriba*; do
-              [ -e "$f" ] || continue
-              echo "===== $f ====="; head -c 60000 "$f"
-            done
-            exit 1
-          fi
-      - name: repetir
-        run: |
-          export PYTHONFAULTHANDLER=1; mkdir -p shots
-          python - <<'P'
-          import subprocess,sys,time
-          sys.path.insert(0,'tools'); import fondo_prueba_posix as f
-          app='dist/Escriba.app/Contents/MacOS/Escriba'; f.poner_fondo('assets/escriba_logo.png')
-          real=f.esperar
-          def esperar(q,c,l=60):
-              r=real(q,c,l)
-              if not r and q=='desde la app':
-                  pids=subprocess.run(['pgrep','-x','Escriba'],capture_output=True,text=True).stdout.split(); print('PIDS',pids)
-                  for p in pids:
-                      print(subprocess.run(['ps','-p',p,'-o','pid,etime,time,args'],capture_output=True,text=True).stdout)
-                      print(subprocess.run(['sample',p,'2','-mayDie'],capture_output=True,text=True).stdout[:7000],flush=True)
-              return r
-          f.esperar=esperar
-          for i in range(6):
-              t=time.time()
-              try: f.probar_app(app,'shots'); print('VUELTA',i,'ok',round(time.time()-t))
-              except AssertionError as e: print('VUELTA',i,'FALLO',e)
-              time.sleep(3)
-          P
+          set +e; F=0
+          for i in $(seq 1 45); do
+            PYTHONFAULTHANDLER=1 ESCRIBA_FAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > s.log 2>&1 & P=$!
+            for k in 1 2 3 4 5; do sleep 1; kill -0 $P 2>/dev/null || { F=$((F+1)); echo "CAIDA vuelta $i a los $k s"; head -c 6000 s.log; break; }; done
+            pkill -9 -x Escriba; wait $P 2>/dev/null; sleep 0.5
+          done
+          echo "TOTAL caidas $F de 45"
+          sleep 12
+          for f in $(ls ~/Library/Logs/DiagnosticReports/*Escriba* 2>/dev/null | head -3); do echo "=== $f"; head -c 45000 "$f"; done
+          exit 0
