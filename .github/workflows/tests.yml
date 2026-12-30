@@ -1,22 +1,31 @@
-name: Prueba fondo
-on:
-  push:
-    branches: ["claude/project-thread-80dw3u"]
+name: Temporal
+on: {push: {branches: [claude/project-thread-80dw3u]}}
 jobs:
-  fondo:
-    timeout-minutes: 15
-    runs-on: windows-latest
+  mac:
+    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-14]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
+        with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements-dev.txt
-      - run: pyinstaller Escriba.spec --clean --noconfirm
-      - run: python tools/fondo_prueba.py shots/fondo dist/Escriba.exe
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: capturas
-          path: shots/
+      - run: python tools/fondo_prueba_posix.py shots/fondo; cat ~/Library/Application\ Support/Escriba/escriba.log ~/.escriba/escriba.log 2>/dev/null | tail -60
+      - if: always()
+        run: |
+          mkdir -p shots/dos && cp shots/fondo/imagen-*.png shots/dos/ ; python tools/explora.py shots/dos
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: {name: "mac-${{ matrix.os }}", path: shots/}
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: python tools/fondo_prueba.py shots/fondo
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: {name: win, path: shots/}
