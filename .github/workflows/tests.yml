@@ -1,31 +1,33 @@
 name: Temporal
 on: {push: {branches: [claude/project-thread-80dw3u]}}
 jobs:
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest]
-        ref: [c90033c83e9448dc8631eaf630e2219a49dd627b, 1b010a07b8abfdec69f4b643b33c587f55fefcc0]
-        n: [1, 2]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+  compila:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-        with: {ref: "${{ matrix.ref }}"}
       - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements-dev.txt
-      - run: pyinstaller Escriba.spec --clean --noconfirm >/dev/null 2>&1; codesign --force --deep --sign - dist/Escriba.app
+      - run: pyinstaller Escriba.spec --clean --noconfirm >/dev/null 2>&1; codesign --force --deep --sign - dist/Escriba.app; ditto -c -k --keepParent dist/Escriba.app e.zip
+      - uses: actions/upload-artifact@v7
+        with: {name: app, path: e.zip}
+  frio:
+    needs: compila
+    strategy:
+      fail-fast: false
+      matrix: {n: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]}
+    runs-on: macos-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: app}
       - shell: bash
         run: |
-          set +e; F=0
-          for i in $(seq 1 45); do
-            PYTHONFAULTHANDLER=1 ESCRIBA_FAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > s.log 2>&1 & P=$!
-            for k in 1 2 3 4 5; do sleep 1; kill -0 $P 2>/dev/null || { F=$((F+1)); echo "CAIDA vuelta $i a los $k s"; head -c 6000 s.log; break; }; done
-            pkill -9 -x Escriba; wait $P 2>/dev/null; sleep 0.5
-          done
-          echo "TOTAL caidas $F de 45"
-          sleep 12
-          for f in $(ls ~/Library/Logs/DiagnosticReports/*Escriba* 2>/dev/null | head -3); do echo "=== $f"; head -c 45000 "$f"; done
+          set +e; ditto -x -k e.zip .
+          ESCRIBA_FAULTHANDLER=1 Escriba.app/Contents/MacOS/Escriba > s.log 2>&1 & P=$!
+          for k in $(seq 1 12); do sleep 1; kill -0 $P 2>/dev/null || { wait $P; echo "CAIDA a los $k s código $?"; break; }; done
+          if kill -0 $P 2>/dev/null; then echo VIVA; pkill -9 -x Escriba; exit 0; fi
+          echo "--- s.log"; head -c 8000 s.log; echo "--- registro"; tail -c 3000 ~/Library/Application\ Support/Escriba/*.log
+          sleep 40; for f in $(find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "*scriba*"); do echo "=== $f"; head -c 50000 "$f"; done
+          log show --last 2m --predicate 'process == "Escriba"' --style compact 2>/dev/null | grep -i -E "abort|exception|assert|error|fault" | tail -40
           exit 0
