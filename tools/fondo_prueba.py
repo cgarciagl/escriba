@@ -75,11 +75,20 @@ def procesos_escriba():
     return {int(pid): linea for pid, _, linea in (f.partition("|") for f in texto.splitlines() if "|" in f)}
 
 
+def cerrar_app():
+    """Cierra de golpe Escriba, pero no la animación: debe terminar por sí sola."""
+    for pid, linea in procesos_escriba().items():
+        if "--fondo" not in linea:
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False)
+
+
 def probar_app(exe, salida):
     import json
 
     from escriba.core.constants import CONFIG_DIR
 
+    # La prueba de humo de la CI puede dejar viva otra instancia, que impediría abrir esta.
+    cerrar_app()
     poner_fondo(os.path.join(salida, "imagen-a.png"))
     os.makedirs(CONFIG_DIR, exist_ok=True)
     with open(os.path.join(CONFIG_DIR, "config.json"), "w", encoding="utf-8") as fh:
@@ -89,9 +98,7 @@ def probar_app(exe, salida):
     vivos = procesos_escriba()
     print("procesos", vivos)
     movimiento = franja_se_mueve(salida, "8-desde-la-app")
-    for pid, linea in vivos.items():
-        if "--fondo" not in linea:
-            subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False)
+    cerrar_app()
     time.sleep(4)
     quedan, quieto = procesos_escriba(), franja_se_mueve(salida, "9-app-cerrada")
     print("movimiento", movimiento, "tras cerrar", quieto, quedan)
