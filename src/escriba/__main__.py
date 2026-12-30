@@ -24,7 +24,12 @@ if not __package__ and not getattr(sys, "frozen", False):
     if _src_dir not in sys.path:
         sys.path.insert(0, _src_dir)
 
-from escriba.app import main  # noqa: E402
-
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--fondo"]:
+        # Fondo animado: proceso aparte, sin Tk ni bandeja.
+        from escriba.plataforma.wallpaper import main as main_fondo
+
+        sys.exit(main_fondo(sys.argv[2:]))
+    from escriba.app import main
+
     main()

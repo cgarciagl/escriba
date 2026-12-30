@@ -19,7 +19,7 @@ COMMON_IMPORTS = [
     'escriba.core.constants', 'escriba.core.i18n', 'escriba.core.config',
     'escriba.core.history', 'escriba.core.log', 'escriba.core.updater',
     'escriba.plataforma', 'escriba.plataforma.apps', 'escriba.plataforma.clipboard',
-    'escriba.plataforma.screen', 'escriba.plataforma.audio',
+    'escriba.plataforma.screen', 'escriba.plataforma.audio', 'escriba.plataforma.wallpaper',
     'escriba.assistant.actions', 'escriba.assistant.ai_clients',
     'escriba.assistant.menu', 'escriba.assistant.result',
     'escriba.assistant.transforms', 'escriba.assistant.dictation',
@@ -39,7 +39,7 @@ elif IS_LINUX:
                         'pystray._xorg', 'pystray._appindicator',
                         'PIL._tkinter_finder', 'PIL._imagingtk']
 else:
-    PLATFORM_IMPORTS = ['escriba.plataforma.hotkey', 'escriba.plataforma.startup']
+    PLATFORM_IMPORTS = ['escriba.plataforma.hotkey', 'escriba.plataforma.startup', 'escriba.plataforma.wallpaper_win']
 
 
 a = Analysis(
