@@ -65,7 +65,8 @@ jobs:
       - run: codesign --force --deep --sign - dist/Escriba.app
       - name: Prueba de humo (la app arranca y sigue viva)
         run: |
-          PYTHONFAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > smoke.log 2>&1 &
+          # El ejecutable de PyInstaller ignora las variables PYTHON*: Escriba tiene la suya.
+          ESCRIBA_FAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > smoke.log 2>&1 &
           PID=$!
           for i in $(seq 1 10); do sleep 1; kill -0 $PID 2>/dev/null || { echo "Murió a los ${i}s"; break; }; done
           if kill -0 $PID 2>/dev/null; then
@@ -73,7 +74,7 @@ jobs:
           else
             echo "La app terminó antes de tiempo:"; cat smoke.log
             # Informe de fallo de macOS (traza nativa del hilo que provocó el cierre)
-            sleep 10
+            sleep 40
             for f in ~/Library/Logs/DiagnosticReports/*Escriba* /Library/Logs/DiagnosticReports/*Escriba*; do
               [ -e "$f" ] || continue
               echo "===== $f ====="; head -c 60000 "$f"
