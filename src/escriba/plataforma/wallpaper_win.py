@@ -16,6 +16,7 @@ Jerarquía del escritorio (el mensaje 0x052C pide al Explorador que separe el fo
 from __future__ import annotations
 
 import ctypes
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -621,7 +622,7 @@ def _sesion(efecto: str, siempre: bool, parar: Callable[[], bool], hilo: ThreadP
             pantallas.append(_Pantalla(esc, disp, escena, padre, iconos))
         log_event(f"Fondo animado: {efecto}, {len(pantallas)} monitor(es), "
                   f"escritorio {'elevado' if iconos else 'clásico'}, "
-                  f"{'por software' if disp.por_software else 'con GPU'}")
+                  f"{'por software' if disp.por_software else 'con GPU'}", logging.INFO)
         inicio = time.perf_counter()
         sig_imagen, sig_pausa, sin_corriente = inicio + _SEG_IMAGEN, 0.0, False
         while not parar():

@@ -394,6 +394,15 @@ Escriba runs on **macOS 11+** (Apple Silicon & Intel) and **Linux (X11)**.
 
 ---
 
+### 🌊 Animated wallpaper (experimental, Windows 10/11)
+
+Animates the wallpaper Windows is already showing, behind your desktop icons. It never replaces your image: when a Windows slideshow moves to the next picture, the animation fades to it. It pauses when a maximized or full-screen window covers the monitor, and holds still on battery (`--siempre` keeps it moving in both cases).
+
+```powershell
+Escriba.exe --fondo agua          # water; also: lluvia (rain), profundidad (depth), luciernagas (fireflies)
+Escriba.exe --fondo detener       # stop
+```
+
 ## 🛠️ Development
 
 Want to build, run tests, or contribute? Architecture details, test/build commands, release workflow, and project conventions are documented in [`AGENTS.md`](AGENTS.md).

@@ -133,7 +133,7 @@ vec3 efecto_luciernagas(vec2 uv, vec2 asp) {
         // El color sale de la propia imagen, avivado.
         vec3 tono = IMG(mundo / asp, 5.0);
         tono = tono / max(max(tono.r, max(tono.g, tono.b)), 0.08);
-        c += mix(tono, vec3(1.0, 0.86, 0.55), 0.45) * luz * step(0.42, n);
+        c += mix(tono, vec3(1.0, 0.86, 0.55), 0.45) * luz * step(0.70, n);
     }
     return c;
 }

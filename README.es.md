@@ -393,6 +393,15 @@ Escriba funciona en **macOS 11+** (Apple Silicon e Intel) y **Linux (X11)**.
 
 ---
 
+### 🌊 Fondo animado (experimental, Windows 10/11)
+
+Anima el fondo que Windows ya está mostrando, detrás de los iconos del escritorio. Nunca sustituye tu imagen: cuando la presentación de Windows pasa a la siguiente, la animación hace un fundido a ella. Se pausa cuando una ventana maximizada o a pantalla completa tapa el monitor y se queda quieta con batería (`--siempre` la mantiene en movimiento en ambos casos).
+
+```powershell
+Escriba.exe --fondo agua          # también: lluvia, profundidad, luciernagas
+Escriba.exe --fondo detener       # detener
+```
+
 ## 🛠️ Desarrollo
 
 ¿Quieres compilar, ejecutar las pruebas o contribuir? La arquitectura, los comandos de prueba y compilación, el proceso de publicación y las convenciones del proyecto están en [`AGENTS.md`](AGENTS.md).
