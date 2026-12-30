@@ -35,7 +35,8 @@ _UPDATE_RECHECK_MS = 60 * 60 * 1000
 _LAUNCHER_PRELOAD_MS = 2500
 _CLIPBOARD_POLL_MS = 1500
 _WALLPAPER_START_MS = 3000
-_WALLPAPER_CHECK_MS = 25000   # tras agotar los reintentos de `wallpaper_win.ejecutar`
+_WALLPAPER_CHECK_MS = 3000    # entre comprobaciones de que la animación sigue en marcha
+_WALLPAPER_CHECKS = 9         # hasta después de agotar los reintentos de `wallpaper.ejecutar`
 
 # Prompts de las herramientas de imagen (la respuesta respeta el idioma salvo en OCR).
 OCR_PROMPT = (
@@ -566,7 +567,7 @@ class CaptureModule(SuiteModule):
 
 
 class WallpaperModule(SuiteModule):
-    """Fondo de escritorio animado (experimental, Windows): efecto elegido en `wallpaper_effect`."""
+    """Fondo de escritorio animado (experimental): efecto elegido en `wallpaper_effect`."""
 
     name = "wallpaper"
 
@@ -575,15 +576,15 @@ class WallpaperModule(SuiteModule):
         from escriba.plataforma.wallpaper import ProcesoFondo
 
         self.proceso = ProcesoFondo()
-        self._after_id = None
+        self._after_id = self._lanzado = None
         # Un solo hilo: los cambios seguidos se aplican en orden y sin bloquear la UI.
         self._hilo = ThreadPoolExecutor(1, thread_name_prefix="fondo")
 
     @staticmethod
     def is_available() -> bool:
-        from escriba.plataforma import IS_WINDOWS
+        from escriba.plataforma.wallpaper import motivo_sin_soporte
 
-        return IS_WINDOWS
+        return not motivo_sin_soporte()
 
     @staticmethod
     def effect() -> str:
@@ -618,7 +619,7 @@ class WallpaperModule(SuiteModule):
         if not self.is_available():
             return
         self._cancel()
-        self._hilo.submit(self._run, effect)
+        self._lanzado = self._hilo.submit(self._run, effect)
         if effect:
             self._after_id = self.app.root.after(_WALLPAPER_CHECK_MS, self._check)
 
@@ -628,10 +629,21 @@ class WallpaperModule(SuiteModule):
         except Exception:
             log_exception()
 
-    def _check(self):
+    def _check(self, restantes: int = _WALLPAPER_CHECKS):
         """Avisa si la animación no llegó a quedarse en marcha (sin GPU compatible, sin Explorador…)."""
         self._after_id = None
-        if self.effect() and not self.proceso.activo():
+        if not self.effect():
+            return
+        cambiando = self._lanzado is not None and not self._lanzado.done()
+        if cambiando or self.proceso.activo():
+            if restantes > 1:
+                self._after_id = self.app.root.after(_WALLPAPER_CHECK_MS, lambda: self._check(restantes - 1))
+        elif self.proceso.sin_soporte():
+            # Este escritorio no lo permite: se desactiva para no volver a avisar en cada arranque.
+            _escriba().ConfigManager.set("wallpaper_effect", "")
+            self.app.tray.refresh()
+            self.app.tooltip.show(tr("wallpaper.unsupported"), "danger", 8000)
+        else:
             self.app.tooltip.show(tr("wallpaper.error"), "danger", 6000)
 
     def shutdown(self):

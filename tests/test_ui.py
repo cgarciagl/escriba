@@ -527,7 +527,7 @@ class TestWindowsBuild:
         from escriba.ui.settings import ConfigWindow
 
         monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
-        monkeypatch.setattr("escriba.ui.settings_general.IS_WINDOWS", True)
+        monkeypatch.setattr("escriba.ui.settings_general.motivo_sin_soporte", lambda: "")
         cw = ConfigWindow(app)
         cw.show()
         _pump(app.root)
@@ -538,6 +538,20 @@ class TestWindowsBuild:
         cw.wallpaper_var.set(tr("wallpaper.luciernagas"))
         cw._save_wallpaper()
         app.set_wallpaper_effect.assert_called_once_with("luciernagas")
+        cw._close()
+
+    def test_config_wallpaper_explains_unsupported_session(self, app, monkeypatch):
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings_general.motivo_sin_soporte", lambda: "wayland")
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+        app.set_wallpaper_effect.reset_mock()
+        assert cw.wallpaper_var is None
+        cw._save_wallpaper()
+        app.set_wallpaper_effect.assert_not_called()
         cw._close()
 
     def test_config_save_reports_secret_store_error(self, app, monkeypatch):

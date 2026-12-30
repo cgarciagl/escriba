@@ -80,7 +80,7 @@ class _Proceso:
 
 @pytest.fixture
 def lanzados(monkeypatch):
-    from escriba.plataforma import wallpaper_win as win
+    from types import SimpleNamespace
 
     control = wp.ProcesoFondo()
     ordenes, procesos = [], []
@@ -97,7 +97,7 @@ def lanzados(monkeypatch):
 
     monkeypatch.setattr(wp.subprocess, "Popen", popen)
     monkeypatch.setattr(wp.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(win, "detener", senal)
+    monkeypatch.setattr(wp, "_plataforma", lambda: SimpleNamespace(detener=senal))
     return control, ordenes, procesos
 
 
@@ -159,9 +159,22 @@ class TestModulo:
         modulo.proceso.activo.return_value = True
         modulo._check()
         modulo.app.tooltip.show.assert_not_called()
+        modulo.app.root.after.assert_called_once()      # sigue vigilando durante los reintentos
+        modulo._check(1)
+        modulo.app.root.after.assert_called_once()
         modulo.proceso.activo.return_value = False
+        modulo.proceso.sin_soporte.return_value = False
         modulo._check()
         modulo.app.tooltip.show.assert_called_once()
+        assert modulo.cfg["wallpaper_effect"] == "agua"
+
+    def test_se_desactiva_si_el_escritorio_no_lo_permite(self, modulo):
+        modulo.cfg["wallpaper_effect"] = "agua"
+        modulo.proceso.activo.return_value = False
+        modulo.proceso.sin_soporte.return_value = True
+        modulo._check()
+        modulo.app.tooltip.show.assert_called_once()
+        assert modulo.cfg["wallpaper_effect"] == ""
 
     def test_salir_detiene_la_animacion(self, modulo):
         modulo.shutdown()

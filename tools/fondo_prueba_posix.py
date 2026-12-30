@@ -5,7 +5,11 @@ el escritorio, que sigue los cambios de imagen hechos fuera de Escriba y que al 
 el fondo original. Guarda capturas en la carpeta indicada:
 
     python tools/fondo_prueba_posix.py shots/fondo [ruta de Escriba compilado]
+
+Con el ejecutable comprueba además que Escriba arranca la animación guardada en la configuración
+y que esta termina si Escriba se cierra de golpe.
 """
+import json
 import os
 import subprocess
 import sys
@@ -14,6 +18,7 @@ import time
 from PIL import Image, ImageChops, ImageStat
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(RAIZ, "src"))
 MAC = sys.platform == "darwin"
 _PONER_MAC = """
 import sys
@@ -33,7 +38,7 @@ def poner_fondo(ruta):
         subprocess.run(["feh", "--no-fehbg", "--bg-fill", ruta], check=True, timeout=30)
 
 
-def foto(salida, nombre):
+def foto(salida, nombre, zona=(0.25, 0.2, 0.5, 0.8)):
     ruta = os.path.join(salida, nombre + ".png")
     if MAC:
         subprocess.run(["screencapture", "-x", ruta], check=True, timeout=30)
@@ -44,7 +49,7 @@ def foto(salida, nombre):
         img = ImageGrab.grab(xdisplay=os.environ["DISPLAY"]).convert("RGB")
         img.save(ruta)
     an, al = img.size
-    return img.crop((an // 4, al // 5, an // 2, al * 4 // 5))
+    return img.crop((int(an * zona[0]), int(al * zona[1]), int(an * zona[2]), int(al * zona[3])))
 
 
 def media(img):
@@ -53,6 +58,43 @@ def media(img):
 
 def diferencia(a, b):
     return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean)
+
+
+def movimiento(salida, nombre):
+    """Cuánto cambia una franja que no tapan las ventanas de Escriba."""
+    fotos = []
+    for i in range(2):
+        fotos.append(foto(salida, f"{nombre}-{i}", (0.01, 0.15, 0.09, 0.75)))
+        time.sleep(0.7)
+    return diferencia(*fotos)
+
+
+def probar_efecto(orden, efecto, salida):
+    proceso = subprocess.Popen([*orden, efecto, "--siempre"])
+    time.sleep(6)
+    movido = movimiento(salida, f"7-{efecto}")
+    subprocess.run([*orden, "detener"], check=True, timeout=60)
+    print(efecto, "movimiento", movido, "código", proceso.wait(15))
+    assert movido > 0 and proceso.returncode == 0
+
+
+def probar_app(app, salida):
+    from escriba.core.constants import CONFIG_DIR
+
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(os.path.join(CONFIG_DIR, "config.json"), "w", encoding="utf-8") as fh:
+        json.dump({"wallpaper_effect": "lluvia", "auto_update_check": False}, fh)
+    escriba = subprocess.Popen([app])
+    time.sleep(16)
+    animado = movimiento(salida, "8-desde-la-app")
+    # El ejecutable de PyInstaller en Linux son dos procesos: el cargador y Escriba.
+    subprocess.run(["pkill", "-9", "-P", str(escriba.pid)], check=False)
+    escriba.kill()
+    time.sleep(4)
+    quieto = movimiento(salida, "9-app-cerrada")
+    print("desde la app", animado, "tras cerrarla", quieto)
+    assert animado > 0, "Escriba no animó el fondo guardado en la configuración"
+    assert quieto == 0, "la animación quedó huérfana"
 
 
 def main(salida, app=None):
@@ -95,6 +137,10 @@ def main(salida, app=None):
     assert media(tres)[2] > media(tres)[0], "no siguió el cambio de imagen"
     assert diferencia(final, otra) == 0, "sigue animándose"
     assert all(abs(a - b) < 15 for a, b in zip(media(final), media(tres))), "no quedó el fondo del sistema"
+    for efecto in ("lluvia", "profundidad", "luciernagas"):
+        probar_efecto(orden, efecto, salida)
+    if app:
+        probar_app(app, salida)
 
 
 if __name__ == "__main__":
