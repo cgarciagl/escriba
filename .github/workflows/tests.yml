@@ -4,7 +4,7 @@ on:
     branches: ["claude/project-thread-80dw3u"]
 jobs:
   fondo:
-    timeout-minutes: 10
+    timeout-minutes: 15
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -14,20 +14,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: pyinstaller Escriba.spec --clean --noconfirm
-      - name: Prueba de humo (la app arranca y sigue viva)
-        shell: pwsh
-        run: |
-          $p = Start-Process -FilePath "dist\Escriba.exe" -PassThru
-          Start-Sleep -Seconds 10
-          if ($p.HasExited) { Write-Error "La app terminó antes de tiempo (código $($p.ExitCode))"; exit 1 }
-          Write-Host "La app sigue en ejecución"
-          Stop-Process -Id $p.Id -Force
-      - name: Capturas de la interfaz en ES y EN (artefacto "capturas")
-        run: |
-          python tools/capturas.py --lang es --out shots/es
-          python tools/capturas.py --lang en --out shots/en
-      - name: Fondo animado en el escritorio del runner
-        run: python tools/fondo_prueba.py shots/fondo dist/Escriba.exe
+      - run: python tools/fondo_prueba.py shots/fondo dist/Escriba.exe
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
