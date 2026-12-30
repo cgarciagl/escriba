@@ -1,33 +1,250 @@
-name: Temporal
-on: {push: {branches: [claude/project-thread-80dw3u]}}
+name: Tests
+
+on:
+  push:
+    branches: [main, "ci/**"]
+    tags: ["v*"]
+  pull_request:
+
 jobs:
-  compila:
-    runs-on: macos-latest
+  test:
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
-        with: {python-version: "3.12", cache: pip}
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Dependencias del sistema (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-tk xclip xdotool xvfb
       - run: pip install -r requirements-dev.txt
-      - run: pyinstaller Escriba.spec --clean --noconfirm >/dev/null 2>&1; codesign --force --deep --sign - dist/Escriba.app; ditto -c -k --keepParent dist/Escriba.app e.zip
-      - uses: actions/upload-artifact@v7
-        with: {name: app, path: e.zip}
-  frio:
-    needs: compila
+      - name: Lint (ruff)
+        if: runner.os == 'Linux'
+        run: ruff check .
+      - name: Tests de lógica
+        run: python -m pytest -q -rf --ignore=tests/test_ui.py
+      - name: Tests de interfaz (Tk real, proceso aparte)
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            xvfb-run -a python -m pytest -q -rf tests/test_ui.py
+          else
+            python -m pytest -q -rf tests/test_ui.py
+          fi
+        shell: bash
+
+  build-macos:
+    # Comprueba que la .app se genera (sin firmar) para Apple Silicon e Intel. Se publica como artefacto.
+    timeout-minutes: 20
+    needs: test
     strategy:
       fail-fast: false
-      matrix: {n: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]}
-    runs-on: macos-latest
-    timeout-minutes: 6
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: Escriba-macos
+            zip: Escriba-macos.zip
+          - os: macos-15-intel
+            artifact: Escriba-macos-intel
+            zip: Escriba-macos-intel.zip
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/download-artifact@v8
-        with: {name: app}
-      - shell: bash
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pyinstaller Escriba.spec --clean --noconfirm
+      - run: test -x dist/Escriba.app/Contents/MacOS/Escriba
+      - run: codesign --force --deep --sign - dist/Escriba.app
+      - name: Prueba de humo (la app arranca y sigue viva)
         run: |
-          set +e; ditto -x -k e.zip .
-          ESCRIBA_FAULTHANDLER=1 Escriba.app/Contents/MacOS/Escriba > s.log 2>&1 & P=$!
-          for k in $(seq 1 12); do sleep 1; kill -0 $P 2>/dev/null || { wait $P; echo "CAIDA a los $k s código $?"; break; }; done
-          if kill -0 $P 2>/dev/null; then echo VIVA; pkill -9 -x Escriba; exit 0; fi
-          echo "--- s.log"; head -c 8000 s.log; echo "--- registro"; tail -c 3000 ~/Library/Application\ Support/Escriba/*.log
-          sleep 40; for f in $(find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "*scriba*"); do echo "=== $f"; head -c 50000 "$f"; done
-          log show --last 2m --predicate 'process == "Escriba"' --style compact 2>/dev/null | grep -i -E "abort|exception|assert|error|fault" | tail -40
-          exit 0
+          # El ejecutable de PyInstaller ignora las variables PYTHON*: Escriba tiene la suya.
+          ESCRIBA_FAULTHANDLER=1 dist/Escriba.app/Contents/MacOS/Escriba > smoke.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 10); do sleep 1; kill -0 $PID 2>/dev/null || { echo "Murió a los ${i}s"; break; }; done
+          if kill -0 $PID 2>/dev/null; then
+            echo "La app sigue en ejecución"; kill $PID
+          else
+            echo "La app terminó antes de tiempo:"; cat smoke.log
+            # Informe de fallo de macOS (traza nativa del hilo que provocó el cierre)
+            sleep 40
+            for f in ~/Library/Logs/DiagnosticReports/*Escriba* /Library/Logs/DiagnosticReports/*Escriba*; do
+              [ -e "$f" ] || continue
+              echo "===== $f ====="; head -c 60000 "$f"
+            done
+            exit 1
+          fi
+      - name: Fondo animado en el escritorio del runner
+        run: python tools/fondo_prueba_posix.py shots/fondo dist/Escriba.app/Contents/MacOS/Escriba
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fondo-${{ matrix.os }}
+          path: shots/
+      - run: ditto -c -k --keepParent dist/Escriba.app ${{ matrix.zip }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.zip }}
+
+  build-windows:
+    # Compila Escriba.exe, comprueba que arranca y lo publica como artefacto.
+    timeout-minutes: 20
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pyinstaller Escriba.spec --clean --noconfirm
+      - name: Prueba de humo (la app arranca y sigue viva)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\Escriba.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { Write-Error "La app terminó antes de tiempo (código $($p.ExitCode))"; exit 1 }
+          Write-Host "La app sigue en ejecución"
+          Stop-Process -Id $p.Id -Force
+      - name: Capturas de la interfaz en ES y EN (artefacto "capturas")
+        run: |
+          python tools/capturas.py --lang es --out shots/es
+          python tools/capturas.py --lang en --out shots/en
+      - name: Fondo animado en el escritorio del runner
+        run: python tools/fondo_prueba.py shots/fondo dist/Escriba.exe
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: capturas
+          path: shots/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Escriba-windows
+          path: dist/Escriba.exe
+
+  build-linux:
+    # Compila el binario de Linux (X11), comprueba que arranca bajo Xvfb y lo empaqueta.
+    timeout-minutes: 20
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Dependencias del sistema
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-tk xclip xdotool xvfb
+      - run: pip install -r requirements-dev.txt
+      - run: pyinstaller Escriba.spec --clean --noconfirm
+      - run: test -x dist/Escriba
+      - name: Prueba de humo (la app arranca y sigue viva)
+        run: |
+          ESCRIBA_FAULTHANDLER=1 xvfb-run -a dist/Escriba > smoke.log 2>&1 &
+          PID=$!
+          sleep 10
+          if kill -0 $PID 2>/dev/null; then
+            echo "La app sigue en ejecución"; kill $PID
+          else
+            echo "La app terminó antes de tiempo:"; cat smoke.log; exit 1
+          fi
+      - name: Fondo animado en Openbox
+        run: |
+          sudo apt-get install -y --no-install-recommends openbox feh libgl1 libgl1-mesa-dri
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -c \
+            'openbox & sleep 1; python tools/fondo_prueba_posix.py shots/fondo dist/Escriba'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fondo-linux
+          path: shots/
+      - run: tar -czf Escriba-linux.tar.gz -C dist Escriba
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Escriba-linux
+          path: Escriba-linux.tar.gz
+
+  release:
+    timeout-minutes: 10
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validar que el tag coincide con APP_VERSION
+        run: |
+          version=$(sed -nE 's/^APP_VERSION[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' src/escriba/core/constants.py)
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::El tag ${GITHUB_REF_NAME} no coincide con APP_VERSION (${version:-no encontrada}) en src/escriba/core/constants.py."
+            exit 1
+          fi
+          echo "Tag ${GITHUB_REF_NAME} = APP_VERSION ${version}"
+      - name: Notas de la release
+        # docs/RELEASE_NOTES_X.Y.Z.md → docs/RELEASE_NOTES_X.Y.md (solo X.Y.0) → CHANGELOG.md.
+        # Si el script no imprime nada, se usan las notas que genera GitHub.
+        run: |
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME}" > "${RUNNER_TEMP}/release-notes.md"
+          if [ -s "${RUNNER_TEMP}/release-notes.md" ]; then
+            echo "Notas propias:"; cat "${RUNNER_TEMP}/release-notes.md"
+          else
+            echo "Sin notas propias: se usarán las que genera GitHub."
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: Escriba-windows
+          path: release-assets/windows
+      - uses: actions/download-artifact@v8
+        with:
+          name: Escriba-macos
+          path: release-assets/macos
+      - uses: actions/download-artifact@v8
+        with:
+          name: Escriba-macos-intel
+          path: release-assets/macos-intel
+      - uses: actions/download-artifact@v8
+        with:
+          name: Escriba-linux
+          path: release-assets/linux
+      - name: Publicar Release en GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s "${RUNNER_TEMP}/release-notes.md" ]; then
+            notes=(--notes-file "${RUNNER_TEMP}/release-notes.md")
+          else
+            notes=(--generate-notes)
+          fi
+          gh release create "${GITHUB_REF_NAME}" \
+            release-assets/windows/Escriba.exe \
+            release-assets/macos/Escriba-macos.zip \
+            release-assets/macos-intel/Escriba-macos-intel.zip \
+            release-assets/linux/Escriba-linux.tar.gz \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Escriba ${GITHUB_REF_NAME}" \
+            "${notes[@]}"
+      - name: Verificar SHA-256 publicados por GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # El actualizador solo instala automáticamente si el asset trae `digest: sha256:...`.
+          # Si GitHub no lo publica, los usuarios tendrían que descargar a mano: avisar aquí.
+          for asset in Escriba.exe Escriba-macos.zip Escriba-macos-intel.zip Escriba-linux.tar.gz; do
+            digest=$(gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets \
+              --jq ".assets[] | select(.name == \"${asset}\") | .digest // \"\"")
+            if ! echo "${digest}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+              echo "::error::${asset} no tiene digest SHA-256 válido (valor: '${digest}'). La auto-actualización caerá a descarga manual."
+              exit 1
+            fi
+            echo "${asset}: ${digest}"
+          done
