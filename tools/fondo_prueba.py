@@ -2,7 +2,12 @@
 
 Cambia el fondo de la máquina, así que solo corre en la CI. Comprueba que la animación se ve
 en el escritorio, que sigue los cambios de imagen hechos por Windows y que al detenerla queda
-el fondo original. Guarda capturas en la carpeta indicada: python tools/fondo_prueba.py shots/fondo
+el fondo original. Guarda capturas en la carpeta indicada:
+
+    python tools/fondo_prueba.py shots/fondo [dist/Escriba.exe]
+
+Con el EXE comprueba además que Escriba arranca la animación guardada en la configuración y
+que esta termina si Escriba se cierra de golpe.
 """
 import ctypes
 import os
@@ -50,7 +55,51 @@ def media(img):
     return [round(v) for v in ImageStat.Stat(img).mean]
 
 
-def main(salida):
+def franja_se_mueve(salida, nombre):
+    """Diferencia entre dos fotos en una franja que no tapan las ventanas de Escriba."""
+    fotos = []
+    for i in range(2):
+        img = ImageGrab.grab().convert("RGB")
+        img.save(os.path.join(salida, f"{nombre}-{i}.png"))
+        fotos.append(img.crop((90, 100, 170, img.height - 150)))
+        time.sleep(0.7)
+    return sum(ImageStat.Stat(ImageChops.difference(*fotos)).mean)
+
+
+def procesos_escriba():
+    """{pid: línea de comandos} de los Escriba.exe vivos."""
+    texto = subprocess.run(
+        ["powershell", "-NoProfile", "-Command",
+         "Get-CimInstance Win32_Process -Filter \"Name='Escriba.exe'\" | % { \"$($_.ProcessId)|$($_.CommandLine)\" }"],
+        capture_output=True, text=True, timeout=60).stdout
+    return {int(pid): linea for pid, _, linea in (f.partition("|") for f in texto.splitlines() if "|" in f)}
+
+
+def probar_app(exe, salida):
+    import json
+
+    from escriba.core.constants import CONFIG_DIR
+
+    poner_fondo(os.path.join(salida, "imagen-a.png"))
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(os.path.join(CONFIG_DIR, "config.json"), "w", encoding="utf-8") as fh:
+        json.dump({"wallpaper_effect": "lluvia", "auto_update_check": False}, fh)
+    subprocess.Popen([exe])
+    time.sleep(16)
+    vivos = procesos_escriba()
+    print("procesos", vivos)
+    movimiento = franja_se_mueve(salida, "8-desde-la-app")
+    for pid, linea in vivos.items():
+        if "--fondo" not in linea:
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False)
+    time.sleep(4)
+    quedan, quieto = procesos_escriba(), franja_se_mueve(salida, "9-app-cerrada")
+    print("movimiento", movimiento, "tras cerrar", quieto, quedan)
+    assert movimiento > 0, "Escriba no animó el fondo guardado en la configuración"
+    assert not quedan and quieto == 0, "la animación quedó huérfana"
+
+
+def main(salida, exe=None):
     os.makedirs(salida, exist_ok=True)
     from escriba.plataforma import wallpaper_win as win
 
@@ -75,7 +124,8 @@ def main(salida):
     print("escenas", win.FondoWindows().escenas())
     print("capa", win.Escritorio().buscar_capa())
 
-    orden = [sys.executable, os.path.join(RAIZ, "src", "escriba"), "--fondo"]
+    orden = [exe] if exe else [sys.executable, os.path.join(RAIZ, "src", "escriba")]
+    orden.append("--fondo")
     proceso = subprocess.Popen([*orden, "agua", "--siempre"])
     try:
         time.sleep(6)
@@ -122,9 +172,11 @@ def main(salida):
     ultima = list(vistas.values())[-1][0]
     assert all(abs(a - b) < 12 for a, b in zip(media(final), ultima)), "al detenerse no quedó el fondo de Windows"
     assert sum(media(ImageChops.difference(final, foto(salida, "7-detenido")))) == 0, "sigue animándose"
+    if exe:
+        probar_app(exe, salida)
 
 
 if __name__ == "__main__":
     if not os.environ.get("CI"):
         sys.exit("Cambia el fondo de escritorio: solo para la CI.")
-    main(sys.argv[1])
+    main(*sys.argv[1:3])

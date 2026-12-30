@@ -62,7 +62,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 |---|---|
 | `src/escriba/__main__.py` | Punto de entrada (script de PyInstaller y `python src/escriba`): ajusta `sys.path` si se ejecuta como script y llama a `escriba.app.main()`. |
 | `src/escriba/app.py` | `main()` con guardia de instancia única y clase `EscribaApp` que orquesta los módulos (`app_modules.py`), aviso Wayland, tray y ventanas. |
-| `src/escriba/app_modules.py` | Controladores de ciclo de vida explícito por módulo (`TextAssistantModule`, `LauncherModule`, `CaptureModule`) y `UpdateController`, con activación/desactivación en caliente de hotkeys y tareas en segundo plano. |
+| `src/escriba/app_modules.py` | Controladores de ciclo de vida explícito por módulo (`TextAssistantModule`, `LauncherModule`, `CaptureModule`, `WallpaperModule`) y `UpdateController`, con activación/desactivación en caliente de hotkeys y tareas en segundo plano. |
 | **`core/`** | **Núcleo sin UI** |
 | `src/escriba/core/constants.py` | Constantes globales (`APP_NAME`, `APP_VERSION`, atajos predeterminados, rutas `BASE_DIR`/`RESOURCE_DIR`/`MAIN_SCRIPT`, API URLs, `AI_ACTIONS`/`AI_ACTIONS_EN`; re-exporta `i18n`). |
 | `src/escriba/core/i18n.py` | Internacionalización (`DEFAULT_LANGUAGE`, `SUPPORTED_LANGUAGES`, `AI_LANGUAGE_INSTRUCTIONS`, diccionario bilingüe `TRANSLATIONS` y `translate()`). |
@@ -76,7 +76,7 @@ pyinstaller Escriba.spec --clean --noconfirm && open dist/Escriba.app
 | `src/escriba/plataforma/apps.py` | Submódulo de plataforma: descubrimiento de apps instaladas (Windows/macOS/Linux), `launch_app`, `open_folder` y `run_system_command`. |
 | `src/escriba/plataforma/screen.py` | Submódulo de plataforma: `virtual_screen_geometry` y `capture_screen` (multi-monitor / Windows / macOS / Linux). |
 | `src/escriba/plataforma/audio.py` | Submódulo de plataforma: `AudioRecorder` (WAV mono 16 kHz para el dictado) con MCI de `winmm` en Windows, `arecord`/`pw-record`/`parecord`/`ffmpeg` en Linux y `ffmpeg`/`rec` en macOS; `AudioUnavailableError` si no hay forma de grabar. |
-| `src/escriba/plataforma/wallpaper.py` | Fondo de escritorio animado (experimental, `--fondo <efecto\|detener>`): efectos en el subconjunto común de GLSL/HLSL (`SHADER_EFECTOS`), `encuadrar()` (posiciones de Windows), `Ondas` del puntero y la línea de comandos. Puro, sin Win32. |
+| `src/escriba/plataforma/wallpaper.py` | Fondo de escritorio animado (experimental; Configuración → General, bandeja o `--fondo <efecto\|detener>`): efectos en el subconjunto común de GLSL/HLSL (`SHADER_EFECTOS`), `encuadrar()` (posiciones de Windows), `Ondas` del puntero, `ProcesoFondo` (arranque y parada desde la app) y la línea de comandos. Puro, sin Win32. |
 | `src/escriba/plataforma/wallpaper_win.py` | (Windows) Motor del fondo animado: `FondoWindows` (lee `IDesktopWallpaper`, nunca escribe), `Dispositivo`/`Lienzo` (Direct3D 11 con `ctypes`), `Escritorio` (ventana detrás de los iconos, jerarquía clásica y elevada de 24H2) y `ejecutar()`/`detener()`. Corre en un proceso aparte. `tools/fondo_prueba.py` lo prueba en el escritorio de la CI. |
 | `src/escriba/plataforma/hotkey.py` | (Windows) `HotkeyManager` configurable via `RegisterHotKey` con `hotkey_id`. Helpers `send_ctrl_c`, `send_ctrl_v`. |
 | `src/escriba/plataforma/startup.py` | (Windows) `StartupManager` — registro/desregistro en `HKCU\...\Run` para auto-inicio. |
@@ -220,6 +220,7 @@ Se almacena en `%APPDATA%\Escriba\config.json` (Windows), `~/Library/Application
 | `streaming` | boolean | Mostrar respuesta mientras se genera (por defecto: `true`) |
 | `rich_paste` | boolean | Copiar y pegar Markdown convertido a HTML (por defecto: `false`) |
 | `persist_history` | boolean | Persistir el historial de respuestas en `history.json` (por defecto: `true`) |
+| `wallpaper_effect` | string | (Windows) Efecto del fondo animado: `"agua"`, `"lluvia"`, `"profundidad"`, `"luciernagas"` o `""` (desactivado, por defecto). Lo aplica `WallpaperModule` |
 | `autostart` | boolean | Inicio automático al iniciar sesión (por defecto: `false`) |
 | `auto_update_check` / `last_update_check` | boolean / number | Comprobación automática de actualizaciones y marca de tiempo |
 | `language` | string | Idioma de la UI y respuestas de IA: `"es"` o `"en"` (auto-detectado al inicio) |

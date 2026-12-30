@@ -17,7 +17,8 @@ from escriba.core.constants import (
     RESOURCE_DIR,
 )
 from escriba.core.log import log_exception
-from escriba.plataforma import IS_MAC, active_hotkey_label, format_hotkey_label
+from escriba.plataforma import IS_MAC, IS_WINDOWS, active_hotkey_label, format_hotkey_label
+from escriba.plataforma.wallpaper import EFECTOS
 
 if TYPE_CHECKING:
     from escriba.app import EscribaApp
@@ -72,6 +73,18 @@ class TrayIconManager:
         yield pystray.MenuItem(
             tr("tray.clear_history"), lambda icon, item: self.app.history.clear()
         )
+
+    def _wallpaper_items(self):
+        """Opciones excluyentes del fondo animado, con la vigente marcada."""
+        def _item(effect):
+            return pystray.MenuItem(
+                tr(f"wallpaper.{effect or 'off'}"),
+                lambda icon, item: self.app.schedule(self.app.set_wallpaper_effect, effect),
+                checked=lambda item: (ConfigManager.get("wallpaper_effect", "") or "") == effect,
+                radio=True,
+            )
+
+        return [_item(effect) for effect in ("", *EFECTOS)]
 
     @staticmethod
     def _launcher_label() -> str:
@@ -150,6 +163,9 @@ class TrayIconManager:
                 lambda item: self._tool_label("tray.dictate", "dictate_hotkey"),
                 # Desde la bandeja no hay ventana de origen: el texto se muestra en una ventana.
                 lambda icon, item: self.app.schedule(self.app.start_dictation, 0),
+            ),
+            pystray.MenuItem(
+                tr("tray.wallpaper"), pystray.Menu(*self._wallpaper_items()), visible=IS_WINDOWS,
             ),
             pystray.MenuItem(tr("tray.history"), pystray.Menu(self._history_items)),
             pystray.MenuItem(

@@ -396,7 +396,9 @@ Escriba runs on **macOS 11+** (Apple Silicon & Intel) and **Linux (X11)**.
 
 ### 🌊 Animated wallpaper (experimental, Windows 10/11)
 
-Animates the wallpaper Windows is already showing, behind your desktop icons. It never replaces your image: when a Windows slideshow moves to the next picture, the animation fades to it. It pauses when a maximized or full-screen window covers the monitor, and holds still on battery (`--siempre` keeps it moving in both cases).
+Animates the wallpaper Windows is already showing, behind your desktop icons. It never replaces your image: when a Windows slideshow moves to the next picture, the animation fades to it. It pauses when a maximized or full-screen window covers the monitor, and holds still on battery.
+
+Choose the effect in **Settings → General** or from the tray menu: **Water**, **Rain**, **Depth** or **Fireflies**. It starts with Escriba and stops when you quit. You can also run it on its own; `--siempre` keeps it moving in both cases:
 
 ```powershell
 Escriba.exe --fondo agua          # water; also: lluvia (rain), profundidad (depth), luciernagas (fireflies)

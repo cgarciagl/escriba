@@ -9,6 +9,7 @@ comprobador de actualizaciones para mantener `EscribaApp` ligero.
 from __future__ import annotations
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 from escriba.assistant.actions import expand_prompt_vars
@@ -33,6 +34,8 @@ if TYPE_CHECKING:
 _UPDATE_RECHECK_MS = 60 * 60 * 1000
 _LAUNCHER_PRELOAD_MS = 2500
 _CLIPBOARD_POLL_MS = 1500
+_WALLPAPER_START_MS = 3000
+_WALLPAPER_CHECK_MS = 25000   # tras agotar los reintentos de `wallpaper_win.ejecutar`
 
 # Prompts de las herramientas de imagen (la respuesta respeta el idioma salvo en OCR).
 OCR_PROMPT = (
@@ -560,6 +563,85 @@ class CaptureModule(SuiteModule):
     def shutdown(self):
         super().shutdown()
         self.app.capture_quick_bar.hide()
+
+
+class WallpaperModule(SuiteModule):
+    """Fondo de escritorio animado (experimental, Windows): efecto elegido en `wallpaper_effect`."""
+
+    name = "wallpaper"
+
+    def __init__(self, app: EscribaApp):
+        super().__init__(app)
+        from escriba.plataforma.wallpaper import ProcesoFondo
+
+        self.proceso = ProcesoFondo()
+        self._after_id = None
+        # Un solo hilo: los cambios seguidos se aplican en orden y sin bloquear la UI.
+        self._hilo = ThreadPoolExecutor(1, thread_name_prefix="fondo")
+
+    @staticmethod
+    def is_available() -> bool:
+        from escriba.plataforma import IS_WINDOWS
+
+        return IS_WINDOWS
+
+    @staticmethod
+    def effect() -> str:
+        """Efecto guardado, o "" si está desactivado."""
+        from escriba.plataforma.wallpaper import EFECTOS
+
+        value = _escriba().ConfigManager.get("wallpaper_effect", "")
+        return value if value in EFECTOS else ""
+
+    def set_effect(self, effect: str):
+        """Guarda y aplica el efecto (desde Configuración o la bandeja)."""
+        _escriba().ConfigManager.set("wallpaper_effect", effect)
+        self._apply(effect)
+        self.app.tray.refresh()
+
+    def start_background(self, config: dict):
+        if self.is_available() and self.effect():
+            self._after_id = self.app.root.after(_WALLPAPER_START_MS, lambda: self._apply(self.effect()))
+
+    def stop_background(self):
+        self._cancel()
+
+    def _cancel(self):
+        after_id, self._after_id = self._after_id, None
+        if after_id is not None:
+            try:
+                self.app.root.after_cancel(after_id)
+            except Exception:
+                pass
+
+    def _apply(self, effect: str):
+        if not self.is_available():
+            return
+        self._cancel()
+        self._hilo.submit(self._run, effect)
+        if effect:
+            self._after_id = self.app.root.after(_WALLPAPER_CHECK_MS, self._check)
+
+    def _run(self, effect: str):
+        try:
+            self.proceso.aplicar(effect)
+        except Exception:
+            log_exception()
+
+    def _check(self):
+        """Avisa si la animación no llegó a quedarse en marcha (sin GPU compatible, sin Explorador…)."""
+        self._after_id = None
+        if self.effect() and not self.proceso.activo():
+            self.app.tooltip.show(tr("wallpaper.error"), "danger", 6000)
+
+    def shutdown(self):
+        """Detiene la animación antes de salir: al actualizar, un proceso vivo bloquearía el .exe."""
+        super().shutdown()
+        if self.is_available():
+            try:
+                self._hilo.submit(self.proceso.detener).result(timeout=15)
+            except Exception:
+                log_exception()
 
 
 class UpdateController:
