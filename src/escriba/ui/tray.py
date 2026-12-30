@@ -17,8 +17,8 @@ from escriba.core.constants import (
     RESOURCE_DIR,
 )
 from escriba.core.log import log_exception
-from escriba.plataforma import IS_MAC, IS_WINDOWS, active_hotkey_label, format_hotkey_label
-from escriba.plataforma.wallpaper import EFECTOS
+from escriba.plataforma import IS_MAC, active_hotkey_label, format_hotkey_label
+from escriba.plataforma.wallpaper import EFECTOS, motivo_sin_soporte
 
 if TYPE_CHECKING:
     from escriba.app import EscribaApp
@@ -165,7 +165,8 @@ class TrayIconManager:
                 lambda icon, item: self.app.schedule(self.app.start_dictation, 0),
             ),
             pystray.MenuItem(
-                tr("tray.wallpaper"), pystray.Menu(*self._wallpaper_items()), visible=IS_WINDOWS,
+                tr("tray.wallpaper"), pystray.Menu(*self._wallpaper_items()),
+                visible=not motivo_sin_soporte(),
             ),
             pystray.MenuItem(tr("tray.history"), pystray.Menu(self._history_items)),
             pystray.MenuItem(

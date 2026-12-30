@@ -393,9 +393,9 @@ Escriba funciona en **macOS 11+** (Apple Silicon e Intel) y **Linux (X11)**.
 
 ---
 
-### 🌊 Fondo animado (experimental, Windows 10/11)
+### 🌊 Fondo animado (experimental)
 
-Anima el fondo que Windows ya está mostrando, detrás de los iconos del escritorio. Nunca sustituye tu imagen: cuando la presentación de Windows pasa a la siguiente, la animación hace un fundido a ella. Se pausa cuando una ventana maximizada o a pantalla completa tapa el monitor y se queda quieta con batería.
+Anima el fondo que tu sistema ya está mostrando, detrás de los iconos del escritorio. Nunca sustituye tu imagen: cuando el sistema la cambia (una presentación o tú), la animación hace un fundido a la nueva. Se pausa cuando una ventana maximizada o a pantalla completa tapa el monitor y se queda quieta con batería.
 
 Elige el efecto en **Configuración → General** o desde el menú de la bandeja: **Agua**, **Lluvia**, **Profundidad** o **Luciérnagas**. Arranca con Escriba y se detiene al salir. También puedes ejecutarlo por separado; `--siempre` lo mantiene en movimiento en ambos casos:
 
@@ -403,6 +403,15 @@ Elige el efecto en **Configuración → General** o desde el menú de la bandeja
 Escriba.exe --fondo agua          # también: lluvia, profundidad, luciernagas
 Escriba.exe --fondo detener       # detener
 ```
+
+| Sistema | Estado |
+|---|---|
+| Windows 10/11 | ✅ |
+| macOS | ✅ Con imágenes fijas y fondos dinámicos. ❌ Con fondos de vídeo (aéreos) |
+| Linux con X11: GNOME, Cinnamon y gestores de ventanas cuyo fondo pone `feh`, `nitrogen` o similar | ✅ |
+| Linux con X11: Xfce | ✅ Solo con los iconos del escritorio desactivados |
+| Linux con X11: KDE Plasma, MATE | ❌ Dibujan el fondo y los iconos en la misma ventana |
+| Linux con Wayland | ❌ Las aplicaciones no pueden dibujar detrás de los iconos. Inicia sesión con X11 para usarlo |
 
 ## 🛠️ Desarrollo
 

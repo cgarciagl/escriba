@@ -33,9 +33,11 @@ COMMON_IMPORTS = [
     'escriba.ui.settings_general', 'escriba.ui.settings_modules', 'escriba.ui.tray',
 ]
 if IS_MAC:
-    PLATFORM_IMPORTS = ['escriba.plataforma.macos', 'AppKit', 'Quartz', 'pystray._darwin']
+    PLATFORM_IMPORTS = ['escriba.plataforma.macos', 'escriba.plataforma.wallpaper_gl', 'escriba.plataforma.wallpaper_mac',
+                        'AppKit', 'Quartz', 'pystray._darwin']
 elif IS_LINUX:
-    PLATFORM_IMPORTS = ['escriba.plataforma.linux', 'pynput.keyboard._xorg', 'pynput.mouse._xorg',
+    PLATFORM_IMPORTS = ['escriba.plataforma.linux', 'escriba.plataforma.wallpaper_gl', 'escriba.plataforma.wallpaper_x11',
+                        'pynput.keyboard._xorg', 'pynput.mouse._xorg',
                         'pystray._xorg', 'pystray._appindicator',
                         'PIL._tkinter_finder', 'PIL._imagingtk']
 else:

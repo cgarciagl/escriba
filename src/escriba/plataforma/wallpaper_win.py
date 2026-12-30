@@ -16,23 +16,14 @@ Jerarquía del escritorio (el mensaje 0x052C pide al Explorador que separe el fo
 from __future__ import annotations
 
 import ctypes
-import logging
 import os
 import time
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
 from ctypes import wintypes as w
-from dataclasses import dataclass
 from functools import partial
 
-from escriba.core.log import log_event, log_exception
-from escriba.plataforma.wallpaper import MAX_ONDAS, Ondas, encuadrar, hlsl
+from escriba.plataforma.wallpaper import MAX_ONDAS, Escena, LienzoBase, cargar, hlsl
 
-FPS = 30
-_SEG_IMAGEN = 2.0      # cada cuánto se mira si Windows cambió la imagen
-_SEG_PAUSA = 0.5       # cada cuánto se mira si el monitor está tapado o hay batería
-_SEG_FUNDIDO = 1.5
-_SEG_REINTENTO = 3.0
 _EVENTO = "Local\\Escriba.Fondo.Detener"
 _MUTEX = "Local\\Escriba.Fondo.Activo"
 _CLASE = "EscribaFondo"
@@ -125,18 +116,6 @@ def _liberar(objeto):
 # ─────────────────────────────────────────────────────────────
 # Qué imagen muestra Windows
 # ─────────────────────────────────────────────────────────────
-@dataclass(frozen=True)
-class Escena:
-    """Lo que Windows muestra en un monitor; si cambia, hay que volver a cargar la imagen."""
-
-    rect: tuple[int, int, int, int]
-    ruta: str
-    marca: int            # mtime: TranscodedWallpaper cambia de contenido sin cambiar de ruta
-    posicion: int
-    fondo: tuple[int, int, int]
-    virtual: tuple[int, int, int, int]
-
-
 def _copia_de_windows() -> str:
     return os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Themes\TranscodedWallpaper")
 
@@ -210,26 +189,8 @@ class FondoWindows:
         for monitor, rect in monitores:
             ruta = self._ruta(monitor)
             marca = os.stat(ruta).st_mtime_ns if ruta else 0
-            escenas.append(Escena(rect, ruta, marca, posicion.value, fondo, virtual))
+            escenas.append(Escena(rect, ruta, marca, posicion.value, fondo, virtual, copia=_copia_de_windows()))
         return escenas
-
-
-def cargar(escena: Escena) -> tuple[int, int, bytes]:
-    """Píxeles RGBA de la escena, ya encuadrados al tamaño del monitor."""
-    from PIL import Image, UnidentifiedImageError
-
-    x0, y0, x1, y1 = escena.rect
-    ancho, alto = x1 - x0, y1 - y0
-    if not escena.ruta:
-        return ancho, alto, bytes((*escena.fondo, 255)) * (ancho * alto)
-    vx0, vy0, vx1, vy1 = escena.virtual
-    try:
-        img = Image.open(escena.ruta)
-    except UnidentifiedImageError:
-        img = Image.open(_copia_de_windows())     # HEIC, AVIF…: Windows guarda su copia en JPEG
-    with img:
-        img = encuadrar(img, ancho, alto, escena.posicion, escena.fondo, (x0 - vx0, y0 - vy0, vx1 - vx0, vy1 - vy0))
-    return ancho, alto, img.tobytes()
 
 
 # ─────────────────────────────────────────────────────────────
@@ -342,14 +303,13 @@ class Dispositivo:
             _liberar(self._com.pop())
 
 
-class Lienzo:
-    """Superficie de un monitor: cadena de intercambio, imagen vigente y fundido."""
+class Lienzo(LienzoBase):
+    """Superficie de un monitor: la ventana y su cadena de intercambio."""
 
     def __init__(self, d: Dispositivo, hwnd: int, ancho: int, alto: int):
-        self.d, self.ancho, self.alto = d, ancho, alto
+        super().__init__(ancho, alto)
+        self.d, self.hwnd = d, hwnd
         self._cadena = self._buffer = self._rtv = None
-        self._vieja = self._nueva = None
-        self._cambio = 0.0
         H = ctypes.HRESULT
         dxgi, adaptador, fabrica = _P(), _P(), _P()
         try:
@@ -375,24 +335,16 @@ class Lienzo:
             for objeto in (fabrica, adaptador, dxgi):
                 _liberar(objeto)
 
-    def poner_imagen(self, pixeles: tuple[int, int, bytes], ahora: float):
-        nueva = self.d.textura(*pixeles)
-        _liberar(self._vieja)
-        self._vieja, self._nueva, self._cambio = self._nueva, nueva, ahora
+    def _crear_textura(self, pixeles: tuple[int, int, bytes]):
+        return self.d.textura(*pixeles)
 
-    def fundiendo(self, ahora: float) -> bool:
-        return self._vieja is not None and ahora - self._cambio < _SEG_FUNDIDO
+    def _soltar_textura(self, textura):
+        _liberar(textura)
 
-    def pintar(self, t: float, ahora: float, raton: tuple[float, float], ondas) -> None:
+    def _dibujar(self, vieja, nueva, datos: list[float]):
         d = self.d
-        avance = min(1.0, (ahora - self._cambio) / _SEG_FUNDIDO) if self._vieja else 1.0
-        if avance >= 1.0 and self._vieja:
-            _liberar(self._vieja)
-            self._vieja = None
-        mezcla = avance * avance * (3 - 2 * avance)
-        datos = _DATOS(self.ancho, self.alto, t, mezcla, *raton, 0, 0, *(v for onda in ondas for v in onda))
-        d.actualizar(d.datos, 0, None, ctypes.byref(datos), 0, 0)
-        d.texturas(0, 2, ctypes.byref((_P * 2)(self._vieja or self._nueva, self._nueva)))
+        d.actualizar(d.datos, 0, None, ctypes.byref(_DATOS(*datos)), 0, 0)
+        d.texturas(0, 2, ctypes.byref((_P * 2)(vieja, nueva)))
         d.destino(1, ctypes.byref(_P(self._rtv.value)), None)
         d.vista(1, ctypes.byref((ctypes.c_float * 6)(0, 0, self.ancho, self.alto, 0, 1)))
         d.dibujar(3, 0)
@@ -415,7 +367,8 @@ class Lienzo:
             _liberar(copia)
 
     def cerrar(self):
-        for nombre in ("_vieja", "_nueva", "_rtv", "_buffer", "_cadena"):
+        self.soltar_imagenes()
+        for nombre in ("_rtv", "_buffer", "_cadena"):
             _liberar(getattr(self, nombre))
             setattr(self, nombre, None)
 
@@ -561,123 +514,77 @@ class Escritorio:
             self.u.DispatchMessageW(ctypes.byref(msg))
 
 
-def con_bateria() -> bool:
-    estado = (ctypes.c_ubyte * 12)()
-    return bool(ctypes.WinDLL("kernel32").GetSystemPowerStatus(ctypes.byref(estado))) and estado[0] == 0
+class Motor:
+    """Lo que necesita `wallpaper.ejecutar` en Windows."""
 
-
-# ─────────────────────────────────────────────────────────────
-# Bucle principal
-# ─────────────────────────────────────────────────────────────
-class _Pantalla:
-    """Un monitor animado."""
-
-    def __init__(self, esc: Escritorio, disp: Dispositivo, escena: Escena, padre: int, iconos: int | None):
-        self.escena, self.ondas, self.lienzo = escena, Ondas(), None
-        self.tapada, self.pendiente = False, True
-        self.carga: Future | None = None
-        self.raton = (0.5, 0.5)
-        self.padre, self.iconos = padre, iconos
-        x0, y0, x1, y1 = escena.rect
-        # Se carga antes de crear la ventana: así nunca se ve un fotograma negro.
-        pixeles = cargar(escena)
-        self.hwnd = esc.crear(escena.rect, padre, iconos)
+    def __init__(self, efecto: str):
+        self.esc = self.fondo = self.disp = None
+        self.padre = self.iconos = None
         try:
-            self.lienzo = Lienzo(disp, self.hwnd, x1 - x0, y1 - y0)
-            self.lienzo.poner_imagen(pixeles, 0.0)
+            self.esc, self.fondo = Escritorio(), FondoWindows()
+            self.disp = Dispositivo(efecto)
+            self.padre, self.iconos = self.esc.buscar_capa()
         except Exception:
-            self.cerrar(esc)
+            self.cerrar()
             raise
 
-    def cuadro(self, t: float, ahora: float, puntero):
-        if puntero:
-            x0, y0, x1, y1 = self.escena.rect
-            x, y = (puntero[0] - x0) / (x1 - x0), (puntero[1] - y0) / (y1 - y0)
-            self.ondas.mover(x, y, ahora, (x1 - x0) / (y1 - y0))
-            if 0 <= x <= 1 and 0 <= y <= 1:
-                # Inercia: la profundidad y las luciérnagas siguen al puntero sin tirones.
-                self.raton = tuple(a + (b - a) * 0.12 for a, b in zip(self.raton, (x, y)))
-        self.pendiente = self.lienzo.fundiendo(ahora)
-        self.lienzo.pintar(t, ahora, self.raton, self.ondas.datos(ahora))
-        self.lienzo.presentar()
+    @property
+    def descripcion(self) -> str:
+        return (f"escritorio {'elevado' if self.iconos else 'clásico'}, "
+                f"{'por software' if self.disp.por_software else 'con GPU'}")
 
-    def cerrar(self, esc: Escritorio):
-        if self.lienzo:
-            self.lienzo.cerrar()
-        if esc.u.IsWindow(self.hwnd):
-            esc.u.DestroyWindow(self.hwnd)
+    def escenas(self) -> list[Escena]:
+        return self.fondo.escenas()
 
+    def cargar(self, escena: Escena) -> tuple[int, int, bytes]:
+        return cargar(escena)
 
-def _sesion(efecto: str, siempre: bool, parar: Callable[[], bool], hilo: ThreadPoolExecutor):
-    """Anima hasta que `parar()` sea cierto, o lanza OSError si hay que montar todo otra vez."""
-    esc, fondo = Escritorio(), FondoWindows()
-    disp, pantallas = None, []
-    padre = None
-    try:
-        escenas = fondo.escenas()
-        if not escenas:
-            raise OSError("Sin monitores")
-        disp = Dispositivo(efecto)
-        padre, iconos = esc.buscar_capa()
-        for escena in escenas:
-            pantallas.append(_Pantalla(esc, disp, escena, padre, iconos))
-        log_event(f"Fondo animado: {efecto}, {len(pantallas)} monitor(es), "
-                  f"escritorio {'elevado' if iconos else 'clásico'}, "
-                  f"{'por software' if disp.por_software else 'con GPU'}", logging.INFO)
-        inicio = time.perf_counter()
-        sig_imagen, sig_pausa, sin_corriente = inicio + _SEG_IMAGEN, 0.0, False
-        while not parar():
-            ahora = time.perf_counter()
-            esc.atender_mensajes()
-            if ahora >= sig_pausa:
-                sig_pausa = ahora + _SEG_PAUSA
-                sin_corriente = not siempre and con_bateria()
-                tapadas = esc.tapados([p.escena.rect for p in pantallas])
-                for p, tapada in zip(pantallas, tapadas):
-                    p.tapada = tapada and not siempre
-                    if not esc.u.IsWindow(p.hwnd):
-                        raise OSError("El Explorador se reinició")
-                    if not esc.bien_colocada(p.hwnd, iconos):
-                        esc.colocar(p.hwnd, p.escena.rect, padre, iconos)
-            if ahora >= sig_imagen:
-                sig_imagen = ahora + _SEG_IMAGEN
-                try:
-                    actuales = fondo.escenas()
-                except OSError:
-                    continue      # justo mientras Windows cambia el archivo
-                if [e.rect for e in actuales] != [p.escena.rect for p in pantallas]:
-                    raise OSError("Cambiaron los monitores")
-                for p, escena in zip(pantallas, actuales):
-                    if escena != p.escena and p.carga is None:
-                        p.escena, p.carga = escena, hilo.submit(cargar, escena)
-            activa = False
-            puntero = esc.puntero()
-            for p in pantallas:
-                if p.carga and p.carga.done():
-                    carga, p.carga = p.carga, None
-                    if carga.exception():
-                        # Ilegible o a medio escribir: sigue la anterior hasta que cambie el archivo.
-                        log_exception(carga.exception())
-                    else:
-                        p.lienzo.poner_imagen(carga.result(), ahora)
-                        p.pendiente = True
-                # Con batería se congela, pero el cambio de imagen de Windows se sigue viendo.
-                if not p.tapada and (p.pendiente or not sin_corriente):
-                    p.cuadro((ahora - inicio) % 7200.0, ahora, puntero)
-                    activa = True
-            sobra = 1 / FPS - (time.perf_counter() - ahora)
-            time.sleep(max(0.001, sobra) if activa else 0.2)
-    finally:
-        for p in pantallas:
-            p.cerrar(esc)
-        if disp:
-            disp.cerrar()
-        fondo.cerrar()
-        if padre and esc.u.IsWindow(padre):
+    def lienzo(self, escena: Escena) -> Lienzo:
+        x0, y0, x1, y1 = escena.rect
+        hwnd = self.esc.crear(escena.rect, self.padre, self.iconos)
+        try:
+            return Lienzo(self.disp, hwnd, x1 - x0, y1 - y0)
+        except Exception:
+            self.esc.u.DestroyWindow(hwnd)
+            raise
+
+    def soltar(self, lienzo: Lienzo):
+        lienzo.cerrar()
+        if self.esc.u.IsWindow(lienzo.hwnd):
+            self.esc.u.DestroyWindow(lienzo.hwnd)
+
+    def revisar(self, lienzo: Lienzo, escena: Escena):
+        if not self.esc.u.IsWindow(lienzo.hwnd):
+            raise OSError("El Explorador se reinició")
+        if not self.esc.bien_colocada(lienzo.hwnd, self.iconos):
+            self.esc.colocar(lienzo.hwnd, escena.rect, self.padre, self.iconos)
+
+    def tapados(self, lienzos: list[Lienzo], rects) -> list[bool]:
+        return self.esc.tapados(rects)
+
+    def puntero(self) -> tuple[int, int] | None:
+        return self.esc.puntero()
+
+    def atender_mensajes(self):
+        self.esc.atender_mensajes()
+
+    def con_bateria(self) -> bool:
+        estado = (ctypes.c_ubyte * 12)()
+        return bool(ctypes.WinDLL("kernel32").GetSystemPowerStatus(ctypes.byref(estado))) and estado[0] == 0
+
+    def cerrar(self):
+        if self.disp:
+            self.disp.cerrar()
+        if self.fondo:
+            self.fondo.cerrar()
+        if self.padre and self.esc.u.IsWindow(self.padre):
             # Que el Explorador repinte su fondo donde estaba la animación.
-            esc.u.RedrawWindow(padre, None, None, 0x1 | 0x4 | 0x80)
+            self.esc.u.RedrawWindow(self.padre, None, None, 0x1 | 0x4 | 0x80)
 
 
+# ─────────────────────────────────────────────────────────────
+# Instancia única y señal de parada
+# ─────────────────────────────────────────────────────────────
 def detener(espera: float = 5.0) -> bool:
     """Pide a la instancia en marcha que termine. True si ya no queda ninguna."""
     k = _kernel32()
@@ -696,50 +603,39 @@ def detener(espera: float = 5.0) -> bool:
         k.CloseHandle(mutex)
 
 
-def ejecutar(efecto: str, siempre: bool = False, padre: int | None = None) -> int:
-    """Anima el fondo hasta `detener()` o hasta que termine el proceso `padre`.
-
-    Sustituye a la instancia anterior.
-    """
-    # Coordenadas físicas en todos los monitores aunque tengan distinto escalado.
+def preparar():
+    """Coordenadas físicas en todos los monitores aunque tengan distinto escalado."""
     _user32().SetProcessDpiAwarenessContext(_P(-4))
-    k = _kernel32()
-    if not detener():
-        return 1
-    mutex = k.CreateMutexW(None, False, _MUTEX)
-    if k.WaitForSingleObject(mutex, 0) not in (0, 0x80):
-        return 1
-    evento = k.CreateEventW(None, True, False, _EVENTO)
-    k.ResetEvent(evento)
-    # Si Escriba se cierra de golpe, la animación no debe quedarse huérfana (0x100000 = SYNCHRONIZE).
-    app = k.OpenProcess(0x100000, False, padre) if padre else None
 
-    def parar(ms: int = 0) -> bool:
-        if padre and (not app or k.WaitForSingleObject(app, 0) == 0):
+
+class Control:
+    """Mutex de instancia única, evento de parada y vigilancia del proceso `padre`."""
+
+    def __init__(self, padre: int | None = None):
+        k = self._k = _kernel32()
+        # 0x100000 = SYNCHRONIZE.
+        self._app = k.OpenProcess(0x100000, False, padre) if padre else None
+        self._huerfano = bool(padre) and not self._app
+        self._mutex = k.CreateMutexW(None, False, _MUTEX)
+        self._mio = k.WaitForSingleObject(self._mutex, 0) in (0, 0x80)
+        self._evento = k.CreateEventW(None, True, False, _EVENTO) if self._mio else None
+        if self._mio:
+            k.ResetEvent(self._evento)
+
+    def tomado(self) -> bool:
+        return self._mio
+
+    def parar(self, segundos: float = 0.0) -> bool:
+        """Espera hasta `segundos` por la señal de parada; True si hay que terminar."""
+        if self._huerfano or (self._app and self._k.WaitForSingleObject(self._app, 0) == 0):
             return True
-        return k.WaitForSingleObject(evento, ms) == 0
+        return self._k.WaitForSingleObject(self._evento, int(segundos * 1000)) == 0
 
-    fallos = 0
-    hilo = ThreadPoolExecutor(1)
-    try:
-        while not parar():
-            empezo = time.monotonic()
-            try:
-                _sesion(efecto, siempre, parar, hilo)
-            except OSError as error:
-                # Explorador reiniciado, GPU restablecida o monitores nuevos: montar otra vez.
-                log_exception(error)
-                fallos = 1 if time.monotonic() - empezo > 60 else fallos + 1
-                if fallos >= 5:
-                    return 1
-                parar(int(_SEG_REINTENTO * 1000))
-        return 0
-    except KeyboardInterrupt:
-        return 0
-    finally:
-        hilo.shutdown(wait=False, cancel_futures=True)
-        k.CloseHandle(evento)
-        k.ReleaseMutex(mutex)
-        k.CloseHandle(mutex)
-        if app:
-            k.CloseHandle(app)
+    def cerrar(self):
+        k = self._k
+        if self._mio:
+            k.CloseHandle(self._evento)
+            k.ReleaseMutex(self._mutex)
+        k.CloseHandle(self._mutex)
+        if self._app:
+            k.CloseHandle(self._app)

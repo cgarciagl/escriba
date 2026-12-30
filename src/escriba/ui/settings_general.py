@@ -20,8 +20,8 @@ from escriba.core.constants import (
 )
 from escriba.core.log import diagnostic_report, log_exception
 from escriba.core.updater import check_for_update
-from escriba.plataforma import IS_WINDOWS, StartupManager
-from escriba.plataforma.wallpaper import EFECTOS
+from escriba.plataforma import StartupManager
+from escriba.plataforma.wallpaper import EFECTOS, motivo_sin_soporte
 from escriba.ui.common import (
     _FM_ACCENT_TEXT,
     _FM_CARD,
@@ -80,8 +80,7 @@ class GeneralTabMixin:
         ).pack(side=RIGHT, padx=(0, 6))
 
         self.wallpaper_var = None
-        if IS_WINDOWS:
-            self._build_wallpaper_card(tab)
+        self._build_wallpaper_card(tab)
 
         upd_card = self._card(tab, tr("config.general_updates_card"), pady=(0, 0))
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
@@ -103,6 +102,11 @@ class GeneralTabMixin:
         self.check_update_btn.pack(side=RIGHT, ipady=2)
 
     def _build_wallpaper_card(self, tab):
+        motivo = motivo_sin_soporte()
+        if motivo:
+            # Se explica en lugar de ocultarla: así no parece que falta la opción.
+            self._card(tab, tr("config.wallpaper_card"), tr(f"wallpaper.no_{motivo}"))
+            return
         card = self._card(tab, tr("config.wallpaper_card"), tr("config.wallpaper_hint"))
         self._wallpaper_labels = {effect: tr(f"wallpaper.{effect or 'off'}") for effect in ("", *EFECTOS)}
         effect = ConfigManager.get("wallpaper_effect", "")

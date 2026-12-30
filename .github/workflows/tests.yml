@@ -80,6 +80,13 @@ jobs:
             done
             exit 1
           fi
+      - name: Fondo animado en el escritorio del runner
+        run: python tools/fondo_prueba_posix.py shots/fondo dist/Escriba.app/Contents/MacOS/Escriba
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fondo-${{ matrix.os }}
+          path: shots/
       - run: ditto -c -k --keepParent dist/Escriba.app ${{ matrix.zip }}
       - uses: actions/upload-artifact@v7
         with:
@@ -149,6 +156,16 @@ jobs:
           else
             echo "La app terminó antes de tiempo:"; cat smoke.log; exit 1
           fi
+      - name: Fondo animado en Openbox
+        run: |
+          sudo apt-get install -y --no-install-recommends openbox feh libgl1 libgl1-mesa-dri
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -c \
+            'openbox & sleep 1; python tools/fondo_prueba_posix.py shots/fondo dist/Escriba'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fondo-linux
+          path: shots/
       - run: tar -czf Escriba-linux.tar.gz -C dist Escriba
       - uses: actions/upload-artifact@v7
         with:

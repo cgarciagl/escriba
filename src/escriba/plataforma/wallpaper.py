@@ -1,22 +1,27 @@
 """
-Escriba — Fondo de escritorio animado (experimental, solo Windows).
+Escriba — Fondo de escritorio animado (experimental): Windows, macOS y Linux con X11.
 
-Lee la imagen que Windows tiene puesta como fondo, la anima con un sombreador en una
-ventana situada detrás de los iconos y nunca cambia el fondo del usuario: si Windows
-rota la imagen (presentación, contenido destacado o cambio manual), la animación hace
-un fundido a la nueva. Al detenerse queda el fondo original.
+Lee la imagen que el sistema tiene puesta como fondo, la anima con un sombreador en una
+ventana situada detrás de los iconos y nunca cambia el fondo del usuario: si el sistema
+rota la imagen (presentación o cambio manual), la animación hace un fundido a la nueva. Al
+detenerse queda el fondo original.
 
-Este módulo es la parte pura (efectos, encuadre, ondas y argumentos). Lo que toca Win32
-y Direct3D 11 está en `escriba.plataforma.wallpaper_win`.
+Aquí está lo común: efectos, encuadre, ondas, bucle principal, control desde la app y línea
+de comandos. Cada sistema aporta un módulo con `preparar()`, `detener()`, `Control` y `Motor`:
+`wallpaper_win` (Direct3D 11), `wallpaper_x11` y `wallpaper_mac` (OpenGL, con `wallpaper_gl`).
 
 Uso: ``python src/escriba --fondo agua`` y ``python src/escriba --fondo detener``.
 """
 
 from __future__ import annotations
 
+import logging
+import os
 import subprocess
 import sys
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
 
 from escriba.core.constants import MAIN_SCRIPT
 from escriba.core.log import log_event, log_exception
@@ -26,6 +31,13 @@ DETENER = "detener"
 MAX_ONDAS = 16
 VIDA_ONDA = 3.0       # segundos hasta que una onda se disipa
 _PASO_ONDA = 0.02     # recorrido mínimo del puntero (fracción del alto) entre ondas
+
+FPS = 30
+_SEG_IMAGEN = 2.0      # cada cuánto se mira si el sistema cambió la imagen
+_SEG_PAUSA = 0.5       # cada cuánto se mira si el monitor está tapado o hay batería
+_SEG_FUNDIDO = 1.5
+_SEG_REINTENTO = 3.0
+SALIDA_SIN_SOPORTE = 3
 
 # IDesktopWallpaper: DESKTOP_WALLPAPER_POSITION
 CENTRAR, MOSAICO, ESTIRAR, AJUSTAR, RELLENAR, EXTENDER = range(6)
@@ -187,6 +199,29 @@ float4 ps(float4 pos : SV_Position) : SV_Target { return float4(pintar(pos.xy / 
 """
 
 
+_GLSL = """#version 330 core
+uniform vec4 u_a, u_b, u_ondas[16];
+uniform sampler2D u_vieja, u_nueva;
+out vec4 salida;
+#define RES (u_a.xy)
+#define T (u_a.z)
+#define RATON (u_b.xy)
+#define ONDA(i) (u_ondas[i])
+vec3 IMG(vec2 uv, float nivel) {
+    vec3 nueva = textureLod(u_nueva, uv, nivel).rgb;
+    if (u_a.w >= 1.0) { return nueva; }
+    return mix(textureLod(u_vieja, uv, nivel).rgb, nueva, u_a.w);
+}
+"""
+
+
+def glsl(efecto: str) -> str:
+    """Sombreador de fragmentos GLSL 3.30 de un efecto."""
+    cabecera = _GLSL.replace("core\n", f"core\n#define EFECTO {EFECTOS.index(efecto)}\n", 1)
+    return (f"{cabecera}{SHADER_EFECTOS}"
+            "void main() { salida = vec4(pintar(vec2(gl_FragCoord.x, u_a.y - gl_FragCoord.y) / u_a.xy), 1.0); }\n")
+
+
 def hlsl(efecto: str) -> str:
     """Código HLSL completo de un efecto, con las entradas `vs` y `ps`."""
     return f"#define EFECTO {EFECTOS.index(efecto)}\n{_HLSL}{SHADER_EFECTOS}{_HLSL_ENTRADAS}"
@@ -227,6 +262,48 @@ def encuadrar(imagen, ancho: int, alto: int, posicion: int = RELLENAR, fondo=(0,
     return lienzo
 
 
+class SinSoporte(Exception):
+    """Este escritorio no permite dibujar detrás de los iconos o leer su imagen: no se reintenta."""
+
+
+@dataclass(frozen=True)
+class Escena:
+    """Lo que el sistema muestra en un monitor; si cambia, hay que volver a cargar la imagen."""
+
+    rect: tuple[int, int, int, int]
+    ruta: str             # "" = color liso
+    marca: int            # mtime u otro valor que cambia si cambia el contenido y no la ruta
+    posicion: int
+    fondo: tuple[int, int, int]
+    virtual: tuple[int, int, int, int]
+    copia: str = ""       # alternativa si la imagen no se puede abrir
+    escala: float = 1.0   # píxeles por unidad de `rect` (Retina)
+    indice: int = 0       # imagen que toca dentro de un HEIC dinámico de macOS
+
+
+def abrir_imagen(escena: Escena):
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        return Image.open(escena.ruta)
+    except UnidentifiedImageError:
+        if not escena.copia:
+            raise
+        return Image.open(escena.copia)     # HEIC, AVIF…: Windows guarda su copia en JPEG
+
+
+def cargar(escena: Escena, abrir=abrir_imagen) -> tuple[int, int, bytes]:
+    """Píxeles RGBA de la escena, ya encuadrados al tamaño del monitor."""
+    x0, y0, x1, y1 = (round(v * escena.escala) for v in escena.rect)
+    ancho, alto = x1 - x0, y1 - y0
+    if not escena.ruta:
+        return ancho, alto, bytes((*escena.fondo, 255)) * (ancho * alto)
+    vx0, vy0, vx1, vy1 = (round(v * escena.escala) for v in escena.virtual)
+    with abrir(escena) as img:
+        img = encuadrar(img, ancho, alto, escena.posicion, escena.fondo, (x0 - vx0, y0 - vy0, vx1 - vx0, vy1 - vy0))
+    return ancho, alto, img.tobytes()
+
+
 # ─────────────────────────────────────────────────────────────
 # Ondas del puntero
 # ─────────────────────────────────────────────────────────────
@@ -256,6 +333,205 @@ class Ondas:
 
 
 # ─────────────────────────────────────────────────────────────
+# Bucle principal
+# ─────────────────────────────────────────────────────────────
+class LienzoBase:
+    """Superficie de un monitor: imagen vigente y fundido. Cada sistema crea texturas y dibuja."""
+
+    def __init__(self, ancho: int, alto: int):
+        self.ancho, self.alto = ancho, alto
+        self._vieja = self._nueva = None
+        self._cambio = 0.0
+
+    def _crear_textura(self, pixeles):
+        raise NotImplementedError
+
+    def _soltar_textura(self, textura):
+        raise NotImplementedError
+
+    def _dibujar(self, vieja, nueva, datos: list[float]):
+        raise NotImplementedError
+
+    def presentar(self):
+        raise NotImplementedError
+
+    def poner_imagen(self, pixeles: tuple[int, int, bytes], ahora: float):
+        nueva = self._crear_textura(pixeles)
+        if self._vieja is not None:
+            self._soltar_textura(self._vieja)
+        self._vieja, self._nueva, self._cambio = self._nueva, nueva, ahora
+
+    def fundiendo(self, ahora: float) -> bool:
+        return self._vieja is not None and ahora - self._cambio < _SEG_FUNDIDO
+
+    def pintar(self, t: float, ahora: float, raton: tuple[float, float], ondas):
+        if self._vieja is not None and not self.fundiendo(ahora):
+            self._soltar_textura(self._vieja)
+            self._vieja = None
+        avance = (ahora - self._cambio) / _SEG_FUNDIDO if self._vieja is not None else 1.0
+        mezcla = avance * avance * (3 - 2 * avance)
+        self._dibujar(
+            self._nueva if self._vieja is None else self._vieja, self._nueva,
+            [self.ancho, self.alto, t, mezcla, *raton, 0, 0, *(v for onda in ondas for v in onda)])
+
+    def soltar_imagenes(self):
+        for textura in (self._vieja, self._nueva):
+            if textura is not None:
+                self._soltar_textura(textura)
+        self._vieja = self._nueva = None
+
+
+class _Pantalla:
+    """Un monitor animado."""
+
+    def __init__(self, motor, escena: Escena):
+        self.escena, self.ondas = escena, Ondas()
+        self.tapada, self.pendiente = False, True
+        self.carga: Future | None = None
+        self.raton = (0.5, 0.5)
+        # Se carga antes de crear la ventana: así nunca se ve un fotograma negro.
+        pixeles = motor.cargar(escena)
+        self.lienzo = motor.lienzo(escena)
+        try:
+            self.lienzo.poner_imagen(pixeles, 0.0)
+        except Exception:
+            motor.soltar(self.lienzo)
+            raise
+
+    def cuadro(self, t: float, ahora: float, puntero):
+        if puntero:
+            x0, y0, x1, y1 = self.escena.rect
+            x, y = (puntero[0] - x0) / (x1 - x0), (puntero[1] - y0) / (y1 - y0)
+            self.ondas.mover(x, y, ahora, (x1 - x0) / (y1 - y0))
+            if 0 <= x <= 1 and 0 <= y <= 1:
+                # Inercia: la profundidad y las luciérnagas siguen al puntero sin tirones.
+                self.raton = tuple(a + (b - a) * 0.12 for a, b in zip(self.raton, (x, y)))
+        self.pendiente = self.lienzo.fundiendo(ahora)
+        self.lienzo.pintar(t, ahora, self.raton, self.ondas.datos(ahora))
+        self.lienzo.presentar()
+
+
+def _sesion(motor, efecto: str, siempre: bool, parar, hilo: ThreadPoolExecutor):
+    """Anima hasta que `parar()` sea cierto, o lanza OSError si hay que montar todo otra vez."""
+    pantallas: list[_Pantalla] = []
+    try:
+        escenas = motor.escenas()
+        if not escenas:
+            raise OSError("Sin monitores")
+        for escena in escenas:
+            pantallas.append(_Pantalla(motor, escena))
+        log_event(f"Fondo animado: {efecto}, {len(pantallas)} monitor(es), {motor.descripcion}", logging.INFO)
+        inicio = time.perf_counter()
+        sig_imagen, sig_pausa, sin_corriente = inicio + _SEG_IMAGEN, 0.0, False
+        while not parar():
+            ahora = time.perf_counter()
+            motor.atender_mensajes()
+            if ahora >= sig_pausa:
+                sig_pausa = ahora + _SEG_PAUSA
+                sin_corriente = not siempre and motor.con_bateria()
+                tapadas = motor.tapados([p.lienzo for p in pantallas], [p.escena.rect for p in pantallas])
+                for p, tapada in zip(pantallas, tapadas):
+                    p.tapada = tapada and not siempre
+                    motor.revisar(p.lienzo, p.escena)
+            if ahora >= sig_imagen:
+                sig_imagen = ahora + _SEG_IMAGEN
+                try:
+                    actuales = motor.escenas()
+                except OSError:
+                    continue      # justo mientras el sistema cambia el archivo
+                if [(e.rect, e.escala) for e in actuales] != [(p.escena.rect, p.escena.escala) for p in pantallas]:
+                    raise OSError("Cambiaron los monitores")
+                for p, escena in zip(pantallas, actuales):
+                    if escena != p.escena and p.carga is None:
+                        p.escena, p.carga = escena, hilo.submit(motor.cargar, escena)
+            activa = False
+            puntero = motor.puntero()
+            for p in pantallas:
+                if p.carga and p.carga.done():
+                    carga, p.carga = p.carga, None
+                    if carga.exception():
+                        # Ilegible o a medio escribir: sigue la anterior hasta que cambie el archivo.
+                        log_exception(carga.exception())
+                    else:
+                        p.lienzo.poner_imagen(carga.result(), ahora)
+                        p.pendiente = True
+                # Con batería se congela, pero el cambio de imagen del sistema se sigue viendo.
+                if not p.tapada and (p.pendiente or not sin_corriente):
+                    p.cuadro((ahora - inicio) % 7200.0, ahora, puntero)
+                    activa = True
+            sobra = 1 / FPS - (time.perf_counter() - ahora)
+            time.sleep(max(0.001, sobra) if activa else 0.2)
+    finally:
+        for p in pantallas:
+            motor.soltar(p.lienzo)
+
+
+def ejecutar(plataforma, efecto: str, siempre: bool = False, padre: int | None = None) -> int:
+    """Anima el fondo hasta `plataforma.detener()` o hasta que termine el proceso `padre`.
+
+    Sustituye a la instancia anterior. Devuelve el código de salida.
+    """
+    plataforma.preparar()
+    if not plataforma.detener():
+        return 1
+    control = plataforma.Control(padre)
+    fallos = 0
+    hilo = ThreadPoolExecutor(1)
+    try:
+        if not control.tomado():
+            return 1
+        while not control.parar():
+            empezo, motor = time.monotonic(), None
+            try:
+                motor = plataforma.Motor(efecto)
+                _sesion(motor, efecto, siempre, control.parar, hilo)
+            except SinSoporte as motivo:
+                log_event(f"Fondo animado sin soporte: {motivo}")
+                return SALIDA_SIN_SOPORTE
+            except OSError as error:
+                # Escritorio reiniciado, GPU restablecida o monitores nuevos: montar otra vez.
+                log_exception(error)
+                fallos = 1 if time.monotonic() - empezo > 60 else fallos + 1
+                if fallos >= 5:
+                    return 1
+                control.parar(_SEG_REINTENTO)
+            finally:
+                if motor:
+                    motor.cerrar()
+        return 0
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        hilo.shutdown(wait=False, cancel_futures=True)
+        control.cerrar()
+
+
+# ─────────────────────────────────────────────────────────────
+# Qué admite este equipo
+# ─────────────────────────────────────────────────────────────
+def motivo_sin_soporte() -> str:
+    """"" si se puede ofrecer la opción; si no, "wayland" o "kde" (claves `wallpaper.no_*`)."""
+    if not sys.platform.startswith("linux"):
+        return ""
+    if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland" or os.environ.get("WAYLAND_DISPLAY"):
+        return "wayland"
+    if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":"):
+        return "kde"
+    return ""
+
+
+def _plataforma():
+    """Módulo con el motor de este sistema."""
+    if sys.platform == "win32":
+        from escriba.plataforma import wallpaper_win as modulo
+    elif sys.platform == "darwin":
+        from escriba.plataforma import wallpaper_mac as modulo
+    else:
+        from escriba.plataforma import wallpaper_x11 as modulo
+    return modulo
+
+
+# ─────────────────────────────────────────────────────────────
 # Control desde la app
 # ─────────────────────────────────────────────────────────────
 class ProcesoFondo:
@@ -269,13 +545,15 @@ class ProcesoFondo:
     def activo(self) -> bool:
         return self._proceso is not None and self._proceso.poll() is None
 
+    def sin_soporte(self) -> bool:
+        """El proceso terminó porque este escritorio no lo permite."""
+        return self._proceso is not None and self._proceso.poll() == SALIDA_SIN_SOPORTE
+
     def aplicar(self, efecto: str):
         """Deja en marcha `efecto`; con "" solo detiene lo que hubiera."""
         self.detener()
         if efecto not in EFECTOS:
             return
-        import os
-
         from escriba.core.updater import _clean_pyinstaller_env
 
         orden = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, MAIN_SCRIPT]
@@ -289,13 +567,12 @@ class ProcesoFondo:
         if not self.activo():
             self._proceso = None
             return
-        from escriba.plataforma import wallpaper_win
-
+        plataforma = _plataforma()
         limite = time.monotonic() + self.ESPERA
         # Se repite: si el proceso aún está arrancando, la primera señal no la oye nadie.
         while self.activo() and time.monotonic() < limite:
             try:
-                wallpaper_win.detener(1.0)
+                plataforma.detener(1.0)
             except OSError as error:
                 log_exception(error)
             time.sleep(0.1)
@@ -314,14 +591,14 @@ def main(args: list[str]) -> int:
     if orden not in (*EFECTOS, DETENER):
         print(f"--fondo {{{'|'.join((*EFECTOS, DETENER))}}} [--siempre]", file=sys.stderr)
         return 2
-    if sys.platform != "win32":
-        print("--fondo: Windows 10/11", file=sys.stderr)
-        return 1
     from escriba.core.log import setup_logging
-    from escriba.plataforma import wallpaper_win
 
+    plataforma = _plataforma()
     if orden == DETENER:
-        return 0 if wallpaper_win.detener() else 1
+        return 0 if plataforma.detener() else 1
+    if motivo_sin_soporte():
+        print(f"--fondo: {motivo_sin_soporte()}", file=sys.stderr)
+        return SALIDA_SIN_SOPORTE
     setup_logging()
     padre = int(args[args.index("--padre") + 1]) if "--padre" in args[:-1] else None
-    return wallpaper_win.ejecutar(orden, siempre="--siempre" in args[1:], padre=padre)
+    return ejecutar(plataforma, orden, siempre="--siempre" in args[1:], padre=padre)
