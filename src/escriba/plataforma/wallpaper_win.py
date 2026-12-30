@@ -2,8 +2,8 @@
 Escriba — Fondo animado en Windows: ventana tras los iconos, Direct3D 11 e imagen vigente.
 
 Todo con `ctypes`, sin dependencias nuevas. Se ejecuta en un proceso propio (véase
-`wallpaper.main`): `SetParent` hacia una ventana del Explorador une las colas de entrada de
-ambos hilos, así que un bloqueo aquí no debe arrastrar a la app de la bandeja.
+`wallpaper.main`): ser hija de una ventana del Explorador une las colas de entrada de ambos
+hilos, así que un bloqueo aquí no debe arrastrar a la app de la bandeja.
 
 Jerarquía del escritorio (el mensaje 0x052C pide al Explorador que separe el fondo):
 - Clásica (Windows 10 y 11 hasta 23H2): un `WorkerW` de primer nivel detrás del que contiene
@@ -36,7 +36,7 @@ _EVENTO = "Local\\Escriba.Fondo.Detener"
 _MUTEX = "Local\\Escriba.Fondo.Activo"
 _CLASE = "EscribaFondo"
 
-_WS_CHILD, _WS_VISIBLE, _WS_POPUP = 0x40000000, 0x10000000, 0x80000000
+_WS_CHILD = 0x40000000
 _EX_LAYERED, _EX_TRANSPARENT, _EX_TOOLWINDOW, _EX_NOACTIVATE = 0x80000, 0x20, 0x80, 0x08000000
 _EX_NOREDIRECTIONBITMAP = 0x00200000
 _SWP_NOACTIVATE, _SWP_SHOWWINDOW = 0x10, 0x40
@@ -57,9 +57,6 @@ def _user32():
         ("FindWindowW", w.HWND, (w.LPCWSTR, w.LPCWSTR)),
         ("FindWindowExW", w.HWND, (w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)),
         ("GetWindowLongPtrW", ctypes.c_ssize_t, (w.HWND, ctypes.c_int)),
-        ("SetWindowLongPtrW", ctypes.c_ssize_t, (w.HWND, ctypes.c_int, ctypes.c_ssize_t)),
-        ("SetParent", w.HWND, (w.HWND, w.HWND)),
-        ("GetAncestor", w.HWND, (w.HWND, w.UINT)),
         ("GetWindow", w.HWND, (w.HWND, w.UINT)),
         ("IsWindow", w.BOOL, (w.HWND,)),
         ("IsWindowVisible", w.BOOL, (w.HWND,)),
@@ -424,27 +421,34 @@ class Lienzo:
 # ─────────────────────────────────────────────────────────────
 # Ventana detrás de los iconos
 # ─────────────────────────────────────────────────────────────
+_proc_ventana = None     # debe vivir tanto como la clase registrada, es decir, todo el proceso
+
+
+def _registrar_clase(u, instancia):
+    global _proc_ventana
+    if _proc_ventana:
+        return
+    proc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+
+    class Clase(ctypes.Structure):
+        _fields_ = [("style", w.UINT), ("proc", proc), ("extra", ctypes.c_int), ("extra2", ctypes.c_int),
+                    ("inst", w.HINSTANCE), ("icono", _P), ("cursor", _P), ("pincel", _P),
+                    ("menu", w.LPCWSTR), ("nombre", w.LPCWSTR)]
+
+    # WM_ERASEBKGND: no borrar evita un parpadeo entre fotogramas.
+    funcion = proc(lambda h, m, a, b: 1 if m == 0x14 else u.DefWindowProcW(h, m, a, b))
+    if not u.RegisterClassW(ctypes.byref(Clase(proc=funcion, inst=instancia, nombre=_CLASE))):
+        raise ctypes.WinError(ctypes.get_last_error())
+    _proc_ventana = funcion
+
+
 class Escritorio:
     """Localiza la capa del fondo y coloca en ella las ventanas de la animación."""
 
     def __init__(self):
         self.u = _user32()
         self._instancia = _kernel32().GetModuleHandleW(None)
-        self._registrar_clase()
-
-    def _registrar_clase(self):
-        proc = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
-
-        class Clase(ctypes.Structure):
-            _fields_ = [("style", w.UINT), ("proc", proc), ("extra", ctypes.c_int), ("extra2", ctypes.c_int),
-                        ("inst", w.HINSTANCE), ("icono", _P), ("cursor", _P), ("pincel", _P),
-                        ("menu", w.LPCWSTR), ("nombre", w.LPCWSTR)]
-
-        # WM_ERASEBKGND: no borrar evita un parpadeo entre fotogramas.
-        self._proc = proc(lambda h, m, a, b: 1 if m == 0x14 else self.u.DefWindowProcW(h, m, a, b))
-        clase = Clase(proc=self._proc, inst=self._instancia, nombre=_CLASE)
-        if not self.u.RegisterClassW(ctypes.byref(clase)) and ctypes.get_last_error() != 1410:   # ya registrada
-            raise ctypes.WinError(ctypes.get_last_error())
+        _registrar_clase(self.u, self._instancia)
 
     def buscar_capa(self) -> tuple[int, int | None]:
         """(ventana padre, ventana de iconos) con la jerarquía elevada; (WorkerW, None) con la clásica."""
@@ -484,17 +488,13 @@ class Escritorio:
         u = self.u
         x0, y0, x1, y1 = rect
         ex = _EX_LAYERED | _EX_TRANSPARENT | _EX_TOOLWINDOW | _EX_NOACTIVATE
-        hwnd = u.CreateWindowExW(ex, _CLASE, None, _WS_POPUP, x0, y0, x1 - x0, y1 - y0,
-                                 None, None, self._instancia, None)
+        # Debe nacer como hija: en el escritorio elevado, una ventana creada suelta y adoptada
+        # después con SetParent queda «visible» pero DWM no la compone (comprobado en 26100).
+        hwnd = u.CreateWindowExW(ex, _CLASE, None, _WS_CHILD, 0, 0, x1 - x0, y1 - y0,
+                                 padre, None, self._instancia, None)
         if not hwnd:
             raise ctypes.WinError(ctypes.get_last_error())
-        # Los atributos de capa van antes de SetParent; sin ellos DWM no compone la ventana.
         u.SetLayeredWindowAttributes(hwnd, 0, 255, 2)
-        u.SetWindowLongPtrW(hwnd, -16, _WS_CHILD)
-        u.SetParent(hwnd, padre)
-        if u.GetAncestor(hwnd, 1) != padre:
-            u.DestroyWindow(hwnd)
-            raise OSError("El Explorador no aceptó la ventana del fondo")
         self.colocar(hwnd, rect, padre, iconos)
         return hwnd
 

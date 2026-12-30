@@ -16,7 +16,7 @@ jobs:
       - run: python -m pytest -q -rf tests/test_wallpaper.py
       - name: escritorio
         if: ${{ !cancelled() }}
-        run: python tools/fondo_prueba.py shots/fondo; python tools/diag.py
+        run: python tools/fondo_prueba.py shots/fondo
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
