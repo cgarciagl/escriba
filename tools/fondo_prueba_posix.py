@@ -69,32 +69,39 @@ def movimiento(salida, nombre):
     return diferencia(*fotos)
 
 
+def esperar(que, condicion, limite=60):
+    """Espera a que se cumpla: sin GPU, algunos runners tardan mucho en cada paso."""
+    inicio = time.monotonic()
+    while not (cumplida := condicion()) and time.monotonic() - inicio < limite:
+        time.sleep(1)
+    print(f"{que}: {'sí' if cumplida else 'NO'} a los {time.monotonic() - inicio:.1f} s", flush=True)
+    return cumplida
+
+
 def probar_efecto(orden, efecto, salida):
     proceso = subprocess.Popen([*orden, efecto, "--siempre"])
-    time.sleep(6)
-    movido = movimiento(salida, f"7-{efecto}")
+    movido = esperar(efecto, lambda: movimiento(salida, f"7-{efecto}") > 0)
     subprocess.run([*orden, "detener"], check=True, timeout=60)
-    print(efecto, "movimiento", movido, "código", proceso.wait(15))
-    assert movido > 0 and proceso.returncode == 0
+    assert proceso.wait(15) == 0 and movido
 
 
 def probar_app(app, salida):
     from escriba.core.constants import CONFIG_DIR
 
+    # La prueba de humo de la CI puede dejar viva otra instancia, que impediría abrir esta.
+    subprocess.run(["pkill", "-9", "-x", "Escriba"], check=False)
     os.makedirs(CONFIG_DIR, exist_ok=True)
     with open(os.path.join(CONFIG_DIR, "config.json"), "w", encoding="utf-8") as fh:
         json.dump({"wallpaper_effect": "lluvia", "auto_update_check": False}, fh)
     escriba = subprocess.Popen([app])
-    time.sleep(16)
-    animado = movimiento(salida, "8-desde-la-app")
+    animado = esperar("desde la app", lambda: movimiento(salida, "8-desde-la-app") > 0)
     # El ejecutable de PyInstaller en Linux son dos procesos: el cargador y Escriba.
     subprocess.run(["pkill", "-9", "-P", str(escriba.pid)], check=False)
     escriba.kill()
-    time.sleep(4)
-    quieto = movimiento(salida, "9-app-cerrada")
-    print("desde la app", animado, "tras cerrarla", quieto)
-    assert animado > 0, "Escriba no animó el fondo guardado en la configuración"
-    assert quieto == 0, "la animación quedó huérfana"
+    time.sleep(3)
+    quieto = esperar("quieto al cerrarla", lambda: movimiento(salida, "9-app-cerrada") == 0, 15)
+    assert animado, "Escriba no animó el fondo guardado en la configuración"
+    assert quieto, "la animación quedó huérfana"
 
 
 def main(salida, app=None):
@@ -113,13 +120,14 @@ def main(salida, app=None):
     orden.append("--fondo")
     proceso = subprocess.Popen([*orden, "agua", "--siempre"])
     try:
-        time.sleep(8)
+        esperar("animado", lambda: movimiento(salida, "2-espera") > 0)
         assert proceso.poll() is None, f"terminó con código {proceso.returncode}"
         uno = foto(salida, "2-animado")
         time.sleep(0.7)
         dos = foto(salida, "3-animado")
         poner_fondo(rutas[1])
-        time.sleep(7)
+        esperar("imagen nueva", lambda: (m := media(foto(salida, "4-espera")))[2] > m[0])
+        time.sleep(2)      # que acabe el fundido
         tres = foto(salida, "4-imagen-nueva")
         assert proceso.poll() is None, "se cayó al cambiar la imagen"
     finally:

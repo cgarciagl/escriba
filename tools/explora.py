@@ -1,3 +1,4 @@
+# ruff: noqa
 import os,subprocess,sys,time
 sys.path.insert(0,'src')
 from AppKit import NSScreen,NSWorkspace

@@ -394,9 +394,9 @@ Escriba runs on **macOS 11+** (Apple Silicon & Intel) and **Linux (X11)**.
 
 ---
 
-### 🌊 Animated wallpaper (experimental, Windows 10/11)
+### 🌊 Animated wallpaper (experimental)
 
-Animates the wallpaper Windows is already showing, behind your desktop icons. It never replaces your image: when a Windows slideshow moves to the next picture, the animation fades to it. It pauses when a maximized or full-screen window covers the monitor, and holds still on battery.
+Animates the wallpaper your system is already showing, behind your desktop icons. It never replaces your image: when the system changes it (a slideshow or you), the animation fades to the new one. It pauses when a maximized or full-screen window covers the monitor, and holds still on battery.
 
 Choose the effect in **Settings → General** or from the tray menu: **Water**, **Rain**, **Depth** or **Fireflies**. It starts with Escriba and stops when you quit. You can also run it on its own; `--siempre` keeps it moving in both cases:
 
@@ -404,6 +404,15 @@ Choose the effect in **Settings → General** or from the tray menu: **Water**, 
 Escriba.exe --fondo agua          # water; also: lluvia (rain), profundidad (depth), luciernagas (fireflies)
 Escriba.exe --fondo detener       # stop
 ```
+
+| System | Status |
+|---|---|
+| Windows 10/11 | ✅ |
+| macOS | ✅ With still images and dynamic wallpapers. ❌ With video wallpapers (aerials) |
+| Linux, X11: GNOME, Cinnamon, and window managers whose wallpaper is set by `feh`, `nitrogen` or similar | ✅ |
+| Linux, X11: Xfce | ✅ Only with desktop icons turned off |
+| Linux, X11: KDE Plasma, MATE | ❌ They draw the wallpaper and the icons in the same window |
+| Linux, Wayland | ❌ Apps cannot draw behind the icons. Sign in with X11 to use it |
 
 ## 🛠️ Development
 
