@@ -14,7 +14,12 @@ Uso: ``python src/escriba --fondo agua`` y ``python src/escriba --fondo detener`
 
 from __future__ import annotations
 
+import subprocess
 import sys
+import time
+
+from escriba.core.constants import MAIN_SCRIPT
+from escriba.core.log import log_event, log_exception
 
 EFECTOS = ("agua", "lluvia", "profundidad", "luciernagas")
 DETENER = "detener"
@@ -251,10 +256,60 @@ class Ondas:
 
 
 # ─────────────────────────────────────────────────────────────
+# Control desde la app
+# ─────────────────────────────────────────────────────────────
+class ProcesoFondo:
+    """Arranca, cambia y detiene la animación en su propio proceso. Los métodos bloquean."""
+
+    ESPERA = 12.0     # margen para que un proceso recién lanzado llegue a escuchar la señal
+
+    def __init__(self):
+        self._proceso: subprocess.Popen | None = None
+
+    def activo(self) -> bool:
+        return self._proceso is not None and self._proceso.poll() is None
+
+    def aplicar(self, efecto: str):
+        """Deja en marcha `efecto`; con "" solo detiene lo que hubiera."""
+        self.detener()
+        if efecto not in EFECTOS:
+            return
+        import os
+
+        from escriba.core.updater import _clean_pyinstaller_env
+
+        orden = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, MAIN_SCRIPT]
+        self._proceso = subprocess.Popen(
+            [*orden, "--fondo", efecto, "--padre", str(os.getpid())],
+            env=_clean_pyinstaller_env(), close_fds=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+
+    def detener(self):
+        if not self.activo():
+            self._proceso = None
+            return
+        from escriba.plataforma import wallpaper_win
+
+        limite = time.monotonic() + self.ESPERA
+        # Se repite: si el proceso aún está arrancando, la primera señal no la oye nadie.
+        while self.activo() and time.monotonic() < limite:
+            try:
+                wallpaper_win.detener(1.0)
+            except OSError as error:
+                log_exception(error)
+            time.sleep(0.1)
+        if self.activo():
+            log_event("El fondo animado no respondió y se cerró a la fuerza")
+            self._proceso.kill()
+        self._proceso = None
+
+
+# ─────────────────────────────────────────────────────────────
 # Línea de comandos
 # ─────────────────────────────────────────────────────────────
 def main(args: list[str]) -> int:
-    """`--fondo <efecto|detener> [--siempre]`. Devuelve el código de salida."""
+    """`--fondo <efecto|detener> [--siempre] [--padre PID]`. Devuelve el código de salida."""
     orden = args[0].lower() if args else EFECTOS[0]
     if orden not in (*EFECTOS, DETENER):
         print(f"--fondo {{{'|'.join((*EFECTOS, DETENER))}}} [--siempre]", file=sys.stderr)
@@ -268,4 +323,5 @@ def main(args: list[str]) -> int:
     if orden == DETENER:
         return 0 if wallpaper_win.detener() else 1
     setup_logging()
-    return wallpaper_win.ejecutar(orden, siempre="--siempre" in args[1:])
+    padre = int(args[args.index("--padre") + 1]) if "--padre" in args[:-1] else None
+    return wallpaper_win.ejecutar(orden, siempre="--siempre" in args[1:], padre=padre)

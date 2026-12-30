@@ -112,7 +112,7 @@ jobs:
           python tools/capturas.py --lang es --out shots/es
           python tools/capturas.py --lang en --out shots/en
       - name: Fondo animado en el escritorio del runner
-        run: python tools/fondo_prueba.py shots/fondo
+        run: python tools/fondo_prueba.py shots/fondo dist/Escriba.exe
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

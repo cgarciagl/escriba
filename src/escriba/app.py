@@ -19,7 +19,7 @@ import ttkbootstrap as tb
 
 from escriba.assistant.ai_clients import is_ready
 from escriba.app_modules import (
-    CaptureModule, LauncherModule, TextAssistantModule, UpdateController,
+    CaptureModule, LauncherModule, TextAssistantModule, UpdateController, WallpaperModule,
     configured_hotkey, is_module_enabled, resolve_hotkey,  # noqa: F401
 )
 from escriba.core.config import ConfigManager, tr
@@ -100,7 +100,8 @@ class EscribaApp:
         self.text_module = TextAssistantModule(self)
         self.launcher_module = LauncherModule(self)
         self.capture_module = CaptureModule(self)
-        self.modules = (self.text_module, self.launcher_module, self.capture_module)
+        self.wallpaper_module = WallpaperModule(self)
+        self.modules = (self.text_module, self.launcher_module, self.capture_module, self.wallpaper_module)
         self.updater = UpdateController(self)
 
     @property
@@ -222,7 +223,7 @@ class EscribaApp:
         """Actualiza el menú de la bandeja y su tooltip tras cambiar el idioma."""
         self.tray.update_language()
 
-    # ── Actualizaciones (delegadas a UpdateController) ──────
+    # ── Actualizaciones (delegadas a UpdateController, WallpaperModule) ──────
     def _maybe_check_updates(self):
         self.updater.maybe_check_updates()
 
@@ -276,6 +277,9 @@ class EscribaApp:
 
     def pin_image(self, image, x: int | None = None, y: int | None = None):
         self.capture_module.pin_image(image, x, y)
+
+    def set_wallpaper_effect(self, effect: str):
+        self.wallpaper_module.set_effect(effect)
 
     def start_color_picker(self):
         self.capture_module.start_color_picker()

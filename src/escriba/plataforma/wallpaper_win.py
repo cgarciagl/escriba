@@ -91,6 +91,7 @@ def _kernel32():
     k.CreateEventW.restype, k.CreateEventW.argtypes = w.HANDLE, (_P, w.BOOL, w.BOOL, w.LPCWSTR)
     k.WaitForSingleObject.argtypes = (w.HANDLE, w.DWORD)
     k.OpenEventW.restype, k.OpenEventW.argtypes = w.HANDLE, (w.DWORD, w.BOOL, w.LPCWSTR)
+    k.OpenProcess.restype, k.OpenProcess.argtypes = w.HANDLE, (w.DWORD, w.BOOL, w.DWORD)
     for nombre in ("SetEvent", "ResetEvent", "ReleaseMutex", "CloseHandle"):
         getattr(k, nombre).argtypes = (w.HANDLE,)
     k.GetModuleHandleW.restype, k.GetModuleHandleW.argtypes = w.HMODULE, (w.LPCWSTR,)
@@ -695,8 +696,11 @@ def detener(espera: float = 5.0) -> bool:
         k.CloseHandle(mutex)
 
 
-def ejecutar(efecto: str, siempre: bool = False, duracion: float | None = None) -> int:
-    """Anima el fondo hasta `detener()` (o `duracion` s). Sustituye a la instancia anterior."""
+def ejecutar(efecto: str, siempre: bool = False, padre: int | None = None) -> int:
+    """Anima el fondo hasta `detener()` o hasta que termine el proceso `padre`.
+
+    Sustituye a la instancia anterior.
+    """
     # Coordenadas físicas en todos los monitores aunque tengan distinto escalado.
     _user32().SetProcessDpiAwarenessContext(_P(-4))
     k = _kernel32()
@@ -707,10 +711,11 @@ def ejecutar(efecto: str, siempre: bool = False, duracion: float | None = None) 
         return 1
     evento = k.CreateEventW(None, True, False, _EVENTO)
     k.ResetEvent(evento)
-    limite = time.monotonic() + duracion if duracion else None
+    # Si Escriba se cierra de golpe, la animación no debe quedarse huérfana (0x100000 = SYNCHRONIZE).
+    app = k.OpenProcess(0x100000, False, padre) if padre else None
 
     def parar(ms: int = 0) -> bool:
-        if limite and time.monotonic() >= limite:
+        if padre and (not app or k.WaitForSingleObject(app, 0) == 0):
             return True
         return k.WaitForSingleObject(evento, ms) == 0
 
@@ -736,3 +741,5 @@ def ejecutar(efecto: str, siempre: bool = False, duracion: float | None = None) 
         k.CloseHandle(evento)
         k.ReleaseMutex(mutex)
         k.CloseHandle(mutex)
+        if app:
+            k.CloseHandle(app)

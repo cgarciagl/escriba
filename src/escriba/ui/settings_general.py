@@ -20,7 +20,8 @@ from escriba.core.constants import (
 )
 from escriba.core.log import diagnostic_report, log_exception
 from escriba.core.updater import check_for_update
-from escriba.plataforma import StartupManager
+from escriba.plataforma import IS_WINDOWS, StartupManager
+from escriba.plataforma.wallpaper import EFECTOS
 from escriba.ui.common import (
     _FM_ACCENT_TEXT,
     _FM_CARD,
@@ -78,6 +79,10 @@ class GeneralTabMixin:
             style="Card.Escriba.TButton", command=self._copy_diagnostic,
         ).pack(side=RIGHT, padx=(0, 6))
 
+        self.wallpaper_var = None
+        if IS_WINDOWS:
+            self._build_wallpaper_card(tab)
+
         upd_card = self._card(tab, tr("config.general_updates_card"), pady=(0, 0))
         self.auto_update_var = tk.BooleanVar(value=bool(ConfigManager.get("auto_update_check", True)))
         tb.Checkbutton(
@@ -96,6 +101,33 @@ class GeneralTabMixin:
             command=self._check_updates,
         )
         self.check_update_btn.pack(side=RIGHT, ipady=2)
+
+    def _build_wallpaper_card(self, tab):
+        card = self._card(tab, tr("config.wallpaper_card"), tr("config.wallpaper_hint"))
+        self._wallpaper_labels = {effect: tr(f"wallpaper.{effect or 'off'}") for effect in ("", *EFECTOS)}
+        effect = ConfigManager.get("wallpaper_effect", "")
+        self._wallpaper_initial = effect if effect in EFECTOS else ""
+        self.wallpaper_var = tk.StringVar(value=self._wallpaper_labels[self._wallpaper_initial])
+        row = self._field_row(card, tr("config.wallpaper_effect"), width=18, pady=(0, 0))
+        tb.Combobox(
+            row,
+            textvariable=self.wallpaper_var,
+            values=list(self._wallpaper_labels.values()),
+            state="readonly",
+            style="Escriba.TCombobox",
+            font=(UI_FONT, 9),
+            width=22,
+        ).pack(side=LEFT)
+
+    def _save_wallpaper(self):
+        """Aplica el efecto solo si cambió aquí: pudo elegirse otro desde la bandeja mientras tanto."""
+        if self.wallpaper_var is None:
+            return
+        label = self.wallpaper_var.get()
+        effect = next((k for k, v in self._wallpaper_labels.items() if v == label), "")
+        if effect != self._wallpaper_initial:
+            self._wallpaper_initial = effect
+            self.app.set_wallpaper_effect(effect)
 
     # ── Diagnóstico ─────────────────────────────────────────
     def _diagnostic_details(self) -> dict[str, str]:
@@ -162,6 +194,7 @@ class GeneralTabMixin:
 
     def _save_general_settings(self) -> bool:
         """Persiste actualizaciones e inicio automático. Devuelve False si falló el arranque automático."""
+        self._save_wallpaper()
         ConfigManager.set("auto_update_check", bool(self.auto_update_var.get()))
         ConfigManager.set(
             "confirm_replace_selection", bool(self.confirm_replace_var.get())

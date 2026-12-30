@@ -65,6 +65,109 @@ def test_argumentos_invalidos(capsys):
     assert "agua" in capsys.readouterr().err
 
 
+class _Proceso:
+    """Popen falso: termina a la `n`-ésima señal, como un proceso que aún está arrancando."""
+
+    def __init__(self, senales=1):
+        self.faltan, self.muerto = senales, False
+
+    def poll(self):
+        return 0 if self.faltan <= 0 or self.muerto else None
+
+    def kill(self):
+        self.muerto = True
+
+
+@pytest.fixture
+def lanzados(monkeypatch):
+    from escriba.plataforma import wallpaper_win as win
+
+    control = wp.ProcesoFondo()
+    ordenes, procesos = [], []
+
+    def popen(orden, **_kw):
+        ordenes.append(orden)
+        procesos.append(_Proceso(senales=3))
+        return procesos[-1]
+
+    def senal(_espera):
+        for p in procesos:
+            p.faltan -= 1
+        return True
+
+    monkeypatch.setattr(wp.subprocess, "Popen", popen)
+    monkeypatch.setattr(wp.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(win, "detener", senal)
+    return control, ordenes, procesos
+
+
+def test_proceso_cambia_de_efecto_y_se_desactiva(lanzados):
+    control, ordenes, procesos = lanzados
+    control.aplicar("agua")
+    assert control.activo() and ordenes[0][-4:-1] == ["--fondo", "agua", "--padre"]
+    control.aplicar("lluvia")
+    assert procesos[0].poll() == 0 and not procesos[0].muerto     # insistió hasta que terminó
+    assert "lluvia" in ordenes[1]
+    control.aplicar("")
+    assert not control.activo() and len(ordenes) == 2
+
+
+def test_proceso_que_no_responde_se_cierra(lanzados, monkeypatch):
+    control, _, procesos = lanzados
+    control.aplicar("agua")
+    procesos[0].faltan = 10 ** 9
+    monkeypatch.setattr(control, "ESPERA", 0.01)
+    control.detener()
+    assert procesos[0].muerto and not control.activo()
+
+
+class TestModulo:
+    @pytest.fixture
+    def modulo(self, monkeypatch):
+        from unittest.mock import MagicMock
+
+        from escriba.app_modules import WallpaperModule
+        from escriba.core.config import ConfigManager
+
+        cfg = {}
+        monkeypatch.setattr(ConfigManager, "get", lambda k, d=None: cfg.get(k, d))
+        monkeypatch.setattr(ConfigManager, "set", lambda k, v: cfg.__setitem__(k, v))
+        monkeypatch.setattr(WallpaperModule, "is_available", staticmethod(lambda: True))
+        modulo = WallpaperModule(MagicMock())
+        modulo.proceso = MagicMock()
+        modulo.cfg = cfg
+        return modulo
+
+    def test_elegir_guarda_aplica_y_refresca_la_bandeja(self, modulo):
+        modulo.set_effect("lluvia")
+        modulo._hilo.shutdown()
+        assert modulo.cfg["wallpaper_effect"] == "lluvia"
+        modulo.proceso.aplicar.assert_called_once_with("lluvia")
+        modulo.app.tray.refresh.assert_called_once()
+
+    def test_al_arrancar_solo_si_hay_un_efecto_valido(self, modulo):
+        modulo.start_background({})
+        modulo.cfg["wallpaper_effect"] = "nieve"
+        modulo.start_background({})
+        modulo.app.root.after.assert_not_called()
+        modulo.cfg["wallpaper_effect"] = "agua"
+        modulo.start_background({})
+        modulo.app.root.after.assert_called_once()
+
+    def test_avisa_si_no_quedo_en_marcha(self, modulo):
+        modulo.cfg["wallpaper_effect"] = "agua"
+        modulo.proceso.activo.return_value = True
+        modulo._check()
+        modulo.app.tooltip.show.assert_not_called()
+        modulo.proceso.activo.return_value = False
+        modulo._check()
+        modulo.app.tooltip.show.assert_called_once()
+
+    def test_salir_detiene_la_animacion(self, modulo):
+        modulo.shutdown()
+        modulo.proceso.detener.assert_called_once()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Direct3D solo existe en Windows")
 @pytest.mark.parametrize("efecto", wp.EFECTOS)
 def test_efecto_en_direct3d(efecto):

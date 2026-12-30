@@ -395,7 +395,9 @@ Escriba funciona en **macOS 11+** (Apple Silicon e Intel) y **Linux (X11)**.
 
 ### 🌊 Fondo animado (experimental, Windows 10/11)
 
-Anima el fondo que Windows ya está mostrando, detrás de los iconos del escritorio. Nunca sustituye tu imagen: cuando la presentación de Windows pasa a la siguiente, la animación hace un fundido a ella. Se pausa cuando una ventana maximizada o a pantalla completa tapa el monitor y se queda quieta con batería (`--siempre` la mantiene en movimiento en ambos casos).
+Anima el fondo que Windows ya está mostrando, detrás de los iconos del escritorio. Nunca sustituye tu imagen: cuando la presentación de Windows pasa a la siguiente, la animación hace un fundido a ella. Se pausa cuando una ventana maximizada o a pantalla completa tapa el monitor y se queda quieta con batería.
+
+Elige el efecto en **Configuración → General** o desde el menú de la bandeja: **Agua**, **Lluvia**, **Profundidad** o **Luciérnagas**. Arranca con Escriba y se detiene al salir. También puedes ejecutarlo por separado; `--siempre` lo mantiene en movimiento en ambos casos:
 
 ```powershell
 Escriba.exe --fondo agua          # también: lluvia, profundidad, luciernagas

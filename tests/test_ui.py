@@ -522,6 +522,24 @@ class TestWindowsBuild:
         app.reload_modules.assert_called_once()
         cw._close()
 
+    def test_config_wallpaper_effect_applies_only_when_changed(self, app, monkeypatch):
+        from escriba.core.config import tr
+        from escriba.ui.settings import ConfigWindow
+
+        monkeypatch.setattr("escriba.ui.settings_general.StartupManager.is_enabled", lambda: False)
+        monkeypatch.setattr("escriba.ui.settings_general.IS_WINDOWS", True)
+        cw = ConfigWindow(app)
+        cw.show()
+        _pump(app.root)
+        assert cw.wallpaper_var.get() == tr("wallpaper.off")
+        app.set_wallpaper_effect.reset_mock()
+        cw._save_wallpaper()
+        app.set_wallpaper_effect.assert_not_called()
+        cw.wallpaper_var.set(tr("wallpaper.luciernagas"))
+        cw._save_wallpaper()
+        app.set_wallpaper_effect.assert_called_once_with("luciernagas")
+        cw._close()
+
     def test_config_save_reports_secret_store_error(self, app, monkeypatch):
         from escriba.ui.settings import ConfigWindow
 
