@@ -77,7 +77,8 @@ def test_efecto_en_direct3d(efecto):
         Image.linear_gradient("L").rotate(90).resize((ancho, alto)),
         Image.new("L", (ancho, alto), 90)))
     esc = win.Escritorio()
-    hwnd = esc.u.CreateWindowExW(0, "EscribaFondo", None, 0x80000000, 0, 0, ancho, alto, None, None, None, None)
+    hwnd = esc.u.CreateWindowExW(
+        0, "EscribaFondo", None, 0x80000000, 0, 0, ancho, alto, None, None, esc._instancia, None)
     disp = win.Dispositivo(efecto, warp=True)
     lienzo = win.Lienzo(disp, hwnd, ancho, alto)
     try:

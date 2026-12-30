@@ -18,7 +18,7 @@ W.poner=None
 d=W.Dispositivo('agua'); rect=(0,0,1024,768)
 rojo=(1024,768,bytes((0,255,0,255))*1024*768)
 def px(): 
-    im=ImageGrab.grab(); return im.getpixel((500,300)), im.getpixel((900,600))
+    return [ImageGrab.grab(include_layered_windows=c).getpixel((500,300)) for c in (False,True)]
 print('antes',px())
 def probar(nombre,ex,swap,antes=True):
     global E
@@ -48,8 +48,18 @@ def probar(nombre,ex,swap,antes=True):
     except Exception as e: print(nombre,'ERR',repr(e))
     W._EX_LAYERED,W._EX_TRANSPARENT,W._EX_NOACTIVATE,W._EX_TOOLWINDOW=orig
 probar('base',0x80000|0x20|0x80|0x08000000,True)
-probar('layered solo',0x80000,True)
-probar('sin layered',0,True)
 probar('gdi layered',0x80000,False)
-probar('gdi completo',0x80000|0x20|0x80|0x08000000,False)
-arbol(padre)
+g=ctypes.WinDLL('gdi32'); g.CreateSolidBrush.restype=ctypes.c_void_p
+u.GetDC.restype=ctypes.c_void_p; u.GetDC.argtypes=(w.HWND,)
+u.FillRect.argtypes=(ctypes.c_void_p,ctypes.c_void_p,ctypes.c_void_p)
+def llenar(h): u.FillRect(u.GetDC(h),ctypes.byref(w.RECT(0,0,1024,768)),g.CreateSolidBrush(0x00ff00)); time.sleep(.4)
+# hija desde el principio
+h=u.CreateWindowExW(0x80000,'EscribaFondo',None,0x50000000,0,0,1024,768,padre,None,esc._instancia,None)
+print('hija directa',h,ctypes.get_last_error())
+if h:
+    print(' attr',u.SetLayeredWindowAttributes(h,0,255,2)); u.SetWindowPos(h,iconos,0,0,1024,768,0x50); llenar(h); print(' px',px()); u.DestroyWindow(h)
+# atributos tras SetParent
+h=esc.crear(rect,padre,iconos); u.SetLayeredWindowAttributes(h,0,255,2); llenar(h); print('attr despues',px()); u.DestroyWindow(h)
+h=u.CreateWindowExW(0x80000|0x80,'EscribaFondo',None,0x90000000,0,0,1024,768,None,None,esc._instancia,None)
+u.SetLayeredWindowAttributes(h,0,255,2); llenar(h); print('primer nivel',px())
+u.SetParent(h,padre); time.sleep(.3); print('popup en progman',px()); u.SetWindowLongPtrW(h,-16,0x50000000); u.SetWindowPos(h,iconos,0,0,1024,768,0x70); llenar(h); print('luego child',px()); u.DestroyWindow(h)
