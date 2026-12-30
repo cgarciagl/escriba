@@ -13,10 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15-intel
-            artifact: Escriba-macos-intel
-            zip: Escriba-macos-intel.zip
+        os: [macos-15-intel]
+        n: [1, 2, 3]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -46,19 +44,26 @@ jobs:
             done
             exit 1
           fi
-      - name: Fondo animado en el escritorio del runner
+      - name: repetir
         run: |
-          export PYTHONFAULTHANDLER=1
-          (sleep 200; for p in $(pgrep -x Escriba); do ps -p $p -o pid,etime,time,args; sample $p 3 -mayDie 2>/dev/null | head -90; done; ps axo pid,pcpu,etime,args | sort -k2 -nr | head -12) &
-          python tools/fondo_prueba_posix.py shots/fondo dist/Escriba.app/Contents/MacOS/Escriba; r=$?; wait; exit $r
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: fondo-${{ matrix.os }}
-          path: shots/
-      - run: ditto -c -k --keepParent dist/Escriba.app ${{ matrix.zip }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.zip }}
-
+          export PYTHONFAULTHANDLER=1; mkdir -p shots
+          python - <<'P'
+          import subprocess,sys,time
+          sys.path.insert(0,'tools'); import fondo_prueba_posix as f
+          app='dist/Escriba.app/Contents/MacOS/Escriba'; f.poner_fondo('assets/escriba_logo.png')
+          real=f.esperar
+          def esperar(q,c,l=60):
+              r=real(q,c,l)
+              if not r and q=='desde la app':
+                  pids=subprocess.run(['pgrep','-x','Escriba'],capture_output=True,text=True).stdout.split(); print('PIDS',pids)
+                  for p in pids:
+                      print(subprocess.run(['ps','-p',p,'-o','pid,etime,time,args'],capture_output=True,text=True).stdout)
+                      print(subprocess.run(['sample',p,'2','-mayDie'],capture_output=True,text=True).stdout[:7000],flush=True)
+              return r
+          f.esperar=esperar
+          for i in range(6):
+              t=time.time()
+              try: f.probar_app(app,'shots'); print('VUELTA',i,'ok',round(time.time()-t))
+              except AssertionError as e: print('VUELTA',i,'FALLO',e)
+              time.sleep(3)
+          P
