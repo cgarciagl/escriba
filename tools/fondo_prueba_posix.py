@@ -95,6 +95,12 @@ def probar_app(app, salida):
         json.dump({"wallpaper_effect": "lluvia", "auto_update_check": False}, fh)
     escriba = subprocess.Popen([app])
     animado = esperar("desde la app", lambda: movimiento(salida, "8-desde-la-app") > 0)
+    if not animado:
+        print("Escriba terminó con", escriba.poll())
+        registro = os.path.join(CONFIG_DIR, "escriba.log")
+        if os.path.exists(registro):
+            with open(registro, encoding="utf-8") as fh:
+                print(fh.read()[-6000:])
     # El ejecutable de PyInstaller en Linux son dos procesos: el cargador y Escriba.
     subprocess.run(["pkill", "-9", "-P", str(escriba.pid)], check=False)
     escriba.kill()
