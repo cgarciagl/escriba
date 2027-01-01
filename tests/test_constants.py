@@ -3,6 +3,7 @@ import re
 
 from escriba.core.constants import (
     AI_ACTIONS,
+    AI_ACTIONS_EN,
     APP_NAME,
     APP_VERSION,
     CONFIG_FILE,
@@ -67,7 +68,7 @@ class TestAppConstants:
 
 class TestAIActions:
     def test_total_count(self):
-        assert len(AI_ACTIONS) == 12
+        assert len(AI_ACTIONS) == 13
 
     def test_every_action_has_required_keys(self):
         for i, action in enumerate(AI_ACTIONS):
@@ -98,7 +99,7 @@ class TestAIActions:
 
     def test_idiomas_section_count(self):
         lang_actions = [a for a in AI_ACTIONS if a["section"] == "Idiomas"]
-        assert len(lang_actions) == 2
+        assert len(lang_actions) == 3
 
     def test_desarrolladores_section_count(self):
         dev_actions = [a for a in AI_ACTIONS if a["section"] == "Para desarrolladores"]
@@ -152,6 +153,14 @@ class TestAIActions:
         to_en = [a for a in AI_ACTIONS if "inglés" in a["label"]][0]
         assert "traducir" in to_es["prompt"].lower()
         assert "translate" in to_en["prompt"].lower()
+
+    def test_brazilian_portuguese_action_in_both_languages(self):
+        to_pt = [a for a in AI_ACTIONS if "portugués" in a["label"]][0]
+        to_pt_en = [a for a in AI_ACTIONS_EN if "Portuguese" in a["label"]][0]
+        assert "portugués de Brasil" in to_pt["prompt"]
+        assert "Brazilian Portuguese" in to_pt_en["prompt"]
+        assert to_pt["shortcut"] == to_pt_en["shortcut"]
+        assert to_pt["preserve_target_language"] and to_pt_en["preserve_target_language"]
 
 
 _SRC_PKG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "escriba")

@@ -643,3 +643,13 @@ class TestLauncherAutoTranslate:
         assert f"is in {native}, translate it to {other}" in prompt
         assert f"Otherwise, translate it to {native}" in prompt
         assert text == "Guten Tag" and kwargs["apply_language"] is False
+
+    @pytest.mark.parametrize("code", ["pt", "pt-br", "PT-BR"])
+    def test_portuguese_target_is_brazilian(self, code):
+        from escriba.launcher.inline_ai import build_ai_request
+        from escriba.launcher.queries import parse_launcher_ai_query
+
+        item = parse_launcher_ai_query(f"tr {code} buenos días")[0]
+        prompt, text, _, _ = build_ai_request(item)
+        assert "to Português (Brasil)" in prompt
+        assert text == "buenos días"

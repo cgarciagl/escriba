@@ -241,7 +241,7 @@ It runs quietly in the system tray (menu bar on macOS) and works across any appl
 | **Clipboard History** | `cb` / `cb <filter>` | Browse last 30 copied texts (`Enter` copy, `Shift+Enter` send to AI menu) |
 | **AI Quick Answer** | `? <question>` · `ai <question>` | Inline AI streaming (`Enter` copy, `Tab` / `Shift+Enter` full window) |
 | **AI Terminal Cmd** | `cmd <task>` · `> <task>` | Generate shell command ready to copy |
-| **AI Translation** | `tr <text>` · `tr en\|es\|fr\|de\|pt\|it <text>` | Instant translation (ES ↔ EN by default or explicit target language) |
+| **AI Translation** | `tr <text>` · `tr en\|es\|fr\|de\|pt\|it <text>` | Instant translation (ES ↔ EN by default or explicit target language; `pt` is Brazilian Portuguese) |
 | **AI Clipboard** | `clip <instruction>` | Run an AI instruction over the current clipboard text |
 | **AI Actions** | `/<action>` | Launch compose actions from `actions.json` |
 | **AI Dictionary** | `def <word>` · `syn <word>` | Inline definition or synonyms and antonyms |
@@ -331,6 +331,7 @@ On first launch, Escriba creates its config directory, displays the welcome bann
 | | ☑ Task List | `Ctrl+4` | Creates an actionable bullet-point list from a goal |
 | **Languages** | ◐ Translate to Spanish | `Ctrl+1` | Faithful Spanish translation without commentary |
 | | ◑ Translate to English | `Ctrl+2` | Faithful English translation without commentary |
+| | ◒ Translate to Portuguese (Brazil) | `Ctrl+5` | Faithful Brazilian Portuguese translation without commentary |
 | **For Developers** | ▤ Fix SQL | `Ctrl+D` | Formats SQL queries cleanly and compactly |
 | | ✦ Refactor Code | `Ctrl+K` | Applies Clean Code principles without altering behavior |
 | | ⊙ Explain Code | `Ctrl+P` | Step-by-step code walkthrough |

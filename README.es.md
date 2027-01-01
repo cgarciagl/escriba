@@ -240,7 +240,7 @@ Se ejecuta en silencio en la bandeja del sistema (barra de menús en macOS) y fu
 | **Portapapeles** | `cb` / `cb <filtro>` | Historial de los últimos 30 textos copiados (`Enter` copiar, `Shift+Enter` enviar al menú de IA) |
 | **Pregunta IA** | `? <pregunta>` · `ai <pregunta>` | Respuesta en streaming inline (`Enter` copiar, `Tab` / `Shift+Enter` ventana completa) |
 | **Comando Terminal** | `cmd <tarea>` · `> <tarea>` | Genera el comando exacto de terminal listo para copiar |
-| **Traducción IA** | `tr <texto>` · `tr en\|es\|fr\|de\|pt\|it <texto>` | Traducción instantánea (ES ↔ EN por defecto o idioma indicado) |
+| **Traducción IA** | `tr <texto>` · `tr en\|es\|fr\|de\|pt\|it <texto>` | Traducción instantánea (ES ↔ EN por defecto o idioma indicado; `pt` es portugués de Brasil) |
 | **Portapapeles IA** | `clip <instrucción>` | Ejecuta una instrucción de IA sobre el texto actual del portapapeles |
 | **Acciones IA** | `/<acción>` | Ejecuta acciones de redacción definidas en `actions.json` |
 | **Diccionario IA** | `def <palabra>` · `syn <palabra>` | Definición o sinónimos y antónimos en línea |
@@ -330,6 +330,7 @@ En el primer arranque, Escriba crea su carpeta de configuración, muestra el ban
 | | ☑ Lista de tareas | `Ctrl+4` | Crea una lista de pasos claros desde un objetivo |
 | **Idiomas** | ◐ Traducir al español | `Ctrl+1` | Traducción fiel al español sin comentarios |
 | | ◑ Traducir al inglés | `Ctrl+2` | Traducción fiel al inglés sin comentarios |
+| | ◒ Traducir al portugués (Brasil) | `Ctrl+5` | Traducción fiel al portugués de Brasil sin comentarios |
 | **Para Desarrolladores** | ▤ Fix SQL | `Ctrl+D` | Formatea consultas SQL con estructura compacta |
 | | ✦ Refactorizar Código | `Ctrl+K` | Aplica Clean Code sin alterar la lógica |
 | | ⊙ Explicar Código | `Ctrl+P` | Análisis paso a paso del código |

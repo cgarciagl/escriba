@@ -20,7 +20,8 @@ _TR_LANG_NAMES = {
     "en": "English",
     "fr": "Français",
     "de": "Deutsch",
-    "pt": "Português",
+    "pt": "Português (Brasil)",
+    "pt-br": "Português (Brasil)",
     "it": "Italiano",
 }
 

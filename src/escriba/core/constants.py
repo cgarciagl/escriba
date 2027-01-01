@@ -197,6 +197,17 @@ AI_ACTIONS = [
         "preserve_target_language": True,
     },
     {
+        "label":        "◒  Traducir al portugués (Brasil)",
+        "prompt":       "Tu tarea es traducir el siguiente texto al portugués de Brasil, con su vocabulario y ortografía (no los de Portugal). "
+                        "Devuelve ÚNICAMENTE el texto traducido, sin explicaciones, sin comentarios, sin aclaraciones. "
+                        "Solo la traducción exacta:\n\n",
+        "bootstyle":    "warning-outline",
+        "section":      "Idiomas",
+        "shortcut":     "Ctrl+5",
+        "temperature":  0.2,
+        "preserve_target_language": True,
+    },
+    {
         "label":        "▤  Fix SQL",
         "prompt":       "Actúa como experto en bases de datos. Formatea la consulta, tratando de mantenerla compacta, pero separando bien las secciones de la consulta. Con un Formato Compacto Estructurado y Seccionado. Solo devuelve el código SQL. No lo devuelvas en formato markdown.",
         "bootstyle":    "danger-outline",
@@ -302,6 +313,17 @@ AI_ACTIONS_EN = [
         "bootstyle":    "warning-outline",
         "section":      "Languages",
         "shortcut":     "Ctrl+2",
+        "temperature":  0.2,
+        "preserve_target_language": True,
+    },
+    {
+        "label":        "◒  Translate to Portuguese (Brazil)",
+        "prompt":       "Your task is to translate the following text to Brazilian Portuguese, with its vocabulary and spelling (not those of Portugal). "
+                        "Return ONLY the translated text, without explanations, without comments, without clarifications. "
+                        "Only the exact translation:\n\n",
+        "bootstyle":    "warning-outline",
+        "section":      "Languages",
+        "shortcut":     "Ctrl+5",
         "temperature":  0.2,
         "preserve_target_language": True,
     },
